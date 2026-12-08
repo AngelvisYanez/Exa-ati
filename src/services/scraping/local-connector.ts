@@ -144,11 +144,12 @@ export async function claimConnectorJob(tenantId: string) {
       continue;
     }
 
-    const claimed = await db.query(
+    const claimed = await db.query<{ id: number }>(
       `UPDATE scraping_jobs SET status = 'PROCESSING', progress_message = 'Conector local: iniciando descarga', updated_at = NOW()
-       WHERE id = $1 AND tenant_id = $2 AND status = 'PENDING'`, [job.id, tenantId],
+       WHERE id = $1 AND tenant_id = $2 AND status = 'PENDING'
+       RETURNING id`, [job.id, tenantId],
     );
-    if (claimed.rowCount !== 1) continue;
+    if ((claimed.rowCount || claimed.rows.length) !== 1) continue;
     return {
       id: job.id, ruc: job.ruc, clave_sri: claveSri,
       fecha_desde: formatJobDateIso(job.fecha_desde), fecha_hasta: formatJobDateIso(job.fecha_hasta),
@@ -228,23 +229,26 @@ export async function persistConnectorXml(tenantId: string, jobId: number, clave
 
 export async function progressConnectorJob(tenantId: string, jobId: number, message: string) {
   const msg = message.slice(0, 800);
-  const updated = await db.query(
+  const updated = await db.query<{ id: number }>(
     `UPDATE scraping_jobs SET progress_message = $1, updated_at = NOW()
-     WHERE id = $2 AND tenant_id = $3 AND status = 'PROCESSING'`, [msg, jobId, tenantId],
+     WHERE id = $2 AND tenant_id = $3 AND status = 'PROCESSING'
+     RETURNING id`, [msg, jobId, tenantId],
   );
-  return updated.rowCount === 1;
+  return (updated.rowCount || updated.rows.length) === 1;
 }
 
 export async function finishConnectorJob(tenantId: string, jobId: number, success: boolean, message: string) {
   const status = success ? 'COMPLETED' : 'ERROR';
-  const updated = await db.query(
+  const updated = await db.query<{ id: number }>(
     `UPDATE scraping_jobs SET status = $1, progress_message = $2, updated_at = NOW()
-     WHERE id = $3 AND tenant_id = $4 AND status = 'PROCESSING'`,
+     WHERE id = $3 AND tenant_id = $4 AND status = 'PROCESSING'
+     RETURNING id`,
     [status, message.slice(0, 800), jobId, tenantId],
   );
-  if (updated.rowCount === 1) {
+  const ok = (updated.rowCount || updated.rows.length) === 1;
+  if (ok) {
     await db.query('INSERT INTO scraping_job_logs (job_id, level, message) VALUES ($1, $2, $3)',
       [jobId, success ? 'success' : 'error', message.slice(0, 800)]);
   }
-  return updated.rowCount === 1;
+  return ok;
 }

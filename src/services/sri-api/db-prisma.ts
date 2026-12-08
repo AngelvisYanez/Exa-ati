@@ -28,7 +28,8 @@ function usesLocalPg(): boolean {
 
 // ─── Variables globales (persisten en warm starts de Vercel) ──────
 declare global {
-  var __neonSql: NeonQueryFunction<any, any> | undefined;
+  // fullResults:true → rowCount real en UPDATE/DELETE (sin esto claim del conector queda huérfano)
+  var __neonSql: NeonQueryFunction<false, true> | undefined;
   var __txPool: Pool | undefined;
   var __pgPool: PgPool | undefined;
   var __prismaInstance: PrismaClient | undefined;
@@ -69,11 +70,12 @@ function cleanForWs(cs: string): string {
 // ─── HTTP / sin estado (neon) ─────────────────────────────────────
 // Recomendado para queries simples. La URL puede ser la pooled con
 // todos sus parámetros; el endpoint HTTP los ignora.
-function getSql(): NeonQueryFunction<any, any> {
+function getSql(): NeonQueryFunction<false, true> {
   if (!global.__neonSql) {
     const cs = process.env.DATABASE_URL;
     if (!cs) throw new Error('[DB:Neon] DATABASE_URL no está definido.');
-    global.__neonSql = neon(cs);
+    // fullResults aporta rowCount en mutaciones; el default solo devolvía filas ([] → rowCount 0).
+    global.__neonSql = neon(cs, { fullResults: true });
   }
   return global.__neonSql;
 }
@@ -174,15 +176,20 @@ export const dbPrisma = {
     }
 
     const sql = getSql();
-    // sql.query() devuelve un array de filas directo
-    const rows = await withHttpRetry(() => sql.query(reindexedText, params || []));
+    const result = await withHttpRetry(() => sql.query(reindexedText, params || []));
 
     const duration = Date.now() - start;
     if (process.env.NODE_ENV === 'development' || duration > 800) {
       console.log(`[DB:Neon] ${operation} → ${duration}ms`);
     }
 
-    return { rows: rows as T[], rowCount: (rows as any[]).length };
+    // Con fullResults:true → { rows, rowCount, ... }. Por compatibilidad, aceptar también array.
+    if (Array.isArray(result)) {
+      return { rows: result as T[], rowCount: result.length };
+    }
+    const full = result as { rows?: T[]; rowCount?: number | null };
+    const rows = (full.rows || []) as T[];
+    return { rows, rowCount: full.rowCount ?? rows.length };
   },
 
   async queryOne<T extends QueryResultRow = any>(
