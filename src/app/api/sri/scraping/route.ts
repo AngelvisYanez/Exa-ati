@@ -70,7 +70,7 @@ export async function POST(req: Request) {
 
     const optionsStr = options && typeof options === 'object' ? JSON.stringify(options) : undefined;
 
-    const useLocalConnector = connectorTenantEnabled(tenantId) &&
+    const useLocalConnector = (await connectorTenantEnabled(tenantId)) &&
       ['DOWNLOAD_RECEIVED', 'DOWNLOAD_EMITTED', 'DOWNLOAD_BOTH', 'SCRAPE_RETENCIONES'].includes(finalActionType);
 
     let finalClaveSri = clave_sri;

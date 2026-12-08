@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
     }
 
-    if (connectorTenantEnabled(tenantId) &&
+    if ((await connectorTenantEnabled(tenantId)) &&
         ['DOWNLOAD_RECEIVED', 'DOWNLOAD_EMITTED', 'DOWNLOAD_BOTH', 'SCRAPE_RETENCIONES'].includes(job.action_type)) {
       return NextResponse.json(
         { error: 'Este trabajo debe ejecutarse mediante el conector local del cliente.' },

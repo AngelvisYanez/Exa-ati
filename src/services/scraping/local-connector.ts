@@ -1,4 +1,5 @@
-import { timingSafeEqual } from 'crypto';
+import { randomBytes, timingSafeEqual } from 'crypto';
+import bcrypt from 'bcryptjs';
 import { db } from '@/services/sri-api/db';
 import { encryption } from '@/services/sri-api/encryption';
 import { formatJobDateIso } from './sri-scrape-actions';
@@ -9,6 +10,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+const CONNECTOR_KEY_PREFIX_LEN = 12;
+
 // Presence for the single EXA-ATI server process. A stopped desktop expires after two polls.
 const state = globalThis as typeof globalThis & { localSriPresence?: Map<string, number> };
 const presence = state.localSriPresence ??= new Map<string, number>();
@@ -17,8 +20,7 @@ export function localPresence(tenant: string, active: boolean) {
   else presence.delete(tenant);
 }
 
-export function connectorTenantEnabled(tenantId: string): boolean {
-  if ((presence.get(tenantId) ?? 0) > Date.now()) return true;
+function envConnectorEnabled(tenantId: string): boolean {
   return (process.env.SRI_LOCAL_CONNECTOR_KEYS || '').split(';').some((entry) => {
     const separator = entry.indexOf('=');
     return separator > 0 && /^[0-9a-f-]{36}$/i.test(tenantId) &&
@@ -27,9 +29,7 @@ export function connectorTenantEnabled(tenantId: string): boolean {
   });
 }
 
-export function authenticateConnector(req: Request): string | null {
-  const supplied = req.headers.get('x-sri-connector-key') || '';
-  if (!supplied) return null;
+function authenticateEnvConnector(supplied: string): string | null {
   for (const entry of (process.env.SRI_LOCAL_CONNECTOR_KEYS || '').split(';')) {
     const separator = entry.indexOf('=');
     if (separator < 1) continue;
@@ -41,6 +41,66 @@ export function authenticateConnector(req: Request): string | null {
     if (a.length === b.length && timingSafeEqual(a, b)) return tenantId;
   }
   return null;
+}
+
+export async function connectorTenantEnabled(tenantId: string): Promise<boolean> {
+  if ((presence.get(tenantId) ?? 0) > Date.now()) return true;
+  if (envConnectorEnabled(tenantId)) return true;
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId)) return false;
+  const row = await db.queryOne<{ sri_connector_key_hash: string | null }>(
+    'SELECT sri_connector_key_hash FROM tenant_settings WHERE tenant_id = $1',
+    [tenantId],
+  );
+  return Boolean(row?.sri_connector_key_hash);
+}
+
+export async function authenticateConnector(req: Request): Promise<string | null> {
+  const supplied = req.headers.get('x-sri-connector-key') || '';
+  if (!supplied || supplied.length < 32) return null;
+  const fromEnv = authenticateEnvConnector(supplied);
+  if (fromEnv) return fromEnv;
+
+  const prefix = supplied.slice(0, CONNECTOR_KEY_PREFIX_LEN);
+  const row = await db.queryOne<{ tenant_id: string; sri_connector_key_hash: string }>(
+    `SELECT tenant_id, sri_connector_key_hash FROM tenant_settings
+     WHERE sri_connector_key_prefix = $1 AND sri_connector_key_hash IS NOT NULL`,
+    [prefix],
+  );
+  if (!row?.sri_connector_key_hash) return null;
+  const ok = await bcrypt.compare(supplied, row.sri_connector_key_hash);
+  return ok ? row.tenant_id : null;
+}
+
+/** Emite una key de conector para el tenant tras login ATI. Rota cualquier key previa. */
+export async function issueConnectorKey(tenantId: string, userId: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    throw new Error('Tenant o usuario inválido');
+  }
+  const connectorKey = randomBytes(32).toString('hex');
+  const prefix = connectorKey.slice(0, CONNECTOR_KEY_PREFIX_LEN);
+  const keyHash = await bcrypt.hash(connectorKey, 12);
+  const existing = await db.queryOne<{ id: number }>(
+    'SELECT id FROM tenant_settings WHERE tenant_id = $1',
+    [tenantId],
+  );
+  if (existing) {
+    await db.query(
+      `UPDATE tenant_settings
+       SET sri_connector_key_prefix = $1, sri_connector_key_hash = $2,
+           sri_connector_registered_at = NOW(), sri_connector_registered_by = $3, updated_at = NOW()
+       WHERE tenant_id = $4`,
+      [prefix, keyHash, userId, tenantId],
+    );
+  } else {
+    await db.query(
+      `INSERT INTO tenant_settings
+         (tenant_id, sri_connector_key_prefix, sri_connector_key_hash,
+          sri_connector_registered_at, sri_connector_registered_by, updated_at)
+       VALUES ($1, $2, $3, NOW(), $4, NOW())`,
+      [tenantId, prefix, keyHash, userId],
+    );
+  }
+  return connectorKey;
 }
 
 export async function claimConnectorJob(tenantId: string) {

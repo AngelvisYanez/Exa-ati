@@ -516,6 +516,12 @@ model TenantSettings {
   lastSyncAt            DateTime? @map("last_sync_at")
   lastSyncResult        String?   @map("last_sync_result") @db.Text
   scrapingUseProxy      Boolean   @default(true) @map("scraping_use_proxy")
+  /// Prefijo de búsqueda de la key del conector SRI de escritorio (no es secreto completo).
+  sriConnectorKeyPrefix String?   @map("sri_connector_key_prefix") @db.VarChar(16)
+  /// Hash bcrypt de la key emitida al registrar el conector con login ATI.
+  sriConnectorKeyHash   String?   @map("sri_connector_key_hash") @db.VarChar(255)
+  sriConnectorRegisteredAt DateTime? @map("sri_connector_registered_at")
+  sriConnectorRegisteredBy String?   @map("sri_connector_registered_by") @db.Uuid
 
   // Ecuadorian localization settings
   regime                    String?  @default("REGIMEN_GENERAL") @map("regime") @db.VarChar(50)

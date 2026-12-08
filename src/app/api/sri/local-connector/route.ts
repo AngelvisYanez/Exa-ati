@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  let tenantId = authenticateConnector(req);
+  let tenantId = await authenticateConnector(req);
   let desktop = false;
   if (!tenantId &&
       req.headers.get('authorization')?.startsWith('Bearer ') && !req.headers.has('x-exa-api-key')) {
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (length > 2_200_000) return Response.json({ error: 'Solicitud demasiado grande' }, { status: 413 });
   try {
     const body = await req.json();
-    if (desktop && ['connect', 'disconnect'].includes(body.action)) {
+    if (['connect', 'disconnect'].includes(body.action)) {
       localPresence(tenantId, body.action === 'connect');
       return Response.json({ success: true });
     }

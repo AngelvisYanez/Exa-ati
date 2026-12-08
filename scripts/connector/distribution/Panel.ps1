@@ -16,8 +16,8 @@ function Control($type,$caption,$y,$height) {
   return $c
 }
 Control Label 'El conector descarga los XML del SRI desde esta computadora y los sincroniza con los documentos de tu empresa en EXA-ATI.' 15 42 | Out-Null
-Control Label 'Dirección de EXA-ATI para la prueba local' 61 20 | Out-Null
-$url = Control TextBox 'http://127.0.0.1:3000' 83 25
+Control Label 'Dirección de EXA-ATI (producción por defecto)' 61 20 | Out-Null
+$url = Control TextBox 'https://ati.exacontable.com' 83 25
 Control Label 'Correo electrónico o RUC' 116 20 | Out-Null
 $login = Control TextBox '' 138 25
 Control Label 'Contraseña de EXA-ATI' 172 20 | Out-Null
@@ -91,10 +91,17 @@ function Stop-Panel {
 $button.Add_Click({
   if ($script:worker) { Stop-Panel; return }
   try {
-    $script:server = 'https://ati.exacontable.com'
+    $chosen = if ([string]::IsNullOrWhiteSpace($url.Text)) { 'https://ati.exacontable.com' } else { $url.Text.Trim().TrimEnd('/') }
+    if ($chosen -notmatch '^https://' -and $chosen -notmatch '^http://(localhost|127\.0\.0\.1)(:\d+)?$') {
+      throw 'Usa https://ati.exacontable.com o http://127.0.0.1:3000 para pruebas.'
+    }
+    $script:server = if ($chosen -match '^http://(localhost|127\.0\.0\.1)') { $chosen } else { 'https://ati.exacontable.com' }
     $body = @{email=$login.Text.Trim();password=$password.Text} | ConvertTo-Json
-    $response = Invoke-RestMethod -Method Post -Uri "$script:server/api/auth/login" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 15
-    $script:auth = @{Authorization="Bearer $($response.accessToken)"}
+    $response = Invoke-RestMethod -Method Post -Uri "$script:server/api/sri/local-connector/register" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 30
+    if (-not $response.connectorKey -or $response.connectorKey.Length -lt 32) {
+      throw 'El servidor no autorizó este equipo.'
+    }
+    $script:auth = @{'x-sri-connector-key'=$response.connectorKey}
     Request-Panel 'connect'
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = (Get-Command node.exe).Source
@@ -103,17 +110,18 @@ $button.Add_Click({
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.EnvironmentVariables.Remove('DATABASE_URL')
-    $psi.EnvironmentVariables['SRI_CONNECTOR_SESSION']=$response.accessToken
+    $psi.EnvironmentVariables.Remove('SRI_CONNECTOR_SESSION')
+    $psi.EnvironmentVariables['SRI_CONNECTOR_KEY']=$response.connectorKey
     $psi.EnvironmentVariables['SRI_CONNECTOR_URL']=$script:server
     $psi.EnvironmentVariables['SRI_CONNECTOR_STOP_FILE']=$stopFile
     $script:worker = [Diagnostics.Process]::Start($psi)
     $password.Clear()
     $login.Enabled=$password.Enabled=$false
-    $status.Text='Encendido | '+$response.user.email
+    $status.Text='Encendido | '+$response.email
     $button.Text='Apagar conector'
   } catch {
     if ($script:auth) { try { Request-Panel 'disconnect' } catch {}; $script:auth=$null }
-    $status.Text='No se pudo conectar. Revisa la dirección, las credenciales y el permiso de administrador.'
+    $status.Text='No se pudo conectar. Revisa la dirección y tu correo/RUC y contraseña de EXA-ATI.'
   }
 })
 $timer=New-Object Windows.Forms.Timer

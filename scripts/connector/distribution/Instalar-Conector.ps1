@@ -16,7 +16,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $form = New-Object Windows.Forms.Form
 $form.Text = 'EXA-ATI | Configurar conector SRI'
 $form.StartPosition = 'CenterScreen'
-$form.ClientSize = [Drawing.Size]::new(460,220)
+$form.ClientSize = [Drawing.Size]::new(460,270)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 function Add-Label($caption,$y) {
@@ -32,30 +32,63 @@ $url.DropDownStyle = 'DropDownList'
 $url.Items.AddRange(@($defaultUrl,'http://127.0.0.1:3000'))
 $url.SelectedIndex = 0
 $form.Controls.Add($url)
-Add-Label 'Clave del conector de tu empresa' 79
-$key = New-Object Windows.Forms.TextBox
-$key.UseSystemPasswordChar = $true
-$key.SetBounds(16,103,425,25)
-$form.Controls.Add($key)
-Add-Label 'Introduce la clave entregada por el administrador de EXA-ATI.' 135
+Add-Label 'Correo o RUC de tu cuenta EXA-ATI' 79
+$login = New-Object Windows.Forms.TextBox
+$login.SetBounds(16,103,425,25)
+$form.Controls.Add($login)
+Add-Label 'Contraseña de EXA-ATI' 135
+$password = New-Object Windows.Forms.TextBox
+$password.UseSystemPasswordChar = $true
+$password.SetBounds(16,158,425,25)
+$form.Controls.Add($password)
+Add-Label 'Se autorizará este equipo automáticamente al validar tu cuenta.' 190
 $save = New-Object Windows.Forms.Button
-$save.Text = 'Guardar e iniciar'
-$save.SetBounds(297,170,144,32)
+$save.Text = 'Autorizar e instalar'
+$save.SetBounds(270,220,170,32)
 $form.Controls.Add($save)
 $form.AcceptButton = $save
+$script:serverUrl = $null
+$script:connectorKey = $null
 $save.Add_Click({
-  if ($key.Text.Trim().Length -lt 32) {
-    [Windows.Forms.MessageBox]::Show($form,'Introduce la clave completa (mínimo 32 caracteres).') | Out-Null
+  if ([string]::IsNullOrWhiteSpace($login.Text)) {
+    [Windows.Forms.MessageBox]::Show($form,'Indica tu correo o RUC de EXA-ATI.') | Out-Null
     return
   }
+  if ([string]::IsNullOrWhiteSpace($password.Text)) {
+    [Windows.Forms.MessageBox]::Show($form,'Indica la contraseña de EXA-ATI.') | Out-Null
+    return
+  }
+  $server = $url.Text.Trim().TrimEnd('/')
+  $bodyObj = @{ email = $login.Text.Trim(); password = $password.Text }
+  $body = $bodyObj | ConvertTo-Json
+  try {
+    $response = Invoke-RestMethod -Method Post `
+      -Uri "$server/api/sri/local-connector/register" `
+      -ContentType 'application/json; charset=utf-8' `
+      -Body ([Text.Encoding]::UTF8.GetBytes($body)) `
+      -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 30
+  } catch {
+    $detail = $_.ErrorDetails.Message
+    if (-not $detail) { $detail = $_.Exception.Message }
+    [Windows.Forms.MessageBox]::Show($form,"No se pudo autorizar el conector.`n$detail") | Out-Null
+    return
+  }
+  if (-not $response.connectorKey -or $response.connectorKey.Length -lt 32) {
+    [Windows.Forms.MessageBox]::Show($form,'El servidor no devolvió una clave de conector válida.') | Out-Null
+    return
+  }
+  $script:serverUrl = $server
+  $script:connectorKey = [string]$response.connectorKey
+  $password.Clear()
   $form.DialogResult = 'OK'
 })
 try {
   if ($form.ShowDialog() -ne 'OK') { exit 2 }
-  $serverUrl = $url.Text
-  $secureKey = ConvertTo-SecureString $key.Text.Trim() -AsPlainText -Force
-  $key.Clear()
+  $serverUrl = $script:serverUrl
+  $secureKey = ConvertTo-SecureString $script:connectorKey -AsPlainText -Force
+  $script:connectorKey = $null
 } finally { $form.Dispose() }
+
 $configDir = Join-Path $env:APPDATA 'EXA-ATI'
 New-Item -ItemType Directory -Path $configDir -Force | Out-Null
 $configPath = Join-Path $configDir 'conector-sri.json'

@@ -84,6 +84,7 @@ Aplicar en PostgreSQL antes de usar en producción:
 - `prisma/migrations/010_suscripcion_ciclo_vida.sql` (plan_estado, FKs, índices)
 - `prisma/migrations/011_email_plantillas_registro.sql` (plantillas email + plan_estado pendiente + admin.emails)
 - `prisma/migrations/012_metodos_pago_admin.sql` (catálogo métodos pago CxC/suscripción + FK en pagos_suscripcion + admin.metodos-pago)
+- `prisma/migrations/019_sri_connector_key.sql` (key auto-emitida del conector SRI por tenant tras login ATI)
 
 ### Admin billing / planes
 - [x] CRUD planes de suscripción (`/administracion/planes`)
