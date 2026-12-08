@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EXA-ATI · Conector SRI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <main class="app">
+    <div class="brand-bar">
+      <div class="brand">
+        <img src="logo.png" alt="EXA-ATI" width="36" height="36" />
+        <div class="brand-text">
+          <strong>EXA-ATI</strong>
+          <span>Conector SRI · Escritorio</span>
+        </div>
+      </div>
+      <span class="badge">ati.exacontable.com</span>
+    </div>
+
+    <section id="view-login" class="card">
+      <div class="card-header">
+        <div>
+          <h1>Encender conector</h1>
+          <p>Descarga los XML del SRI desde este equipo y los sincroniza con Documentos.</p>
+        </div>
+      </div>
+
+      <div id="login-error" class="alert hidden" role="alert">
+        <span class="alert-dot" aria-hidden="true"></span>
+        <span id="login-error-text"></span>
+      </div>
+
+      <form id="login-form" class="install" autocomplete="on" novalidate>
+        <div class="field">
+          <label for="email">Correo electrónico o RUC</label>
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+              <path d="m3 7 9 6 9-6"></path>
+            </svg>
+            <input id="email" class="input" name="email" type="text" autocomplete="username"
+              placeholder="ejemplo@email.com o RUC" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Contraseña de EXA-ATI</label>
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+              <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+            </svg>
+            <input id="password" class="input" name="password" type="password" autocomplete="current-password"
+              placeholder="Tu contraseña" required />
+            <button type="button" class="toggle-pass" id="toggle-pass" aria-label="Mostrar contraseña">
+              <svg id="icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <hr class="separator" />
+
+        <div class="status-row" aria-live="polite">
+          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+          <span id="status-text" class="status-text">Apagado · listo para iniciar sesión</span>
+        </div>
+
+        <button id="primary-btn" class="btn btn-primary" type="submit">Encender conector</button>
+      </form>
+
+      <p class="footer-note">Siempre apunta a producción. Mantén Chrome disponible mientras sincroniza.</p>
+    </section>
+
+    <section id="view-install" class="card hidden">
+      <div class="card-header">
+        <div>
+          <h1 id="install-title">Instalando el conector SRI</h1>
+          <p id="install-hint">Espera mientras se instalan los componentes. Luego ingresa con tu cuenta de EXA-ATI.</p>
+        </div>
+      </div>
+      <div id="install-progress" class="progress" aria-hidden="true"><span></span></div>
+      <button id="retry-btn" class="btn btn-primary hidden" type="button">Reintentar instalación</button>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -22,6 +22,11 @@ import {
 import { resolveComprobanteXml } from '@/services/sri-api/comprobante-xml-resolver';
 import path from 'path';
 import { getScrapingUseProxy } from '@/services/scraping/scraping-proxy-mode';
+import {
+  isSriCredentialError,
+  resolveEgressPlan,
+  shouldFallbackScrapelessToProxy,
+} from '@/services/scraping/egress-mode';
 
 function downloadNeedsAnotherHop(summaries: MassDownloadSummary[]): boolean {
   if (summaries.length === 0) return false;
@@ -191,11 +196,16 @@ async function ejecutarTrabajoScrapingInternal(jobId: number): Promise<{ success
     job.fecha_hasta = formatJobDateIso(job.fecha_hasta) ?? job.fecha_hasta;
 
     try {
-      // Con Scrapeless el egress EC lo provee el browser remoto; no exigir pool local.
+      // Scrapeless (IP EC remota) primero; si falla, pool local EC. Directo solo si el tenant lo pide.
       const directConnection = process.env.SCRAPING_USE_PROXY === 'false' ||
         (job.tenant_id ? !(await getScrapingUseProxy(job.tenant_id)) : false);
-      const useScrapeless = !directConnection && Boolean(process.env.SCRAPELESS_API_KEY?.trim());
-      const useProxy = !directConnection && !useScrapeless;
+      const scrapelessConfigured = Boolean(process.env.SCRAPELESS_API_KEY?.trim());
+      let scrapelessFailed = false;
+      let { useScrapeless, useProxy, preferLocalBrowser } = resolveEgressPlan({
+        directConnection,
+        scrapelessConfigured,
+        scrapelessFailed,
+      });
       if (directConnection) {
         await updateProgress(jobId, 'Conexión directa al SRI, sin proxy ni navegador remoto.');
       }
@@ -248,11 +258,14 @@ async function ejecutarTrabajoScrapingInternal(jobId: number): Promise<{ success
         if (useProxy) {
           if (hop === 1) {
             await updateProgress(jobId, 'Buscando proxy Ecuador (EC) disponible...');
-            const revived = await resurrectEcProxies(excludeProxyIds);
-            if (revived > 0) {
-              await updateProgress(jobId, `Reactivados ${revived} proxy(s) EC por TCP antes del hop 1`);
+            let assigned = await assignAliveProxy(jobId, 14, 'EC', excludeProxyIds);
+            if (!assigned.proxy) {
+              const revived = await resurrectEcProxies(excludeProxyIds);
+              if (revived > 0) {
+                await updateProgress(jobId, `Reactivados ${revived} proxy(s) EC por TCP`);
+                assigned = await assignAliveProxy(jobId, 14, 'EC', excludeProxyIds);
+              }
             }
-            const assigned = await assignAliveProxy(jobId, 14, 'EC', excludeProxyIds);
             if (!assigned.proxy || !assigned.proxyUrl) {
               throw new Error(
                 'No hay proxy de Ecuador (EC) activo disponible. El portal SRI requiere IP EC — agrega/activa proxies en Configuración → Proxies.'
@@ -309,6 +322,7 @@ async function ejecutarTrabajoScrapingInternal(jobId: number): Promise<{ success
             scraper = new SriPlaywrightScraper({
               proxyUrl,
               directConnection,
+              preferLocalBrowser,
               headless,
               userDataDir: path.join(process.cwd(), 'tmp', 'browser_session', `job_${jobId}`),
             });
@@ -415,13 +429,35 @@ async function ejecutarTrabajoScrapingInternal(jobId: number): Promise<{ success
           }
         } catch (hopErr: any) {
           const msg = hopErr?.message || String(hopErr);
-          const badCreds = /credenciales proporcionadas|contraseña|clave incorrecta|usuario o clave/i.test(msg);
+          const badCreds = isSriCredentialError(msg);
+
+          if (
+            shouldFallbackScrapelessToProxy({ useScrapeless, directConnection, message: msg }) &&
+            hop < maxHops
+          ) {
+            hopReason = `Scrapeless falló: ${msg}`.slice(0, 400);
+            await updateProgress(jobId, `Scrapeless falló — usando pool EC local. ${hopReason}`);
+            scrapelessFailed = true;
+            ({ useScrapeless, useProxy, preferLocalBrowser } = resolveEgressPlan({
+              directConnection,
+              scrapelessConfigured,
+              scrapelessFailed,
+            }));
+            if (scraper) {
+              await scraper.close().catch(() => {});
+              scraper = null;
+            }
+            proxyUrl = undefined;
+            claimedProxyId = null;
+            continue;
+          }
+
           const canRotate =
             useProxy &&
             !badCreds &&
             hop < maxHops &&
             (isProxyFailureError(hopErr) ||
-              /timeout|túnel|tunnel|navegaci[oó]n|net::err|econn|select |sin resultados confiables|portal sri/i.test(
+              /timeout|túnel|tunnel|navegaci[oó]n|net::err|econn|select |sin resultados confiables|portal sri|iniciar sesi[oó]n/i.test(
                 msg,
               ));
           if (canRotate) {

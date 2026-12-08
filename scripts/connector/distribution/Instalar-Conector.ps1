@@ -10,81 +10,119 @@ if ($nodeMajor -lt 20) {
   throw 'El conector requiere Node.js 20.9 o superior.'
 }
 
-$defaultUrl = 'https://ati.exacontable.com'
+$serverUrl = 'https://ati.exacontable.com'
+$brandRed = [Drawing.Color]::FromArgb(160, 37, 37)
+$gray50 = [Drawing.Color]::FromArgb(245, 245, 243)
+$gray500 = [Drawing.Color]::FromArgb(111, 111, 109)
+$gray700 = [Drawing.Color]::FromArgb(64, 64, 62)
+$white = [Drawing.Color]::White
+
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object Windows.Forms.Form
 $form.Text = 'EXA-ATI | Configurar conector SRI'
 $form.StartPosition = 'CenterScreen'
-$form.ClientSize = [Drawing.Size]::new(460,270)
+$form.ClientSize = [Drawing.Size]::new(440, 320)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
-function Add-Label($caption,$y) {
-  $label = New-Object Windows.Forms.Label
-  $label.Text = $caption
-  $label.SetBounds(16,$y,420,20)
-  $form.Controls.Add($label)
-}
-Add-Label 'Dirección de EXA-ATI' 15
-$url = New-Object Windows.Forms.ComboBox
-$url.SetBounds(16,38,425,24)
-$url.DropDownStyle = 'DropDownList'
-$url.Items.AddRange(@($defaultUrl,'http://127.0.0.1:3000'))
-$url.SelectedIndex = 0
-$form.Controls.Add($url)
-Add-Label 'Correo o RUC de tu cuenta EXA-ATI' 79
+$form.BackColor = $gray50
+$form.Font = [Drawing.Font]::new('Segoe UI', 9)
+
+$header = New-Object Windows.Forms.Panel
+$header.SetBounds(0, 0, 440, 56)
+$header.BackColor = $brandRed
+$form.Controls.Add($header)
+
+$title = New-Object Windows.Forms.Label
+$title.Text = 'EXA-ATI · Autorizar conector'
+$title.ForeColor = $white
+$title.Font = [Drawing.Font]::new('Segoe UI Semibold', 12)
+$title.SetBounds(16, 16, 400, 24)
+$header.Controls.Add($title)
+
+$card = New-Object Windows.Forms.Panel
+$card.SetBounds(20, 72, 400, 220)
+$card.BackColor = $white
+$form.Controls.Add($card)
+
+$info = New-Object Windows.Forms.Label
+$info.Text = "Se conectará a $serverUrl. Ingresa tu cuenta de EXA-ATI para autorizar este equipo."
+$info.ForeColor = $gray700
+$info.SetBounds(16, 12, 368, 36)
+$card.Controls.Add($info)
+
+$lblLogin = New-Object Windows.Forms.Label
+$lblLogin.Text = 'CORREO O RUC'
+$lblLogin.ForeColor = $gray500
+$lblLogin.Font = [Drawing.Font]::new('Segoe UI Semibold', 8)
+$lblLogin.SetBounds(16, 56, 368, 16)
+$card.Controls.Add($lblLogin)
+
 $login = New-Object Windows.Forms.TextBox
-$login.SetBounds(16,103,425,25)
-$form.Controls.Add($login)
-Add-Label 'Contraseña de EXA-ATI' 135
+$login.SetBounds(16, 76, 368, 28)
+$login.BorderStyle = 'FixedSingle'
+$card.Controls.Add($login)
+
+$lblPass = New-Object Windows.Forms.Label
+$lblPass.Text = 'CONTRASEÑA DE EXA-ATI'
+$lblPass.ForeColor = $gray500
+$lblPass.Font = [Drawing.Font]::new('Segoe UI Semibold', 8)
+$lblPass.SetBounds(16, 116, 368, 16)
+$card.Controls.Add($lblPass)
+
 $password = New-Object Windows.Forms.TextBox
 $password.UseSystemPasswordChar = $true
-$password.SetBounds(16,158,425,25)
-$form.Controls.Add($password)
-Add-Label 'Se autorizará este equipo automáticamente al validar tu cuenta.' 190
+$password.SetBounds(16, 136, 368, 28)
+$password.BorderStyle = 'FixedSingle'
+$card.Controls.Add($password)
+
 $save = New-Object Windows.Forms.Button
 $save.Text = 'Autorizar e instalar'
-$save.SetBounds(270,220,170,32)
-$form.Controls.Add($save)
+$save.SetBounds(16, 176, 368, 36)
+$save.FlatStyle = 'Flat'
+$save.FlatAppearance.BorderSize = 0
+$save.BackColor = $brandRed
+$save.ForeColor = $white
+$save.Font = [Drawing.Font]::new('Segoe UI Semibold', 10)
+$card.Controls.Add($save)
 $form.AcceptButton = $save
-$script:serverUrl = $null
+
 $script:connectorKey = $null
 $save.Add_Click({
   if ([string]::IsNullOrWhiteSpace($login.Text)) {
-    [Windows.Forms.MessageBox]::Show($form,'Indica tu correo o RUC de EXA-ATI.') | Out-Null
+    [Windows.Forms.MessageBox]::Show($form, 'Indica tu correo o RUC de EXA-ATI.') | Out-Null
     return
   }
   if ([string]::IsNullOrWhiteSpace($password.Text)) {
-    [Windows.Forms.MessageBox]::Show($form,'Indica la contraseña de EXA-ATI.') | Out-Null
+    [Windows.Forms.MessageBox]::Show($form, 'Indica la contraseña de EXA-ATI.') | Out-Null
     return
   }
-  $server = $url.Text.Trim().TrimEnd('/')
   $bodyObj = @{ email = $login.Text.Trim(); password = $password.Text }
   $body = $bodyObj | ConvertTo-Json
   try {
     $response = Invoke-RestMethod -Method Post `
-      -Uri "$server/api/sri/local-connector/register" `
+      -Uri "$serverUrl/api/sri/local-connector/register" `
       -ContentType 'application/json; charset=utf-8' `
       -Body ([Text.Encoding]::UTF8.GetBytes($body)) `
       -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 30
   } catch {
     $detail = $_.ErrorDetails.Message
     if (-not $detail) { $detail = $_.Exception.Message }
-    [Windows.Forms.MessageBox]::Show($form,"No se pudo autorizar el conector.`n$detail") | Out-Null
+    [Windows.Forms.MessageBox]::Show($form, "No se pudo autorizar el conector.`n$detail") | Out-Null
     return
   }
   if (-not $response.connectorKey -or $response.connectorKey.Length -lt 32) {
-    [Windows.Forms.MessageBox]::Show($form,'El servidor no devolvió una clave de conector válida.') | Out-Null
+    [Windows.Forms.MessageBox]::Show($form, 'El servidor no devolvió una clave de conector válida.') | Out-Null
     return
   }
-  $script:serverUrl = $server
   $script:connectorKey = [string]$response.connectorKey
   $password.Clear()
   $form.DialogResult = 'OK'
 })
+
 try {
   if ($form.ShowDialog() -ne 'OK') { exit 2 }
-  $serverUrl = $script:serverUrl
   $secureKey = ConvertTo-SecureString $script:connectorKey -AsPlainText -Force
   $script:connectorKey = $null
 } finally { $form.Dispose() }

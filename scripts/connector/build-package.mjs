@@ -11,12 +11,21 @@ const files = new Set([
   'package.json', 'package-lock.json', 'tsconfig.json', 'prisma/schema.prisma',
   entry,
   'scripts/connector/distribution/Panel.ps1',
+  'scripts/connector/distribution/PanelHost.exe',
+  'scripts/connector/distribution/WebView2Loader.dll',
+  'scripts/connector/distribution/Microsoft.Web.WebView2.Core.dll',
+  'scripts/connector/distribution/Microsoft.Web.WebView2.WinForms.dll',
+  'scripts/connector/distribution/ui/index.html',
+  'scripts/connector/distribution/ui/app.css',
+  'scripts/connector/distribution/ui/app.js',
+  'scripts/connector/distribution/ui/logo.png',
   'scripts/connector/distribution/Setup.ps1',
   'scripts/connector/distribution/Instalar-Conector.ps1',
   'scripts/connector/distribution/Iniciar-Conector.ps1',
   'scripts/connector/distribution/Instalar-Conector.cmd',
   'scripts/connector/distribution/Iniciar-Conector.cmd',
   'scripts/connector/distribution/LEEME.txt',
+  'scripts/connector/distribution/exa-ati.ico',
 ]);
 
 function resolveLocal(from, specifier) {

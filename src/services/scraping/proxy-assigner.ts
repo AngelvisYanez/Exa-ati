@@ -43,7 +43,7 @@ export function isProxyFailureError(err: unknown): boolean {
 
 export function formatProxyUrl(proxy: ProxyRecord): string {
   if (proxy.proxy_user && proxy.proxy_pass) {
-    return `http://${proxy.proxy_user}:${proxy.proxy_pass}@${proxy.proxy_host}:${proxy.proxy_port}`;
+    return `http://${encodeURIComponent(proxy.proxy_user)}:${encodeURIComponent(proxy.proxy_pass)}@${proxy.proxy_host}:${proxy.proxy_port}`;
   }
   return `http://${proxy.proxy_host}:${proxy.proxy_port}`;
 }
@@ -226,7 +226,7 @@ export async function testearProxy(proxyId: number): Promise<ProxyTestResult> {
   if (!proxy) return { proxyId, alive: false, latency: null, error: 'Proxy no encontrado' };
 
   try {
-    const result = await testProxyConnection(proxy.proxy_host, proxy.proxy_port);
+    const result = await testProxyConnection(proxy.proxy_host, proxy.proxy_port, proxy.proxy_user, proxy.proxy_pass);
     if (result) {
       return { proxyId, alive: true, latency: result.latency };
     }
@@ -271,7 +271,7 @@ export async function assignAliveProxy(
     if (!proxy) return { proxy: null, proxyUrl: null };
 
     try {
-      const result = await testProxyConnection(proxy.proxy_host, proxy.proxy_port);
+      const result = await testProxyConnection(proxy.proxy_host, proxy.proxy_port, proxy.proxy_user, proxy.proxy_pass);
       if (result) {
         const proxyUrl = formatProxyUrl(proxy);
         return { proxy, proxyUrl };
@@ -322,7 +322,7 @@ export async function resurrectEcProxies(excludeIds: number[] = []): Promise<num
     const active = proxy.activo === true || proxy.activo === 1;
     if (active) continue;
     try {
-      const result = await testProxyConnection(proxy.proxy_host, proxy.proxy_port);
+      const result = await testProxyConnection(proxy.proxy_host, proxy.proxy_port, proxy.proxy_user, proxy.proxy_pass);
       if (result) {
         await toggleProxy(proxy.id, true);
         revived++;

@@ -1,6 +1,7 @@
-import * as net from 'net';
+import * as https from 'https';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 
-const PROBE_TIMEOUT = 10000;
+const PROBE_TIMEOUT = 15000;
 const FETCH_TIMEOUT = 15000;
 const TEST_TIMEOUT = 20000;
 const TEST_RETRIES = 2;
@@ -72,10 +73,11 @@ export function extractIpPortPairs(html: string): { host: string; port: number }
 export async function testProxyConnection(
   host: string,
   port: number,
+  username?: string | null,
+  password?: string | null,
 ): Promise<{ alive: boolean; latency: number } | null> {
-  const target = { host: 'srienlinea.sri.gob.ec', port: 443 };
   for (let attempt = 0; attempt < TEST_RETRIES; attempt++) {
-    const result = await _testConnect(host, port, target.host, target.port);
+    const result = await _testSriResponse(host, port, username, password);
     if (result) return result;
   }
   return null;
@@ -85,65 +87,52 @@ async function testProxy(
   host: string,
   port: number,
 ): Promise<{ alive: boolean; latency: number } | null> {
-  const testHosts = [
-    { host: 'srienlinea.sri.gob.ec', port: 443 },
-    { host: 'cloudflare.com', port: 443 },
-    { host: 'google.com', port: 443 },
-  ];
-
-  for (let attempt = 0; attempt < TEST_RETRIES; attempt++) {
-    for (const target of testHosts) {
-      const result = await _testConnect(host, port, target.host, target.port);
-      if (result) return result;
-    }
-  }
-  return null;
+  return testProxyConnection(host, port);
 }
 
-function _testConnect(
+function _testSriResponse(
   proxyHost: string,
   proxyPort: number,
-  targetHost: string,
-  targetPort: number,
+  username?: string | null,
+  password?: string | null,
 ): Promise<{ alive: boolean; latency: number } | null> {
   return new Promise((resolve) => {
     const start = Date.now();
-    const socket = new net.Socket();
-    let resolved = false;
-
+    const proxyUrl = new URL(`http://${proxyHost}:${proxyPort}`);
+    if (username) proxyUrl.username = username;
+    if (password) proxyUrl.password = password;
+    const agent = new HttpsProxyAgent(proxyUrl.toString());
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout>;
     const done = (result: { alive: boolean; latency: number } | null) => {
-      if (!resolved) {
-        resolved = true;
-        socket.destroy();
-        resolve(result);
-      }
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      request.destroy();
+      agent.destroy();
+      resolve(result);
     };
-
-    socket.setTimeout(PROBE_TIMEOUT);
-
-    socket.on('connect', () => {
-      socket.write(
-        `CONNECT ${targetHost}:${targetPort} HTTP/1.1\r\nHost: ${targetHost}:${targetPort}\r\n\r\n`
-      );
-    });
-
-    socket.on('data', (data) => {
-      const response = data.toString();
-      if (
-        response.startsWith('HTTP/1.1 200') ||
-        response.includes('200 Connection established')
-      ) {
-        done({ alive: true, latency: Date.now() - start });
-      } else {
-        done(null);
-      }
-    });
-
-    socket.on('timeout', () => done(null));
-    socket.on('error', () => done(null));
-    socket.on('close', () => done(null));
-
-    socket.connect(proxyPort, proxyHost);
+    const request = https.get(
+      'https://srienlinea.sri.gob.ec/sri-en-linea/contribuyente/perfil',
+      { agent, timeout: PROBE_TIMEOUT },
+      (response) => {
+        const status = response.statusCode ?? 0;
+        if (status >= 300 && status < 400 && response.headers.location) {
+          done({ alive: true, latency: Date.now() - start });
+        } else if (status >= 200 && status < 300) {
+          response.once('data', (chunk: Buffer) => {
+            done(chunk.length ? { alive: true, latency: Date.now() - start } : null);
+          });
+          response.once('end', () => done(null));
+          response.once('error', () => done(null));
+        } else {
+          done(null);
+        }
+      },
+    );
+    timer = setTimeout(() => done(null), PROBE_TIMEOUT);
+    request.once('timeout', () => done(null));
+    request.once('error', () => done(null));
   });
 }
 

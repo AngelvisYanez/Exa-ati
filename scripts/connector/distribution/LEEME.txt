@@ -12,10 +12,11 @@ REQUISITOS
 INSTALACIÓN
 1. Extraiga el ZIP completo en una carpeta local. No ejecute archivos dentro del ZIP.
 2. Abra scripts\connector\distribution\Instalar-Conector.cmd.
-3. Deje la URL https://ati.exacontable.com y escriba su correo/RUC y contraseña de EXA-ATI.
+3. Escriba su correo/RUC y contraseña de EXA-ATI. El conector usa siempre https://ati.exacontable.com.
 4. El servidor valida la cuenta y autoriza este equipo automáticamente.
 5. Espere a que termine npm ci. Se necesita Internet para instalar dependencias.
-6. Abra scripts\connector\distribution\Iniciar-Conector.cmd.
+6. Abra PanelHost.exe (o Iniciar-Conector.cmd). La interfaz gráfica usa el
+   mismo estilo visual de EXA-ATI (marca, botones e inputs).
 7. Mantenga la ventana y Chrome disponibles. En EXA-ATI, filtre Documentos por fecha.
 
 La autorización se guarda protegida para la cuenta de Windows que ejecutó la instalación.

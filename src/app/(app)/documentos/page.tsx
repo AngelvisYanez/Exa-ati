@@ -27,6 +27,7 @@ import { X, Download, FileText, ChevronDown } from "lucide-react";
 import DocumentosFilters, {
   type DocumentosViewFilter,
 } from "@/components/documentos/DocumentosFilters";
+import ConnectorGuideDialog from "@/components/documentos/ConnectorGuideDialog";
 import { RecordCard, RecordGrid } from "@/components/lists/RecordGrid";
 import { useViewMode } from "@/components/lists/useViewMode";
 import { TIPO_DESC } from "@/components/documentos/constants";
@@ -59,6 +60,7 @@ function Documentos() {
   const [selectedDoc, setSelectedDoc] = useState<Comprobante | null>(null);
   const [certWarning, setCertWarning] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showConnectorGuide, setShowConnectorGuide] = useState(false);
   const [showSyncResult, setShowSyncResult] = useState(false);
   const [syncResult, setSyncResult] = useState<SyncResultSummary | null>(null);
   const [importing, setImporting] = useState(false);
@@ -791,6 +793,15 @@ function Documentos() {
                   >
                     Importar XMLs
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-start font-semibold h-9"
+                    onClick={() => setShowConnectorGuide(true)}
+                  >
+                    Cómo conectar el SRI
+                  </Button>
                   {realDocs.some((d) => d.estado === "PENDIENTE") && (
                     <Button
                       type="button"
@@ -1237,6 +1248,11 @@ function Documentos() {
         onClose={() => setShowSyncResult(false)}
         result={syncResult}
         loading={false}
+      />
+
+      <ConnectorGuideDialog
+        forceOpen={showConnectorGuide}
+        onForceHandled={() => setShowConnectorGuide(false)}
       />
 
       <Dialog

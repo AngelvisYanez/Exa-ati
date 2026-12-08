@@ -35,6 +35,22 @@ describe('formatProxyUrl', () => {
     expect(formatProxyUrl(proxy)).toBe('http://user:pass@1.2.3.4:3128');
   });
 
+  it('codifica caracteres reservados en credenciales', () => {
+    const proxy: ProxyRecord = {
+      id: 4,
+      proxy_host: '1.2.3.4',
+      proxy_port: 3128,
+      proxy_user: 'user@ec',
+      proxy_pass: 'p:a/ss#word',
+      pais: 'EC',
+      activo: true,
+      en_uso: false,
+      asignado_a: null,
+      ultimo_uso: null,
+    };
+    expect(formatProxyUrl(proxy)).toBe('http://user%40ec:p%3Aa%2Fss%23word@1.2.3.4:3128');
+  });
+
   it('construye URL con proxy_user vacío (cadena vacía no es auth)', () => {
     const proxy: ProxyRecord = {
       id: 3,
