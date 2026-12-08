@@ -238,14 +238,18 @@ export class SriPlaywrightScraper {
 
       // En serverless/cPanel el /tmp suele estar montado con `noexec`, y
       // @sparticuz/chromium extrae a /tmp y devuelve /tmp/chromium -> EACCES.
-      // Se extrae el binario a un directorio ejecutable dentro de la app.
+      // En escritorio (preferLocalBrowser) usar Chrome/Chromium local: sparticuz rompe en Windows.
       let chromiumServerless: any;
-      try {
-        const mod = await import('@sparticuz/chromium');
-        chromiumServerless = mod.default || mod;
-        console.log('[PW] @sparticuz/chromium importado OK');
-      } catch (e: any) {
-        console.log('[PW] @sparticuz/chromium no disponible:', e?.message || e);
+      if (!this.preferLocalBrowser) {
+        try {
+          const mod = await import('@sparticuz/chromium');
+          chromiumServerless = mod.default || mod;
+          console.log('[PW] @sparticuz/chromium importado OK');
+        } catch (e: any) {
+          console.log('[PW] @sparticuz/chromium no disponible:', e?.message || e);
+        }
+      } else {
+        console.log('[PW] preferLocalBrowser: omitiendo @sparticuz/chromium');
       }
       if (chromiumServerless) {
         try {
@@ -366,12 +370,11 @@ export class SriPlaywrightScraper {
         }
       } catch (err: any) {
         await log(`Error en intento ${attempt + 1}: ${err.message}`);
-        if (isProxyFailureError(err)) {
-          lastProxyError = err instanceof Error ? err : new Error(String(err?.message || err));
-          // Un intento de red fallido basta para rotar proxy EC (no quemar 3×60s).
+        lastProxyError = err instanceof Error ? err : new Error(String(err?.message || err));
+        // Con proxy remoto: rotar ya. En IP local/conector: reintentar (SRI a veces resetea).
+        if (isProxyFailureError(err) && !this.directConnection && !this.preferLocalBrowser) {
           throw lastProxyError;
         }
-        lastProxyError = err instanceof Error ? err : new Error(String(err?.message || err));
         if (attempt < 2) await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
       }
     }
@@ -383,7 +386,22 @@ export class SriPlaywrightScraper {
     const page = this.page!;
 
     await log('Navegando al portal SRI...');
-    await page.goto(`${SRI_BASE}/sri-en-linea/contribuyente/perfil`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    let lastGotoError: Error | null = null;
+    for (let navAttempt = 0; navAttempt < 3; navAttempt++) {
+      try {
+        await page.goto(`${SRI_BASE}/sri-en-linea/contribuyente/perfil`, {
+          waitUntil: 'domcontentloaded',
+          timeout: 60000,
+        });
+        lastGotoError = null;
+        break;
+      } catch (navErr: any) {
+        lastGotoError = navErr instanceof Error ? navErr : new Error(String(navErr?.message || navErr));
+        await log(`Fallo al abrir SRI (${navAttempt + 1}/3): ${lastGotoError.message.slice(0, 160)}`);
+        if (navAttempt < 2) await page.waitForTimeout(2000 * (navAttempt + 1));
+      }
+    }
+    if (lastGotoError) throw lastGotoError;
     await page.waitForTimeout(5000);
 
     const needsLogin = await page.evaluate(() => {
