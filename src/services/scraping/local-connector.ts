@@ -114,11 +114,8 @@ export async function claimConnectorJob(tenantId: string) {
        ORDER BY created_at ASC LIMIT 1`, [tenantId],
     );
     if (!job) return null;
-    const claimed = await db.query(
-      `UPDATE scraping_jobs SET status = 'PROCESSING', progress_message = 'Conector local: iniciando descarga', updated_at = NOW()
-       WHERE id = $1 AND tenant_id = $2 AND status = 'PENDING'`, [job.id, tenantId],
-    );
-    if (claimed.rowCount !== 1) continue;
+
+    // Descifrar ANTES de marcar PROCESSING: si el claim HTTP se corta, el job no queda huérfano.
     let claveSri = job.clave_sri;
     try {
       if (!claveSri) {
@@ -129,13 +126,29 @@ export async function claimConnectorJob(tenantId: string) {
         if (emisor?.clave_sri_encrypted) claveSri = await encryption.decrypt(emisor.clave_sri_encrypted);
       }
     } catch {
-      await finishConnectorJob(tenantId, job.id, false, 'No se pudo descifrar la clave SRI del emisor.');
+      await db.query(
+        `UPDATE scraping_jobs SET status = 'ERROR',
+           progress_message = 'No se pudo descifrar la clave SRI del emisor.', updated_at = NOW()
+         WHERE id = $1 AND tenant_id = $2 AND status = 'PENDING'`,
+        [job.id, tenantId],
+      );
       continue;
     }
     if (!claveSri) {
-      await finishConnectorJob(tenantId, job.id, false, 'No hay clave SRI configurada para este RUC.');
+      await db.query(
+        `UPDATE scraping_jobs SET status = 'ERROR',
+           progress_message = 'No hay clave SRI configurada para este RUC.', updated_at = NOW()
+         WHERE id = $1 AND tenant_id = $2 AND status = 'PENDING'`,
+        [job.id, tenantId],
+      );
       continue;
     }
+
+    const claimed = await db.query(
+      `UPDATE scraping_jobs SET status = 'PROCESSING', progress_message = 'Conector local: iniciando descarga', updated_at = NOW()
+       WHERE id = $1 AND tenant_id = $2 AND status = 'PENDING'`, [job.id, tenantId],
+    );
+    if (claimed.rowCount !== 1) continue;
     return {
       id: job.id, ruc: job.ruc, clave_sri: claveSri,
       fecha_desde: formatJobDateIso(job.fecha_desde), fecha_hasta: formatJobDateIso(job.fecha_hasta),
