@@ -144,6 +144,15 @@ async function withHttpRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T
   throw lastError;
 }
 
+function unwrapNeonResult<T>(result: unknown): { rows: T[]; rowCount: number } {
+  if (Array.isArray(result)) {
+    return { rows: result as T[], rowCount: result.length };
+  }
+  const full = result as { rows?: T[]; rowCount?: number | null };
+  const rows = (full.rows || []) as T[];
+  return { rows, rowCount: full.rowCount ?? rows.length };
+}
+
 // ─── Export ───────────────────────────────────────────────────────
 export const dbPrisma = {
   // -----------------------------------------------------------------
@@ -183,13 +192,7 @@ export const dbPrisma = {
       console.log(`[DB:Neon] ${operation} → ${duration}ms`);
     }
 
-    // Con fullResults:true → { rows, rowCount, ... }. Por compatibilidad, aceptar también array.
-    if (Array.isArray(result)) {
-      return { rows: result as T[], rowCount: result.length };
-    }
-    const full = result as { rows?: T[]; rowCount?: number | null };
-    const rows = (full.rows || []) as T[];
-    return { rows, rowCount: full.rowCount ?? rows.length };
+    return unwrapNeonResult<T>(result);
   },
 
   async queryOne<T extends QueryResultRow = any>(
@@ -305,8 +308,8 @@ export const dbPrisma = {
       return (result.rows as T[])[0] || null;
     }
     const sql = getSql();
-    const rows = await withHttpRetry(() => sql.query(queryStr, values));
-    return (rows as any[])[0] || null;
+    const result = await withHttpRetry(() => sql.query(queryStr, values));
+    return unwrapNeonResult<T>(result).rows[0] || null;
   },
 
   // -----------------------------------------------------------------
@@ -343,12 +346,13 @@ export const dbPrisma = {
     }
 
     const sql = getSql();
-    const rows = await withHttpRetry(() => sql.query(queryStr, [...values, ...whereParams]));
+    const result = await withHttpRetry(() => sql.query(queryStr, [...values, ...whereParams]));
+    const { rows } = unwrapNeonResult<T>(result);
 
-    if (options?.strict && (rows as any[]).length === 0) {
+    if (options?.strict && rows.length === 0) {
       throw new Error(`Record to update in "${table}" was not found.`);
     }
 
-    return rows as T[];
+    return rows;
   },
 };
