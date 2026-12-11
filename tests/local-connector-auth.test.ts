@@ -12,7 +12,9 @@ import { db } from '../src/services/sri-api/db';
 import {
   authenticateConnector,
   connectorTenantEnabled,
+  getConnectorStatus,
   issueConnectorKey,
+  localPresence,
 } from '../src/services/scraping/local-connector';
 
 const tenant = '11111111-1111-4111-8111-111111111111';
@@ -25,6 +27,7 @@ const query = vi.mocked(db.query);
 afterEach(() => {
   if (original === undefined) delete process.env.SRI_LOCAL_CONNECTOR_KEYS;
   else process.env.SRI_LOCAL_CONNECTOR_KEYS = original;
+  localPresence(tenant, false);
   vi.clearAllMocks();
 });
 
@@ -66,5 +69,29 @@ describe('autenticación del conector SRI', () => {
       expect.stringContaining('UPDATE tenant_settings'),
       expect.arrayContaining([issued.slice(0, 12), expect.any(String), userId, tenant]),
     );
+  });
+
+  it('reporta online/offline/unconfigured según presencia y registro', async () => {
+    delete process.env.SRI_LOCAL_CONNECTOR_KEYS;
+    queryOne.mockResolvedValueOnce(null);
+    await expect(getConnectorStatus(tenant)).resolves.toEqual({
+      status: 'unconfigured',
+      online: false,
+      registered: false,
+    });
+
+    queryOne.mockResolvedValueOnce({ sri_connector_key_hash: 'hash' });
+    await expect(getConnectorStatus(tenant)).resolves.toEqual({
+      status: 'offline',
+      online: false,
+      registered: true,
+    });
+
+    localPresence(tenant, true);
+    await expect(getConnectorStatus(tenant)).resolves.toEqual({
+      status: 'online',
+      online: true,
+      registered: true,
+    });
   });
 });

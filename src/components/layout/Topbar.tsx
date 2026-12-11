@@ -67,6 +67,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [sriConnected, setSriConnected] = useState(false);
+  const [connectorStatus, setConnectorStatus] = useState<"online" | "offline" | "unconfigured" | "unknown">("unknown");
   const [userName, setUserName] = useState("");
   const [userInitials, setUserInitials] = useState("—");
   const notifRef = useRef<HTMLDivElement>(null);
@@ -138,6 +139,39 @@ export default function Topbar({ title, period = "Período actual", backLink, la
     };
     load();
   }, [hasSriLinked, authLoading]);
+
+  useEffect(() => {
+    if (authLoading || !sriClient.isAuthenticated()) {
+      setConnectorStatus("unknown");
+      return;
+    }
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const token = typeof window !== "undefined" ? localStorage.getItem("sri_access_token") : null;
+        const res = await fetch("/api/sri/local-connector/status", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { status?: string };
+        if (cancelled) return;
+        if (data.status === "online" || data.status === "offline" || data.status === "unconfigured") {
+          setConnectorStatus(data.status);
+        }
+      } catch {
+        /* no degradar UI por fallo puntual de status */
+      }
+    };
+
+    void poll();
+    const timer = window.setInterval(() => void poll(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [authLoading, user?.tenantId]);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -288,16 +322,73 @@ export default function Topbar({ title, period = "Período actual", backLink, la
           )}
         </div>
 
-        <a
-          href="/api/sri/local-connector/download"
-          download="Conector-SRI.exe"
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-brand-gray-200 bg-white px-2 text-brand-gray-700 shadow-2xs transition-colors hover:border-brand-red/40 hover:bg-brand-red-subtle hover:text-brand-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-          title="Descargar conector SRI para Windows"
-          aria-label="Descargar conector SRI para Windows"
+        <div
+          className={[
+            "inline-flex h-8 items-stretch overflow-hidden rounded-lg border shadow-2xs",
+            connectorStatus === "online"
+              ? "border-success-light/50 bg-success-pale/90"
+              : connectorStatus === "offline"
+                ? "border-amber-300/70 bg-amber-50"
+                : "border-brand-gray-200 bg-white",
+          ].join(" ")}
+          title={
+            connectorStatus === "online"
+              ? "Conector SRI conectado y escuchando trabajos"
+              : connectorStatus === "offline"
+                ? "Conector registrado pero apagado. Ábrelo en el PC."
+                : "Descargar e instalar el conector SRI para Windows"
+          }
         >
-          <Download className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span className="hidden whitespace-nowrap text-[11px] font-bold xl:inline">Conector SRI</span>
-        </a>
+          <span
+            className={[
+              "inline-flex items-center gap-1.5 px-2 text-[10.5px] font-bold whitespace-nowrap",
+              connectorStatus === "online"
+                ? "text-success"
+                : connectorStatus === "offline"
+                  ? "text-amber-800"
+                  : "text-brand-gray-600",
+            ].join(" ")}
+            aria-live="polite"
+          >
+            <span
+              className={[
+                "h-1.5 w-1.5 shrink-0 rounded-full",
+                connectorStatus === "online"
+                  ? "bg-success animate-pulse-soft"
+                  : connectorStatus === "offline"
+                    ? "bg-amber-500"
+                    : "bg-brand-gray-300",
+              ].join(" ")}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">
+              {connectorStatus === "online"
+                ? "Conector: conectado"
+                : connectorStatus === "offline"
+                  ? "Conector: apagado"
+                  : "Conector SRI"}
+            </span>
+            <span className="sm:hidden">
+              {connectorStatus === "online" ? "On" : connectorStatus === "offline" ? "Off" : "SRI"}
+            </span>
+          </span>
+          <a
+            href="/api/sri/local-connector/download"
+            download="Conector-SRI.exe"
+            className={[
+              "inline-flex items-center justify-center gap-1 border-l px-2 text-[10.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red",
+              connectorStatus === "online"
+                ? "border-success-light/40 text-success hover:bg-white/50"
+                : connectorStatus === "offline"
+                  ? "border-amber-300/60 text-amber-800 hover:bg-white/60"
+                  : "border-brand-gray-200 text-brand-gray-700 hover:border-brand-red/40 hover:bg-brand-red-subtle hover:text-brand-red",
+            ].join(" ")}
+            aria-label="Descargar conector SRI para Windows"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span className="hidden xl:inline">Descargar</span>
+          </a>
+        </div>
 
         {/* Notificaciones (antes de Opciones del Usuario) */}
         <div ref={notifRef} className="relative">

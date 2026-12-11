@@ -21,11 +21,15 @@ export async function POST(req: Request) {
   if (length > 2_200_000) return Response.json({ error: 'Solicitud demasiado grande' }, { status: 413 });
   try {
     const body = await req.json();
-    if (['connect', 'disconnect'].includes(body.action)) {
-      localPresence(tenantId, body.action === 'connect');
+    if (body.action === 'disconnect') {
+      localPresence(tenantId, false);
       return Response.json({ success: true });
     }
-    if (desktop) localPresence(tenantId, true);
+    // Cualquier poll autenticado (claim/status/progress/connect) renueva presencia.
+    localPresence(tenantId, true);
+    if (body.action === 'connect') {
+      return Response.json({ success: true });
+    }
     if (body.action === 'claim') {
       const job = await claimConnectorJob(tenantId);
       return Response.json({ job });

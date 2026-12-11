@@ -20,6 +20,35 @@ export function localPresence(tenant: string, active: boolean) {
   else presence.delete(tenant);
 }
 
+/** True si el conector de escritorio reportó actividad reciente (≤ ~45s). */
+export function isConnectorOnline(tenantId: string): boolean {
+  return (presence.get(tenantId) ?? 0) > Date.now();
+}
+
+export type ConnectorUiStatus = 'online' | 'offline' | 'unconfigured';
+
+export async function connectorRegistered(tenantId: string): Promise<boolean> {
+  if (envConnectorEnabled(tenantId)) return true;
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId)) return false;
+  const row = await db.queryOne<{ sri_connector_key_hash: string | null }>(
+    'SELECT sri_connector_key_hash FROM tenant_settings WHERE tenant_id = $1',
+    [tenantId],
+  );
+  return Boolean(row?.sri_connector_key_hash);
+}
+
+/** Estado visible en UI: online (vivo), offline (registrado parado), unconfigured. */
+export async function getConnectorStatus(tenantId: string): Promise<{
+  status: ConnectorUiStatus;
+  online: boolean;
+  registered: boolean;
+}> {
+  const online = isConnectorOnline(tenantId);
+  const registered = online || (await connectorRegistered(tenantId));
+  const status: ConnectorUiStatus = online ? 'online' : registered ? 'offline' : 'unconfigured';
+  return { status, online, registered };
+}
+
 function envConnectorEnabled(tenantId: string): boolean {
   return (process.env.SRI_LOCAL_CONNECTOR_KEYS || '').split(';').some((entry) => {
     const separator = entry.indexOf('=');
@@ -44,14 +73,8 @@ function authenticateEnvConnector(supplied: string): string | null {
 }
 
 export async function connectorTenantEnabled(tenantId: string): Promise<boolean> {
-  if ((presence.get(tenantId) ?? 0) > Date.now()) return true;
-  if (envConnectorEnabled(tenantId)) return true;
-  if (!/^[0-9a-f-]{36}$/i.test(tenantId)) return false;
-  const row = await db.queryOne<{ sri_connector_key_hash: string | null }>(
-    'SELECT sri_connector_key_hash FROM tenant_settings WHERE tenant_id = $1',
-    [tenantId],
-  );
-  return Boolean(row?.sri_connector_key_hash);
+  if (isConnectorOnline(tenantId)) return true;
+  return connectorRegistered(tenantId);
 }
 
 export async function authenticateConnector(req: Request): Promise<string | null> {

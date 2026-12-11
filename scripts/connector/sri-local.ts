@@ -97,6 +97,11 @@ async function runJob(job: ConnectorJob): Promise<void> {
 
 async function main() {
   console.log('Conector SRI local activo. Esperando trabajos por HTTPS.');
+  try {
+    await call('connect');
+  } catch (error: any) {
+    console.error(`Conector: no se pudo señalar presencia inicial: ${error.message}`);
+  }
   while (!stopping()) {
     try {
       const { job } = await call('claim');
@@ -107,6 +112,11 @@ async function main() {
     }
     if (process.env.SRI_CONNECTOR_ONCE === 'true') break;
     await new Promise((resolve) => setTimeout(resolve, pollingMs));
+  }
+  try {
+    await call('disconnect');
+  } catch {
+    /* apagado best-effort */
   }
 }
 
