@@ -198,12 +198,22 @@ export async function persistConnectorXml(tenantId: string, jobId: number, clave
     fs.writeFileSync(tmpPath, xml, { flag: 'wx' });
     if (!existing) {
       await db.query(
-        `INSERT INTO comprobantes (id, clave_acceso, tipo, estado, receptor_identificacion, tenant_id,
-          emisor_ruc, fecha_emision, serie, secuencial, created_at, updated_at)
-         VALUES (gen_random_uuid(), $1, $2, 'PENDIENTE', $3, $4, $5, $6, $7, $8, NOW(), NOW())
+        `INSERT INTO comprobantes (id, clave_acceso, tipo, estado, receptor_identificacion, receptor_razon_social, tenant_id,
+          emisor_ruc, emisor_razon_social, fecha_emision, serie, secuencial, created_at, updated_at)
+         VALUES (gen_random_uuid(), $1, $2, 'PENDIENTE', $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
          ON CONFLICT (clave_acceso) DO NOTHING`,
-        [clave, parsed.tipo, job.ruc, tenantId, extractRuc(clave), parsed.fechaEmision,
-          extractSerie(clave), extractSecuencial(clave)],
+        [
+          clave,
+          parsed.tipo,
+          parsed.receptorIdentificacion || null,
+          parsed.receptorRazonSocial || null,
+          tenantId,
+          parsed.rucEmisor || extractRuc(clave),
+          parsed.razonSocialEmisor || null,
+          parsed.fechaEmision,
+          extractSerie(clave),
+          extractSecuencial(clave),
+        ],
       );
     }
     const owner = await db.queryOne<{ tenant_id: string | null }>(

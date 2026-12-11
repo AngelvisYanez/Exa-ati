@@ -42,7 +42,12 @@ export function extractClaveAcceso(val: any): string | null {
 
 export function extractRuc(val: any): string | null {
   if (val === undefined || val === null) return null;
-  const match = String(val).match(/\d{13}/);
+  const str = String(val).trim();
+  // Clave de acceso 49 dígitos: RUC del emisor siempre en posiciones 11–23 (1-based).
+  if (str.length === 49 && /^\d+$/.test(str)) {
+    return str.substring(10, 23);
+  }
+  const match = str.match(/\d{13}/);
   return match ? match[0] : null;
 }
 
@@ -289,8 +294,11 @@ export async function updateComprobanteFromXml(
 
     if (rootName === 'factura') {
       const infoFactura = compData.infoFactura;
-      receptorRazonSocial = infoFactura?.razonSocialReceptor || null;
-      receptorIdentificacion = infoFactura?.identificacionReceptor || null;
+      // XSD SRI usa Comprador; Receptor queda como fallback por XMLs no estándar.
+      receptorRazonSocial =
+        infoFactura?.razonSocialComprador || infoFactura?.razonSocialReceptor || null;
+      receptorIdentificacion =
+        infoFactura?.identificacionComprador || infoFactura?.identificacionReceptor || null;
       subtotalSinImpuesto = parseFloat(infoFactura?.totalSinImpuestos) || 0;
       importeTotal = parseFloat(infoFactura?.importeTotal) || 0;
       totalIva = extractIva(infoFactura);
@@ -307,8 +315,10 @@ export async function updateComprobanteFromXml(
       }
     } else if (rootName === 'liquidacionCompra') {
       const infoLiquidacion = compData.infoLiquidacionCompra;
-      receptorRazonSocial = infoLiquidacion?.razonSocialReceptor || null;
-      receptorIdentificacion = infoLiquidacion?.identificacionReceptor || null;
+      receptorRazonSocial =
+        infoLiquidacion?.razonSocialProveedor || infoLiquidacion?.razonSocialReceptor || null;
+      receptorIdentificacion =
+        infoLiquidacion?.identificacionProveedor || infoLiquidacion?.identificacionReceptor || null;
       subtotalSinImpuesto = parseFloat(infoLiquidacion?.totalSinImpuestos) || 0;
       importeTotal = parseFloat(infoLiquidacion?.importeTotal) || 0;
       totalIva = extractIva(infoLiquidacion);
@@ -318,15 +328,19 @@ export async function updateComprobanteFromXml(
       receptorIdentificacion = infoRetencion?.identificacionSujetoRetenido || null;
     } else if (rootName === 'notaCredito') {
       const infoNC = compData.infoNotaCredito;
-      receptorRazonSocial = infoNC?.razonSocialReceptor || null;
-      receptorIdentificacion = infoNC?.identificacionReceptor || null;
+      receptorRazonSocial =
+        infoNC?.razonSocialComprador || infoNC?.razonSocialReceptor || null;
+      receptorIdentificacion =
+        infoNC?.identificacionComprador || infoNC?.identificacionReceptor || null;
       subtotalSinImpuesto = parseFloat(infoNC?.totalSinImpuestos) || 0;
       importeTotal = parseFloat(infoNC?.valorModificacion) || 0;
       totalIva = extractIva(infoNC);
     } else if (rootName === 'notaDebito') {
       const infoND = compData.infoNotaDebito;
-      receptorRazonSocial = infoND?.razonSocialReceptor || null;
-      receptorIdentificacion = infoND?.identificacionReceptor || null;
+      receptorRazonSocial =
+        infoND?.razonSocialComprador || infoND?.razonSocialReceptor || null;
+      receptorIdentificacion =
+        infoND?.identificacionComprador || infoND?.identificacionReceptor || null;
       subtotalSinImpuesto = parseFloat(infoND?.totalSinImpuestos) || 0;
       importeTotal = parseFloat(infoND?.valor) || 0;
       totalIva = extractIva(infoND);

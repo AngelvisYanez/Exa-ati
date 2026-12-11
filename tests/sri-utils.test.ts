@@ -87,6 +87,11 @@ describe('extractRuc', () => {
     expect(extractRuc('0999000000001')).toBe('0999000000001');
   });
 
+  it('extrae el RUC del emisor desde una clave de acceso de 49 dígitos', () => {
+    const clave = '0101202501099900000000110010010000000011234567812';
+    expect(extractRuc(clave)).toBe('0999000000001');
+  });
+
   it('retorna null si no hay match', () => {
     expect(extractRuc('abc')).toBeNull();
     expect(extractRuc(null)).toBeNull();

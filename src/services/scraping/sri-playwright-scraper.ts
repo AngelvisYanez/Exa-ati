@@ -749,7 +749,9 @@ export class SriPlaywrightScraper {
         // Ruta opcional: Anti-Captcha solo si hay key (no es obligatorio).
         if (apiKey) {
           await log(`Pre-resolviendo CAPTCHA para ${dateStr} (intento ${attempt + 1})...`);
-          const captchaSolved = await this._solveCaptcha(page, 'consulta_cel_recibidos');
+          const captchaAction =
+            flow === 'emitidos' ? 'consulta_cel_emitidos' : 'consulta_cel_recibidos';
+          const captchaSolved = await this._solveCaptcha(page, captchaAction);
 
           if (captchaSolved) {
             await log(`Enviando formulario con CAPTCHA resuelto...`);
@@ -792,7 +794,7 @@ export class SriPlaywrightScraper {
             if (checkResult === 'table') {
               const txtDownloaded = await this._downloadTxtListado(page, `${year}${month.toString().padStart(2,'0')}${day.toString().padStart(2,'0')}`, log);
               await log(`TXT listado: ${txtDownloaded ? 'descargado' : 'no disponible'}`);
-              await this._processTableResults(page, xmlDir, pdfDir, counters, log);
+              await this._processTableResults(page, xmlDir, pdfDir, counters, log, flow);
               return true;
             }
             if (checkResult === 'no_results') {
@@ -829,7 +831,7 @@ export class SriPlaywrightScraper {
         if (searchResult === 'table') {
           const txtDownloaded = await this._downloadTxtListado(page, `${year}${month.toString().padStart(2,'0')}${day.toString().padStart(2,'0')}`, log);
           await log(`TXT listado: ${txtDownloaded ? 'descargado' : 'no disponible'}`);
-          await this._processTableResults(page, xmlDir, pdfDir, counters, log);
+          await this._processTableResults(page, xmlDir, pdfDir, counters, log, flow);
           return true;
         }
         if (searchResult === 'no_results') {
@@ -1071,9 +1073,10 @@ export class SriPlaywrightScraper {
   private async _processTableResults(
     page: Page, xmlDir: string, pdfDir: string, counters: ScrapeCounters,
     log: (msg: string) => Promise<void>,
+    flow: 'recibidos' | 'emitidos' = 'recibidos',
   ): Promise<void> {
     const colIdx = await this._detectColumnHeaders(page);
-    const tipoMap: Record<string, string> = { 'FACTURA': '01', 'LIQUIDACIÓN': '03', 'LIQUIDACION': '03', 'NOTA DE CRÉDITO': '04', 'NOTA DE CREDITO': '04', 'NOTA DE DÉBITO': '05', 'NOTA DE DEBITO': '05', 'COMPROBANTE DE RETENCIÓN': '07', 'COMPROBANTE DE RETENCION': '07' };
+    const tipoMap: Record<string, string> = { 'FACTURA': '01', 'LIQUIDACIÓN': '03', 'LIQUIDACION': '03', 'NOTA DE CRÉDITO': '04', 'NOTA DE CREDITO': '04', 'NOTA DE DÉBITO': '05', 'NOTA DE DEBITO': '05', 'COMPROBANTE DE RETENCIÓN': '07', 'COMPROBANTE DE RETENCION': '07', 'GUÍA DE REMISIÓN': '06', 'GUIA DE REMISION': '06' };
 
     let hasNextPage = true;
     let pageNum = 1;
@@ -1106,10 +1109,13 @@ export class SriPlaywrightScraper {
 
         this.seenTargetClaves.add(claveAcceso);
 
-        const rucEmisor = (colIdx.rucEmisor !== -1 && colIdx.rucEmisor < textos.length) ? textos[colIdx.rucEmisor] : null;
-        const emisor = (colIdx.emisor !== -1 && colIdx.emisor < textos.length) ? textos[colIdx.emisor] : null;
+        const rucCol = (colIdx.rucEmisor !== -1 && colIdx.rucEmisor < textos.length) ? textos[colIdx.rucEmisor] : null;
+        const nameCol = (colIdx.emisor !== -1 && colIdx.emisor < textos.length) ? textos[colIdx.emisor] : null;
         const rawTipo = (colIdx.tipo !== -1 && colIdx.tipo < textos.length) ? textos[colIdx.tipo].toUpperCase() : '';
-        const tipoCode = Object.entries(tipoMap).find(([k]) => rawTipo.includes(k))?.[1] || '01';
+        const tipoFromClave = claveAcceso.length >= 10 ? claveAcceso.substring(8, 10) : '';
+        const tipoCode =
+          Object.entries(tipoMap).find(([k]) => rawTipo.includes(k))?.[1] ||
+          (/^(01|03|04|05|06|07)$/.test(tipoFromClave) ? tipoFromClave : '01');
         const rawTotal = (colIdx.total !== -1 && colIdx.total < textos.length) ? textos[colIdx.total] : '';
         const rawSubtotal = (colIdx.subtotal !== -1 && colIdx.subtotal < textos.length) ? textos[colIdx.subtotal] : '';
         const rawIva = (colIdx.iva !== -1 && colIdx.iva < textos.length) ? textos[colIdx.iva] : '';
@@ -1121,11 +1127,23 @@ export class SriPlaywrightScraper {
         const iva = parseSriFloat(rawIva);
         const fechaEmisionVal = rawFechaEmision ? this._parseSriDate(rawFechaEmision) : null;
         const fechaAutVal = rawFechaAutorizacion ? this._parseSriDate(rawFechaAutorizacion) : null;
-        const rucEmisorVal = extractRuc(rucEmisor) || extractRuc(claveAcceso) || rucEmisor?.replace(/\s+/g, ' ').trim() || null;
-        const emisorVal = cleanEmisorRazonSocial(emisor) || emisor?.replace(/\s+/g, ' ').trim() || null;
+        // La clave siempre trae el RUC del emisor. En emitidos la columna RUC del portal es el comprador.
+        const rucFromClave = extractRuc(claveAcceso);
+        const rucFromTable = extractRuc(rucCol);
+        const nameFromTable = cleanEmisorRazonSocial(nameCol) || nameCol?.replace(/\s+/g, ' ').trim() || null;
+        const rucEmisorVal =
+          flow === 'emitidos'
+            ? rucFromClave || this.ruc
+            : rucFromTable || rucFromClave || rucCol?.replace(/\s+/g, ' ').trim() || null;
+        const emisorVal = flow === 'emitidos' ? null : nameFromTable;
+        const receptorIdentificacion =
+          flow === 'emitidos' ? rucFromTable || null : this.ruc;
+        const receptorRazonSocial = flow === 'emitidos' ? nameFromTable : null;
 
         counters.found++;
-        await log(`Fila: ${tipoCode} ${claveAcceso} | ${emisorVal || ''} | $${total}`);
+        await log(
+          `Fila (${flow}): ${tipoCode} ${claveAcceso} | emisor=${rucEmisorVal || ''} | receptor=${receptorIdentificacion || ''} | $${total}`,
+        );
 
         if (!this.connectorBridge) {
         const exists = await db.queryOne('SELECT id FROM comprobantes WHERE clave_acceso = $1', [claveAcceso])
@@ -1133,11 +1151,11 @@ export class SriPlaywrightScraper {
         if (!exists) {
           try {
             await db.query(
-              `INSERT INTO comprobantes (id, clave_acceso, tipo, estado, receptor_identificacion, tenant_id,
+              `INSERT INTO comprobantes (id, clave_acceso, tipo, estado, receptor_identificacion, receptor_razon_social, tenant_id,
                 emisor_ruc, emisor_razon_social, importe_total, total_sin_impuesto, total_iva,
                 fecha_emision, fecha_autorizacion, serie, secuencial, created_at, updated_at)
-               VALUES (gen_random_uuid(), $1, $2, 'PENDIENTE', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())`,
-              [claveAcceso, tipoCode, this.ruc, this.tenantId, rucEmisorVal, emisorVal,
+               VALUES (gen_random_uuid(), $1, $2, 'PENDIENTE', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW())`,
+              [claveAcceso, tipoCode, receptorIdentificacion, receptorRazonSocial, this.tenantId, rucEmisorVal, emisorVal,
                total || null, subtotal || null, iva || null, fechaEmisionVal, fechaAutVal, extractSerie(claveAcceso), extractSecuencial(claveAcceso)],
             );
             await log(`DB: insertado comprobante ${claveAcceso}`);
@@ -1155,17 +1173,20 @@ export class SriPlaywrightScraper {
                 tipo = COALESCE(NULLIF($1, ''), tipo),
                 emisor_ruc = COALESCE($2, emisor_ruc),
                 emisor_razon_social = COALESCE($3, emisor_razon_social),
-                importe_total = COALESCE($4, importe_total),
-                total_sin_impuesto = COALESCE($5, total_sin_impuesto),
-                total_iva = COALESCE($6, total_iva),
-                fecha_emision = COALESCE($7, fecha_emision),
-                fecha_autorizacion = COALESCE($8, fecha_autorizacion),
-                serie = COALESCE(serie, $9),
-                secuencial = COALESCE(secuencial, $10),
+                receptor_identificacion = COALESCE($4, receptor_identificacion),
+                receptor_razon_social = COALESCE($5, receptor_razon_social),
+                importe_total = COALESCE($6, importe_total),
+                total_sin_impuesto = COALESCE($7, total_sin_impuesto),
+                total_iva = COALESCE($8, total_iva),
+                fecha_emision = COALESCE($9, fecha_emision),
+                fecha_autorizacion = COALESCE($10, fecha_autorizacion),
+                serie = COALESCE(serie, $11),
+                secuencial = COALESCE(secuencial, $12),
                 updated_at = NOW()
-               WHERE clave_acceso = $11`,
-              [tipoCode, rucEmisorVal, emisorVal, totalVal, subtotalVal,
-               ivaVal, fechaEmisionVal, fechaAutVal, extractSerie(claveAcceso), extractSecuencial(claveAcceso), claveAcceso],
+               WHERE clave_acceso = $13`,
+              [tipoCode, rucEmisorVal, emisorVal, receptorIdentificacion, receptorRazonSocial,
+               totalVal, subtotalVal, ivaVal, fechaEmisionVal, fechaAutVal,
+               extractSerie(claveAcceso), extractSecuencial(claveAcceso), claveAcceso],
             );
           } catch (e: any) {
             await log(`ERROR DB update: ${claveAcceso} — ${e.message}`);
