@@ -22,13 +22,18 @@ import {
   DollarSign,
   TrendingUp,
   AlertCircle,
+  ChevronRight,
+  UserPlus,
+  Target,
+  Filter,
 } from "lucide-react";
 import {
   BillingMonthlyChart,
   BillingByPlanChart,
   BillingTopUsersChart,
+  RegistrationsChart,
 } from "@/components/admin/BillingCharts";
-import { formatCurrency } from "@/lib/chartTheme";
+import { formatCount, formatCurrency } from "@/lib/chartTheme";
 
 interface StatCardProps {
   label: string;
@@ -88,6 +93,74 @@ interface BillingStats {
   porMetodo: { metodo: string; ingresos: number; pagos: number }[];
 }
 
+interface SalesFunnelData {
+  funnel: {
+    leads: number;
+    leads30d: number;
+    registros: number;
+    registrosActivos: number;
+    registros30d: number;
+    cuentas: number;
+    suscripciones: number;
+    pagos: number;
+    pagos30d: number;
+    ingresosCobrados: number;
+    ingresos30d: number;
+  };
+  registrosPorMes: { mes: string; registros: number }[];
+  ventasPorPlan: {
+    planCodigo: string;
+    plan: string;
+    activas: number;
+    total: number;
+    mrrEstimado: number;
+    ingresosCobrados: number;
+    pagosAprobados: number;
+  }[];
+  usuariosRecientes: {
+    id: string;
+    email: string;
+    nombre: string | null;
+    rol: string | null;
+    planCodigo: string | null;
+    planEstado: string;
+    vigenteHasta: string | null;
+    createdAt: string | null;
+  }[];
+  leadsRecientes: {
+    id: string;
+    nombre: string;
+    email: string;
+    telefono: string;
+    ciudad: string;
+    perfil: string;
+    fuente: string;
+    createdAt: string;
+  }[];
+}
+
+const PLAN_ESTADO_STYLES: Record<string, string> = {
+  activo: "bg-success-pale text-success",
+  gracia: "bg-amber-100 text-amber-700",
+  pendiente: "bg-brand-gray-100 text-brand-gray-600",
+  vencido: "bg-brand-red-subtle text-brand-red",
+  cancelado: "bg-brand-red-subtle text-brand-red",
+  "sin-plan": "bg-brand-gray-100 text-brand-gray-500",
+};
+
+function estadoLabel(estado: string) {
+  if (!estado || estado === "sin-plan") return "Sin plan";
+  return estado.charAt(0).toUpperCase() + estado.slice(1);
+}
+
+function shortDate(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "2-digit" });
+}
+
 export default function AdminDashboardPage() {
   const { user, hasModule } = useAuth();
   const canManageEmpresas = hasModule("admin.empresas");
@@ -106,6 +179,8 @@ export default function AdminDashboardPage() {
     recentLogs: RecentLog[];
   } | null>(null);
   const [billing, setBilling] = useState<BillingStats | null>(null);
+  const [funnel, setFunnel] = useState<SalesFunnelData | null>(null);
+  const [funnelLoading, setFunnelLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
@@ -139,12 +214,78 @@ export default function AdminDashboardPage() {
     loadBilling();
   }, []);
 
+  useEffect(() => {
+    const loadFunnel = async () => {
+      try {
+        const res = await apiFetch("/api/admin/sales-funnel");
+        if (!res.ok) throw new Error("Error");
+        const data = await res.json();
+        setFunnel(data);
+      } catch {
+        setFunnel(null);
+      } finally {
+        setFunnelLoading(false);
+      }
+    };
+    loadFunnel();
+  }, []);
+
   const deltaMes =
     billing && billing.ingresosMesAnterior > 0
       ? ((billing.ingresosMesActual - billing.ingresosMesAnterior) /
           billing.ingresosMesAnterior) *
         100
       : null;
+
+  const funnelStages = funnel
+    ? [
+        {
+          key: "leads",
+          label: "Leads",
+          value: funnel.funnel.leads,
+          hint: `${formatCount(funnel.funnel.leads30d)} en 30 días`,
+          icon: <Target className="w-4 h-4" />,
+          color: "bg-brand-gray-700",
+        },
+        {
+          key: "registros",
+          label: "Registros",
+          value: funnel.funnel.registros,
+          hint: `${formatCount(funnel.funnel.registros30d)} en 30 días`,
+          icon: <UserPlus className="w-4 h-4" />,
+          color: "bg-brand-sky",
+        },
+        {
+          key: "cuentas",
+          label: "Empresas",
+          value: funnel.funnel.cuentas,
+          hint: "Cuentas activas",
+          icon: <Building2 className="w-4 h-4" />,
+          color: "bg-success",
+        },
+        {
+          key: "suscripciones",
+          label: "Suscripciones",
+          value: funnel.funnel.suscripciones,
+          hint: "Activas o en gracia",
+          icon: <CreditCard className="w-4 h-4" />,
+          color: "bg-brand-red",
+        },
+        {
+          key: "pagos",
+          label: "Pagos aprobados",
+          value: funnel.funnel.pagos,
+          hint: `${formatCurrency(funnel.funnel.ingresosCobrados)} cobrados`,
+          icon: <DollarSign className="w-4 h-4" />,
+          color: "bg-amber-600",
+        },
+      ]
+    : [];
+  const maxStage = Math.max(1, ...funnelStages.map((s) => s.value));
+  const conversionRegistroPago =
+    funnel && funnel.funnel.registros > 0
+      ? (funnel.funnel.pagos / funnel.funnel.registros) * 100
+      : 0;
 
   return (
     <>
@@ -250,6 +391,294 @@ export default function AdminDashboardPage() {
               />
             </>
           )}
+        </div>
+
+        {/* Embudo de ventas */}
+        <section className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-brand-gray-800 flex items-center gap-2">
+                <Filter className="w-4 h-4 text-brand-red" />
+                Embudo de ventas
+              </h2>
+              <p className="text-[10px] text-brand-gray-400">
+                Leads → registros → empresas → suscripciones → pagos aprobados
+              </p>
+            </div>
+            {funnel ? (
+              <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-brand-gray-100 px-2.5 py-1 text-[10px] font-bold text-brand-gray-600">
+                <TrendingUp className="w-3 h-3" />
+                Conversión a pago: {conversionRegistroPago.toFixed(0)}%
+              </span>
+            ) : null}
+          </div>
+
+          {funnelLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-24 rounded-xl border border-brand-gray-200 bg-white animate-pulse"
+                />
+              ))}
+            </div>
+          ) : !funnel ? (
+            <EmptyState
+              icon={<Filter className="w-5 h-5" />}
+              title="No se pudo cargar el embudo."
+              compact
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {funnelStages.map((stage, idx) => (
+                <div
+                  key={stage.key}
+                  className="relative overflow-hidden rounded-xl border border-brand-gray-200 bg-white p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`flex size-8 items-center justify-center rounded-lg text-white ${stage.color}`}
+                    >
+                      {stage.icon}
+                    </span>
+                    {idx < funnelStages.length - 1 ? (
+                      <ChevronRight className="hidden w-4 h-4 text-brand-gray-300 lg:block" />
+                    ) : null}
+                  </div>
+                  <p className="mt-3 text-2xl font-extrabold tabular-nums text-brand-gray-800">
+                    {formatCount(stage.value)}
+                  </p>
+                  <p className="text-[11px] font-bold text-brand-gray-600">{stage.label}</p>
+                  <p className="mt-0.5 text-[10px] text-brand-gray-400">{stage.hint}</p>
+                  <div className="absolute inset-x-0 bottom-0 h-1 bg-brand-gray-100">
+                    <div
+                      className={`h-full ${stage.color}`}
+                      style={{
+                        width: `${Math.max(4, (stage.value / maxStage) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Ventas por plan + registros */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div className="bg-white border border-brand-gray-200 rounded-xl p-4 lg:col-span-2">
+            <div className="mb-3 flex items-end justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-brand-gray-700">Ventas por plan</h3>
+                <p className="text-[10px] text-brand-gray-400">
+                  Suscripciones activas, MRR estimado e ingresos cobrados
+                </p>
+              </div>
+              {canManagePlanes ? (
+                <Link
+                  href="/administracion/planes"
+                  className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors whitespace-nowrap"
+                >
+                  Gestionar planes →
+                </Link>
+              ) : null}
+            </div>
+            {funnelLoading ? (
+              <div className="h-32 animate-pulse rounded bg-brand-gray-50" />
+            ) : !funnel?.ventasPorPlan.length ? (
+              <EmptyState
+                icon={<CreditCard className="w-5 h-5" />}
+                title="Sin suscripciones registradas."
+                compact
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <Table className="w-full text-left text-[12px]">
+                  <TableHeader>
+                    <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase">
+                      <TableHead className="py-2 px-2">Plan</TableHead>
+                      <TableHead className="py-2 px-2 text-right">Activas</TableHead>
+                      <TableHead className="py-2 px-2 text-right">MRR est.</TableHead>
+                      <TableHead className="py-2 px-2 text-right">Cobrado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-brand-gray-50">
+                    {funnel.ventasPorPlan.map((p) => (
+                      <TableRow key={p.planCodigo}>
+                        <TableCell className="py-2 px-2">
+                          <div className="font-medium text-brand-gray-800">{p.plan}</div>
+                          <div className="text-[10px] text-brand-gray-400">{p.planCodigo}</div>
+                        </TableCell>
+                        <TableCell className="py-2 px-2 text-right font-semibold tabular-nums">
+                          {p.activas}
+                          <span className="text-[10px] font-normal text-brand-gray-400">
+                            {" "}/ {p.total}
+                          </span>
+                        </TableCell>
+                        <TableCell className="py-2 px-2 text-right tabular-nums">
+                          {formatCurrency(p.mrrEstimado)}
+                        </TableCell>
+                        <TableCell className="py-2 px-2 text-right tabular-nums">
+                          {formatCurrency(p.ingresosCobrados)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+            <h3 className="text-xs font-bold text-brand-gray-700">Registros por mes</h3>
+            <p className="text-[10px] text-brand-gray-400">Últimos 12 meses</p>
+            {funnelLoading ? (
+              <div className="mt-3 h-44 animate-pulse rounded bg-brand-gray-50" />
+            ) : (
+              <div className="mt-2">
+                <RegistrationsChart data={funnel?.registrosPorMes || []} />
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <div className="rounded-lg bg-brand-gray-50 px-2 py-2 text-center">
+                    <p className="text-lg font-extrabold tabular-nums text-brand-gray-800">
+                      {formatCount(funnel?.funnel.registros ?? 0)}
+                    </p>
+                    <p className="text-[9px] font-bold uppercase text-brand-gray-400">Total</p>
+                  </div>
+                  <div className="rounded-lg bg-brand-gray-50 px-2 py-2 text-center">
+                    <p className="text-lg font-extrabold tabular-nums text-brand-gray-800">
+                      {formatCount(funnel?.funnel.registrosActivos ?? 0)}
+                    </p>
+                    <p className="text-[9px] font-bold uppercase text-brand-gray-400">Activos</p>
+                  </div>
+                  <div className="rounded-lg bg-brand-gray-50 px-2 py-2 text-center">
+                    <p className="text-lg font-extrabold tabular-nums text-brand-gray-800">
+                      {formatCount(funnel?.funnel.registros30d ?? 0)}
+                    </p>
+                    <p className="text-[9px] font-bold uppercase text-brand-gray-400">30 días</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Usuarios registrados + leads */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+            <div className="mb-3 flex items-end justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-brand-gray-700">Usuarios registrados</h3>
+                <p className="text-[10px] text-brand-gray-400">Altas más recientes</p>
+              </div>
+              <Link
+                href="/administracion/usuarios"
+                className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors whitespace-nowrap"
+              >
+                Ver todos →
+              </Link>
+            </div>
+            {funnelLoading ? (
+              <div className="h-40 animate-pulse rounded bg-brand-gray-50" />
+            ) : !funnel?.usuariosRecientes.length ? (
+              <EmptyState
+                icon={<Users className="w-5 h-5" />}
+                title="Sin usuarios registrados."
+                compact
+              />
+            ) : (
+              <div className="overflow-x-auto max-h-72">
+                <Table className="w-full text-left text-[12px]">
+                  <TableHeader>
+                    <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase">
+                      <TableHead className="py-2 px-2">Usuario</TableHead>
+                      <TableHead className="py-2 px-2">Plan</TableHead>
+                      <TableHead className="py-2 px-2">Estado</TableHead>
+                      <TableHead className="py-2 px-2 text-right">Alta</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-brand-gray-50">
+                    {funnel.usuariosRecientes.map((u) => (
+                      <TableRow key={u.id}>
+                        <TableCell className="py-2 px-2">
+                          <div className="max-w-[170px] truncate font-medium text-brand-gray-800">
+                            {u.nombre || u.email}
+                          </div>
+                          {u.nombre ? (
+                            <div className="max-w-[170px] truncate text-[10px] text-brand-gray-400">
+                              {u.email}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="py-2 px-2 text-[11px] text-brand-gray-600">
+                          {u.planCodigo || "—"}
+                        </TableCell>
+                        <TableCell className="py-2 px-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                              PLAN_ESTADO_STYLES[u.planEstado] ||
+                              "bg-brand-gray-100 text-brand-gray-500"
+                            }`}
+                          >
+                            {estadoLabel(u.planEstado)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="py-2 px-2 text-right text-[11px] whitespace-nowrap text-brand-gray-500">
+                          {shortDate(u.createdAt)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+            <div className="mb-3 flex items-end justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-brand-gray-700">Leads del homepage</h3>
+                <p className="text-[10px] text-brand-gray-400">
+                  Solicitudes de contacto recientes
+                </p>
+              </div>
+              <Link
+                href="/#contacto"
+                className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors whitespace-nowrap"
+              >
+                Ir al formulario →
+              </Link>
+            </div>
+            {funnelLoading ? (
+              <div className="h-40 animate-pulse rounded bg-brand-gray-50" />
+            ) : !funnel?.leadsRecientes.length ? (
+              <EmptyState
+                icon={<Target className="w-5 h-5" />}
+                title="Sin leads todavía."
+                compact
+              />
+            ) : (
+              <ul className="space-y-2.5">
+                {funnel.leadsRecientes.map((l) => (
+                  <li
+                    key={l.id}
+                    className="flex items-start justify-between gap-2 border-b border-brand-gray-50 pb-2 last:border-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-brand-gray-800">
+                        {l.nombre}
+                      </p>
+                      <p className="truncate text-[10px] text-brand-gray-400">
+                        {l.email} · {l.ciudad} · {l.perfil}
+                      </p>
+                    </div>
+                    <span className="whitespace-nowrap text-[10px] text-brand-gray-400">
+                      {shortDate(l.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
         {/* Ingresos de suscripción */}

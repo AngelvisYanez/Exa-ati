@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { FALLBACK_PLANS, SYSTEM_PLAN_CODES } from "@/lib/plans";
+import { usePublicPlans } from "@/hooks/usePublicPlans";
 
 function money(n: number) {
   return new Intl.NumberFormat("es-EC", {
@@ -36,11 +36,7 @@ const HIGHLIGHTS: Record<string, string[]> = {
 
 export default function PreciosPage() {
   const [periodo, setPeriodo] = useState<"mensual" | "anual">("mensual");
-
-  const plans = useMemo(
-    () => SYSTEM_PLAN_CODES.map((c) => FALLBACK_PLANS[c]),
-    []
-  );
+  const { plans, payphoneConfigured } = usePublicPlans();
 
   return (
     <main id="main-content" className="mx-auto max-w-6xl px-4 sm:px-6 pt-28 sm:pt-32 pb-12 sm:pb-16">
@@ -52,9 +48,10 @@ export default function PreciosPage() {
           Planes para facturar y cumplir en Ecuador
         </h1>
         <p className="mt-3 text-sm text-brand-gray-500 leading-relaxed">
-          Suscripción mensual o anual por transferencia bancaria. Accedes al panel cuando el
-          pago queda verificado. Emprendedores y contadores en Quito, Guayaquil,
-          Cuenca y todo el país.
+          {payphoneConfigured
+            ? "Suscripción mensual o anual con pago seguro (tarjeta o PayPhone). Tu plan se activa al confirmar el pago."
+            : "Suscripción mensual o anual por transferencia bancaria. Accedes al panel cuando el pago queda verificado."}{" "}
+          Emprendedores y contadores en Quito, Guayaquil, Cuenca y todo el país.
         </p>
       </div>
 
@@ -91,7 +88,14 @@ export default function PreciosPage() {
               ? Number(plan.precioAnual ?? plan.precioMensual * 10)
               : Number(plan.precioMensual);
           const featured = plan.codigo === "contador";
-          const bullets = HIGHLIGHTS[plan.codigo] || [];
+          const bullets =
+            HIGHLIGHTS[plan.codigo] ||
+            [
+              `${plan.maxEmpresas} empresa${plan.maxEmpresas === 1 ? "" : "s"} (RUC)`,
+              "Facturación electrónica",
+              "CxC / CxP e inventario",
+              "Asistente IA",
+            ];
 
           return (
             <article
@@ -136,14 +140,15 @@ export default function PreciosPage() {
                 ))}
               </ul>
               <Link
-                href={`/registro?plan=${plan.codigo}&periodo=${periodo}`}
+                href={`/registro?plan=${encodeURIComponent(plan.codigo)}&periodo=${periodo}`}
+                aria-label={`Comprar plan ${plan.nombre} ${periodo}`}
                 className={`mt-6 inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-bold transition-colors ${
                   featured
                     ? "bg-brand-red text-white hover:bg-brand-red-bright"
                     : "border border-brand-gray-300 text-brand-gray-800 hover:border-brand-red hover:text-brand-red"
                 }`}
               >
-                Empezar con {plan.nombre}
+                Comprar {plan.nombre}
               </Link>
             </article>
           );

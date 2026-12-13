@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowUpRight, Check } from "lucide-react";
-import { FALLBACK_PLANS, SYSTEM_PLAN_CODES } from "@/lib/plans";
+import { usePublicPlans, type PublicPlan } from "@/hooks/usePublicPlans";
 import { Reveal, Stagger, StaggerItem } from "./Reveal";
 import { cn } from "@/lib/utils";
 
@@ -14,15 +14,27 @@ const HIGHLIGHTS: Record<string, string[]> = {
   despacho: ["Hasta 5 empresas", "Nómina y auditoría", "Administración de equipo", "Todo Contador + más"],
 };
 
+function highlightsFor(plan: PublicPlan) {
+  return (
+    HIGHLIGHTS[plan.codigo] ?? [
+      `${plan.maxEmpresas} empresa${plan.maxEmpresas === 1 ? "" : "s"} (RUC)`,
+      "Facturación electrónica",
+      "CxC / CxP e inventario",
+      "Asistente IA",
+    ]
+  );
+}
+
 function money(n: number) {
   return new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD", minimumFractionDigits: 0 }).format(n);
 }
 
 export default function PricingTeaser() {
   const [periodo, setPeriodo] = useState<"mensual" | "anual">("mensual");
+  const { plans, payphoneConfigured } = usePublicPlans();
 
   return (
-    <section className="py-12 sm:py-16">
+    <section id="planes" className="scroll-mt-24 py-12 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <Reveal>
@@ -34,7 +46,9 @@ export default function PricingTeaser() {
               <span className="mk-serif-accent text-brand-red">en dólares</span>
             </h2>
             <p className="mt-3 max-w-md text-sm text-brand-gray-500">
-              Mensual o anual. El panel se activa cuando se verifica la transferencia.
+              {payphoneConfigured
+                ? "Mensual o anual. Paga con tarjeta o PayPhone y activa tu plan al confirmar."
+                : "Mensual o anual. Pago por transferencia bancaria; activamos tu plan al verificar el pago."}
             </p>
           </Reveal>
           <Reveal delay={0.1}>
@@ -75,13 +89,13 @@ export default function PricingTeaser() {
         </div>
 
         <Stagger className="mt-10 grid gap-4 md:grid-cols-3">
-          {SYSTEM_PLAN_CODES.map((code) => {
-            const p = FALLBACK_PLANS[code];
-            const featured = code === "contador";
-            const price = periodo === "anual" && p.precioAnual ? p.precioAnual : p.precioMensual;
+          {plans.map((p) => {
+            const featured = p.codigo === "contador";
+            const price =
+              periodo === "anual" && p.precioAnual ? p.precioAnual : p.precioMensual;
             return (
               <StaggerItem
-                key={code}
+                key={p.codigo}
                 as="article"
                 className={cn(
                   "relative flex flex-col rounded-[1.75rem] p-7",
@@ -100,7 +114,7 @@ export default function PricingTeaser() {
                 </p>
                 <div className="mt-4 flex items-end gap-1.5">
                   <motion.p
-                    key={`${code}-${periodo}`}
+                    key={`${p.codigo}-${periodo}`}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-4xl font-extrabold tracking-tight tabular-nums"
@@ -115,7 +129,7 @@ export default function PricingTeaser() {
                   {p.descripcion}
                 </p>
                 <ul className="mt-6 space-y-2.5">
-                  {HIGHLIGHTS[code].map((h) => (
+                  {highlightsFor(p).map((h) => (
                     <li key={h} className="flex items-center gap-2.5 text-sm font-semibold">
                       <span className={cn("flex size-5 items-center justify-center rounded-full", featured ? "bg-brand-red text-white" : "bg-success-pale text-success")}>
                         <Check className="size-3" strokeWidth={3} />
@@ -125,7 +139,8 @@ export default function PricingTeaser() {
                   ))}
                 </ul>
                 <Link
-                  href={`/registro?plan=${code}&periodo=${periodo}`}
+                  href={`/registro?plan=${encodeURIComponent(p.codigo)}&periodo=${periodo}`}
+                  aria-label={`Comprar plan ${p.nombre} ${periodo}`}
                   className={cn(
                     "group mt-8 inline-flex h-11 items-center justify-between rounded-full pl-5 pr-1.5 text-sm font-bold transition-colors",
                     featured
@@ -133,7 +148,7 @@ export default function PricingTeaser() {
                       : "bg-brand-gray-100 text-brand-gray-900 hover:bg-brand-gray-900 hover:text-white",
                   )}
                 >
-                  Elegir {p.nombre}
+                  Comprar {p.nombre}
                   <span className={cn("flex size-8 items-center justify-center rounded-full transition-transform duration-300 group-hover:rotate-45", featured ? "bg-white text-brand-red" : "bg-white text-brand-gray-900")}>
                     <ArrowUpRight className="size-4" strokeWidth={2.5} />
                   </span>
@@ -143,9 +158,12 @@ export default function PricingTeaser() {
           })}
         </Stagger>
 
-        <Reveal className="mt-8 text-center">
+        <Reveal className="mt-8 flex flex-col items-center justify-center gap-2 text-center sm:flex-row sm:gap-6">
           <Link href="/precios" className="text-sm font-bold text-brand-red underline-offset-4 hover:underline">
             Comparar todos los planes y módulos →
+          </Link>
+          <Link href="/registro" className="text-sm font-semibold text-brand-gray-500 underline-offset-4 hover:text-brand-gray-900 hover:underline">
+            Crear cuenta sin elegir plan
           </Link>
         </Reveal>
       </div>

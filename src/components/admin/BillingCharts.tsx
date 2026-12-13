@@ -169,3 +169,56 @@ export function BillingTopUsersChart({
     </ResponsiveContainer>
   );
 }
+
+export function RegistrationsChart({
+  data,
+}: {
+  data: { mes: string; registros: number }[];
+}) {
+  if (!data.length) {
+    return (
+      <div className="h-44 flex items-center justify-center text-brand-gray-400 text-xs">
+        Sin registros aún
+      </div>
+    );
+  }
+
+  const chartData = data.map((d) => ({
+    mes: d.mes.slice(5),
+    registros: d.registros,
+    label: d.mes,
+  }));
+
+  return (
+    <ResponsiveContainer width="100%" height={180}>
+      <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} vertical={false} />
+        <XAxis
+          dataKey="mes"
+          tick={{ fontSize: 10, fill: CHART_TICK }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          allowDecimals={false}
+          width={24}
+          tick={{ fontSize: 10, fill: CHART_TICK }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <Tooltip
+          formatter={(value) => [Number(value ?? 0), "Registros"]}
+          labelFormatter={(_, payload) => payload?.[0]?.payload?.label || ""}
+          contentStyle={CHART_TOOLTIP_STYLE}
+        />
+        <Bar
+          dataKey="registros"
+          name="Registros"
+          fill={CHART_VENTAS}
+          radius={[4, 4, 0, 0]}
+          barSize={18}
+        />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
