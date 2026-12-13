@@ -30,6 +30,8 @@ const PG_FILES = [
   '002_empleados.sql',
   '003_add_cuentas_por_cobrar_pagar.sql',
   '003_asientos_inventario.sql',
+  '004_roles_modulos.sql',
+  '005_notificaciones.sql',
   'add_whatsapp_notif_columns.sql',
   '006_hot_table_indexes.sql',
   '006_tenant_plan.sql',
@@ -38,6 +40,7 @@ const PG_FILES = [
   '009_multi_empresa_cuentas.sql',
   '010_suscripcion_ciclo_vida.sql',
   '011_email_plantillas_registro.sql',
+  '011_leads_marketing.sql',
   '012_metodos_pago_admin.sql',
   '013_emisor_logo.sql',
   '014_ride_disenos.sql',
@@ -45,6 +48,7 @@ const PG_FILES = [
   '016_establecimientos_emisor.sql',
   '017_catalogo_productos.sql',
   '018_scraping_proxy_mode.sql',
+  '019_sri_connector_key.sql',
 ];
 
 const MYSQL_FILES = [
@@ -53,15 +57,18 @@ const MYSQL_FILES = [
   '002_empleados_mysql.sql',
   '003_add_cuentas_por_cobrar_pagar_mysql.sql',
   '003_asientos_inventario_mysql.sql',
+  '004_roles_modulos_mysql.sql',
+  '005_notificaciones_mysql.sql',
   'add_whatsapp_notif_columns_mysql.sql',
   '013_emisor_logo_mysql.sql',
   '014_ride_disenos_mysql.sql',
   '016_establecimientos_emisor_mysql.sql',
   '017_catalogo_productos_mysql.sql',
   '018_scraping_proxy_mode_mysql.sql',
+  '019_sri_connector_key_mysql.sql',
 ];
 
-const EXPECTED_TABLES = [
+const EXPECTED_TABLES_PG = [
   'asientos',
   'asiento_lineas',
   'inventario_movimientos',
@@ -70,6 +77,47 @@ const EXPECTED_TABLES = [
   'cuentas_por_pagar',
   'pagos_cuentas',
   'contable_embeddings',
+  'roles',
+  'modulos',
+  'rol_modulos',
+  'notificaciones',
+  'planes_suscripcion',
+  'plan_modulos',
+  'pagos_suscripcion',
+  'cuentas',
+  'tenant_usuarios',
+  'email_plantillas',
+  'leads_marketing',
+  'metodos_pago',
+  'ride_disenos',
+  'cuentas_bancarias_suscripcion',
+  'establecimientos_emisor',
+  'categorias_producto',
+];
+
+// Solo tablas con migración MySQL propia (006-012 y 015 son exclusivas de PG).
+const EXPECTED_TABLES_MYSQL = [
+  'asientos',
+  'asiento_lineas',
+  'inventario_movimientos',
+  'empleados',
+  'cuentas_por_cobrar',
+  'cuentas_por_pagar',
+  'pagos_cuentas',
+  'contable_embeddings',
+  'roles',
+  'modulos',
+  'rol_modulos',
+  'notificaciones',
+  'ride_disenos',
+  'establecimientos_emisor',
+  'categorias_producto',
+];
+
+/** Columnas críticas post-018/019 (tabla → columnas). */
+const EXPECTED_COLUMNS = [
+  { table: 'tenant_settings', columns: ['scraping_use_proxy', 'sri_connector_key_prefix', 'sri_connector_key_hash'] },
+  { table: 'emisores', columns: ['notif_email', 'whatsapp_notif_documentos', 'password_certificado'] },
 ];
 
 function maskUrl(url) {
@@ -171,24 +219,30 @@ async function migrateNeon() {
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_name = ANY($1::text[])
        ORDER BY table_name`,
-      [EXPECTED_TABLES]
+      [EXPECTED_TABLES_PG]
     );
     const present = new Set(res.rows.map((r) => r.table_name));
     console.log('\n  📋 Tablas clave:');
-    for (const t of EXPECTED_TABLES) {
+    for (const t of EXPECTED_TABLES_PG) {
       console.log(`     ${present.has(t) ? '✓' : '✗'} ${t}`);
       if (!present.has(t)) errors++;
     }
 
-    // Columna whatsapp
-    const cols = await client.query(
-      `SELECT column_name FROM information_schema.columns
-       WHERE table_name = 'emisores'
-         AND column_name IN ('whatsapp_notif_documentos','whatsapp_notif_generacion','password_certificado')`
-    );
-    console.log(
-      `  📋 Columnas emisores: ${cols.rows.map((r) => r.column_name).join(', ') || '(ninguna)'}`
-    );
+    console.log('\n  📋 Columnas clave:');
+    for (const { table, columns } of EXPECTED_COLUMNS) {
+      const cols = await client.query(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = $1
+           AND column_name = ANY($2::text[])`,
+        [table, columns]
+      );
+      const presentCols = new Set(cols.rows.map((r) => r.column_name));
+      for (const col of columns) {
+        const okCol = presentCols.has(col);
+        console.log(`     ${okCol ? '✓' : '✗'} ${table}.${col}`);
+        if (!okCol) errors++;
+      }
+    }
   } finally {
     client.release();
     await pool.end();
@@ -288,13 +342,28 @@ async function migrateMysql() {
     const [rows] = await conn.query(
       `SELECT table_name AS name FROM information_schema.tables
        WHERE table_schema = ? AND table_name IN (?)`,
-      [cfg.database, EXPECTED_TABLES]
+      [cfg.database, EXPECTED_TABLES_MYSQL]
     );
     const present = new Set(rows.map((r) => r.name));
     console.log('\n  📋 Tablas clave:');
-    for (const t of EXPECTED_TABLES) {
+    for (const t of EXPECTED_TABLES_MYSQL) {
       console.log(`     ${present.has(t) ? '✓' : '✗'} ${t}`);
       if (!present.has(t)) errors++;
+    }
+
+    console.log('\n  📋 Columnas clave:');
+    for (const { table, columns } of EXPECTED_COLUMNS) {
+      const [cols] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = ? AND table_name = ? AND column_name IN (?)`,
+        [cfg.database, table, columns]
+      );
+      const presentCols = new Set(cols.map((r) => r.name));
+      for (const col of columns) {
+        const okCol = presentCols.has(col);
+        console.log(`     ${okCol ? '✓' : '✗'} ${table}.${col}`);
+        if (!okCol) errors++;
+      }
     }
   } finally {
     await conn.end();
