@@ -11,7 +11,7 @@
 import { config } from 'dotenv';
 import { readFileSync, existsSync } from 'fs';
 import { resolve, dirname, basename } from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { Pool, neonConfig } from '@neondatabase/serverless';
 import ws from 'ws';
 import mysql from 'mysql2/promise';
@@ -24,7 +24,7 @@ neonConfig.webSocketConstructor = ws;
 
 const args = new Set(process.argv.slice(2));
 
-const PG_FILES = [
+export const PG_FILES = [
   '001_init_postgres.sql',
   '002_add_contable_embeddings.sql',
   '002_empleados.sql',
@@ -51,7 +51,7 @@ const PG_FILES = [
   '019_sri_connector_key.sql',
 ];
 
-const MYSQL_FILES = [
+export const MYSQL_FILES = [
   '001_init_mysql.sql',
   '002_add_contable_embeddings_mysql.sql',
   '002_empleados_mysql.sql',
@@ -68,7 +68,7 @@ const MYSQL_FILES = [
   '019_sri_connector_key_mysql.sql',
 ];
 
-const EXPECTED_TABLES_PG = [
+export const EXPECTED_TABLES_PG = [
   'asientos',
   'asiento_lineas',
   'inventario_movimientos',
@@ -96,7 +96,7 @@ const EXPECTED_TABLES_PG = [
 ];
 
 // Solo tablas con migración MySQL propia (006-012 y 015 son exclusivas de PG).
-const EXPECTED_TABLES_MYSQL = [
+export const EXPECTED_TABLES_MYSQL = [
   'asientos',
   'asiento_lineas',
   'inventario_movimientos',
@@ -115,7 +115,7 @@ const EXPECTED_TABLES_MYSQL = [
 ];
 
 /** Columnas críticas post-018/019 (tabla → columnas). */
-const EXPECTED_COLUMNS = [
+export const EXPECTED_COLUMNS = [
   { table: 'tenant_settings', columns: ['scraping_use_proxy', 'sri_connector_key_prefix', 'sri_connector_key_hash'] },
   { table: 'emisores', columns: ['notif_email', 'whatsapp_notif_documentos', 'password_certificado'] },
 ];
@@ -401,7 +401,13 @@ async function main() {
   process.exit(totalErrors > 0 ? 1 : 0);
 }
 
-main().catch((err) => {
-  console.error('❌ Fatal:', err.message);
-  process.exit(1);
-});
+// Solo ejecutar cuando se invoca directamente (permite importar las listas).
+const isMain =
+  process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+
+if (isMain) {
+  main().catch((err) => {
+    console.error('❌ Fatal:', err.message);
+    process.exit(1);
+  });
+}
