@@ -36,6 +36,10 @@
     "public/workers",
     "scripts/tmp-*.ts",
     "scripts/tmp-*.tsx",
-    "scripts/scratch"
+    "scripts/scratch",
+    "tmp",
+    "tmp-preview",
+    "tmp-deploy-ci",
+    "output"
   ]
 }

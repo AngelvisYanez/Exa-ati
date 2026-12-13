@@ -52,6 +52,19 @@ test-screenshot.png
 tmp-deploy-ci/
 # scratch / dev scripts
 scripts/scratch/
+scripts/tmp-*
+# scratch previews / generated reports
+tmp-preview/
+/output/
+next-server.log
+# whatsapp-web.js session/cache
+.wwebjs_auth/
+.wwebjs_cache/
+# local tool settings
+.claude/settings.local.json
+# local build/template artifacts
+*.tgz
+public/*.tmp.png
 # test scripts (not part of src/)
 scripts/*.mjs
 scripts/insert-custom-job.mjs
