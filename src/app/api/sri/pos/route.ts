@@ -76,7 +76,7 @@ export async function GET(req: Request) {
     const conditions: string[] = ["c.tipo = '01'", "c.origen = 'POS'"];
     const params: any[] = [];
 
-    if (user.rol !== 'SUPERADMIN') {
+    if (user.rol !== 'SUPERADMIN' || searchParams.get('soloEmpresaActiva') === 'true') {
       if (user.tenantId) {
         conditions.push('c.tenant_id = ?');
         params.push(user.tenantId);

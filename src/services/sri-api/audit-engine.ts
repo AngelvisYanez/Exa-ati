@@ -25,10 +25,10 @@ export type DateRangeParams = {
 export async function fetchTenantComprobantes(
   tenantId: string,
   userRuc: string,
-  range?: DateRangeParams
+  range?: DateRangeParams & { soloEmpresaActiva?: boolean }
 ) {
-  const conditions = ['(tenant_id = ? OR receptor_identificacion = ? OR emisor_ruc = ?)'];
-  const params: (string | number)[] = [tenantId, userRuc, userRuc];
+  const conditions = [range?.soloEmpresaActiva ? 'tenant_id = ?' : '(tenant_id = ? OR receptor_identificacion = ? OR emisor_ruc = ?)'];
+  const params: (string | number)[] = range?.soloEmpresaActiva ? [tenantId] : [tenantId, userRuc, userRuc];
 
   if (range?.fechaDesde) {
     conditions.push('fecha_emision >= ?');
@@ -222,11 +222,11 @@ function iva(row: ComprobanteTaxRow): number {
 export async function runAudit(
   userRuc: string,
   tenantId: string,
-  range?: DateRangeParams
+  range?: DateRangeParams & { soloEmpresaActiva?: boolean }
 ) {
   const emisor = await db.queryOne<any>(
-    `SELECT cert_valido_hasta, certificado_valido_hasta FROM emisores WHERE ruc = ? AND activo = true`,
-    [userRuc]
+    `SELECT cert_valido_hasta, certificado_valido_hasta FROM emisores WHERE ruc = ? AND tenant_id = ? AND activo = true`,
+    [userRuc, tenantId]
   );
 
   const expiry = emisor?.certificado_valido_hasta || emisor?.cert_valido_hasta || null;
@@ -252,8 +252,8 @@ export async function runAudit(
 
   await db.query(
     `INSERT INTO auditoria (usuario_email, tenant_id, accion, recurso, descripcion, datos_nuevos, exitoso)
-     VALUES (?, ?, 'AUDITORIA_IA', 'comprobantes', ?, ?, 1)`,
-    [userRuc, tenantId, descripcion, datosNuevos]
+     VALUES (?, ?, 'AUDITORIA_IA', 'comprobantes', ?, ?, ?)`,
+    [userRuc, tenantId, descripcion, datosNuevos, true]
   );
 
   return {

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
 import { resolveLlmForTenant } from '@/services/sri-api/llm-client';
+import { AssistantError, getAssistantAccess } from '@/services/sri-api/assistant-access';
+import { actionModule, availableAssistantActions } from '@/services/sri-api/assistant-catalog';
 
 export async function GET(req: Request) {
   try {
-    const user = await verifyAuth(req);
-    const tenantId = requireTenantId(user);
-    const resolved = await resolveLlmForTenant(tenantId);
+    const access = await getAssistantAccess(req);
+    const resolved = await resolveLlmForTenant(access.tenantId);
 
     return NextResponse.json({
       success: true,
@@ -14,11 +14,24 @@ export async function GET(req: Request) {
       provider: resolved.provider,
       model: resolved.model,
       source: resolved.tenantConfig ? 'tenant' : resolved.provider ? 'env' : 'none',
+      capabilities: availableAssistantActions(access).flatMap(([name, action]) => {
+        const base = { label: action.label, module: action.module, href: action.href };
+        if (actionModule(name, action, { tipoCuenta: 'PAGAR' }) !== 'cuentas-por-pagar') return [base];
+        const labels = name === 'registrar_pago' ? ['Registrar un cobro', 'Registrar un pago']
+          : name === 'crear_cuenta' ? ['Crear una cuenta por cobrar', 'Crear una cuenta por pagar']
+          : name === 'consultar_vencimientos' ? ['Consultar vencimientos de cobros', 'Consultar vencimientos de pagos']
+          : ['Consultar cuentas por cobrar', 'Consultar cuentas por pagar'];
+        return [
+          ...(access.modules.has('cuentas-por-cobrar') ? [{ ...base, label: labels[0] }] : []),
+          ...(access.modules.has('cuentas-por-pagar') ? [{ ...base, module: 'cuentas-por-pagar', href: '/cuentas-por-pagar', label: labels[1] }] : []),
+        ];
+      }),
     });
-  } catch (error: any) {
+  } catch (error) {
+    const unauthorized = error instanceof Error && error.message.startsWith('No autorizado');
     return NextResponse.json(
-      { available: false, message: error.message },
-      { status: error.message?.startsWith('No autorizado') ? 401 : 500 }
+      { available: false, message: error instanceof AssistantError ? error.message : 'El asistente no está disponible en este momento.' },
+      { status: error instanceof AssistantError ? error.status : unauthorized ? 401 : 503 }
     );
   }
 }

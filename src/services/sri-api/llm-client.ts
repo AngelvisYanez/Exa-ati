@@ -7,6 +7,9 @@ export type ChatMessage = {
 
 export type LlmProvider = 'gemini' | 'claude';
 
+type ChatTool = { name: string; description: string; parameters: Record<string, unknown> };
+type ToolOptions = { disableTools?: boolean; tools?: ChatTool[] };
+
 function getAnthropicKey(): string | undefined {
   return process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
 }
@@ -33,11 +36,14 @@ export function resolveLlmProvider(tenantConfig?: TenantLlmConfig | null): LlmPr
 export async function resolveLlmForTenant(tenantId?: string | null) {
   const tenantConfig = tenantId ? await getTenantLlmConfig(tenantId) : null;
   const provider = resolveLlmProvider(tenantConfig);
-  const model =
+  const configuredModel =
     tenantConfig?.model ||
     (provider === 'gemini'
       ? process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-      : process.env.CLAUDE_MODEL || 'claude-3-7-sonnet-20250219');
+      : process.env.CLAUDE_MODEL || 'claude-sonnet-4-6');
+  const model = provider === 'claude' && configuredModel === 'claude-3-7-sonnet-20250219'
+    ? 'claude-sonnet-4-6'
+    : configuredModel;
 
   const geminiKey = tenantConfig?.geminiKey || process.env.GEMINI_API_KEY;
   const claudeKey = tenantConfig?.claudeKey || getAnthropicKey();
@@ -829,7 +835,7 @@ async function callGemini(
   userMessage: string,
   apiKey: string,
   model: string,
-  options?: { disableTools?: boolean }
+  options?: ToolOptions
 ): Promise<{ text: string; toolCall?: { name: string; args: any } | null }> {
   const modelsToTry = Array.from(new Set([model, ...GEMINI_FALLBACK_MODELS]));
   let lastError: Error | null = null;
@@ -853,14 +859,17 @@ async function callGemini(
           contents,
           generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
         };
-        if (!options?.disableTools) {
-          body.tools = SRI_TOOLS_GEMINI;
+        if (!options?.disableTools && options?.tools?.length !== 0) {
+          body.tools = options?.tools
+            ? [{ functionDeclarations: options.tools.map(({ name, description, parameters }) => ({ name, description, parametersJsonSchema: parameters })) }]
+            : SRI_TOOLS_GEMINI;
         }
 
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(25_000),
         });
 
         if (!response.ok) {
@@ -881,7 +890,8 @@ async function callGemini(
         }
 
         const data = await response.json();
-        const part = data?.candidates?.[0]?.content?.parts?.[0];
+        const parts = data?.candidates?.[0]?.content?.parts ?? [];
+        const part = parts.find((item: { functionCall?: unknown }) => item.functionCall) ?? parts[0];
 
         let text = '';
         let toolCall: { name: string; args: any } | null = null;
@@ -920,7 +930,7 @@ async function callClaude(
   userMessage: string,
   apiKey: string,
   model: string,
-  options?: { disableTools?: boolean }
+  options?: ToolOptions
 ): Promise<{ text: string; toolCall?: { name: string; args: any } | null }> {
   const payload: Record<string, unknown> = {
     model,
@@ -931,8 +941,8 @@ async function callClaude(
       { role: 'user', content: userMessage },
     ],
   };
-  if (!options?.disableTools) {
-    payload.tools = SRI_TOOLS_CLAUDE;
+  if (!options?.disableTools && options?.tools?.length !== 0) {
+    payload.tools = options?.tools?.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) ?? SRI_TOOLS_CLAUDE;
   }
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -943,6 +953,7 @@ async function callClaude(
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(25_000),
   });
 
   if (!response.ok) {
@@ -989,6 +1000,7 @@ export async function generateChatResponse(params: {
   tenantId?: string | null;
   provider?: LlmProvider | null;
   disableTools?: boolean;
+  tools?: ChatTool[];
 }): Promise<{ text: string; provider: LlmProvider; model: string; toolCall?: { name: string; args: any } | null }> {
   const resolved = await resolveLlmForTenant(params.tenantId);
   const provider = params.provider ?? resolved.provider;
@@ -1005,7 +1017,7 @@ export async function generateChatResponse(params: {
   }
 
   const model = resolved.model;
-  const callOpts = { disableTools: !!params.disableTools };
+  const callOpts = { disableTools: !!params.disableTools, tools: params.tools };
   const result =
     provider === 'gemini'
       ? await callGemini(params.systemPrompt, params.history, params.userMessage, apiKey, model, callOpts)

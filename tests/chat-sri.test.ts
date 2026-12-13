@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { generateChatResponse } from '../src/services/sri-api/llm-client';
 
 vi.mock('../src/services/sri-api/tenant-llm-config', () => ({
@@ -13,6 +13,10 @@ describe('Chat SRI Tool Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('GEMINI_API_KEY', 'mock-gemini-key');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('generateChatResponse handles fetch response with tool call', async () => {
@@ -55,5 +59,19 @@ describe('Chat SRI Tool Integration', () => {
     expect(res.toolCall?.name).toBe('extraer_documentos_sri');
     expect(res.toolCall?.args.fechaDesde).toBe('2026-06-01');
     expect(res.toolCall?.args.tipoComprobante).toBe('1');
+  });
+
+  it.each(['gemini', 'claude'] as const)('sends only the allowed declarations to %s', async (provider) => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'mock-claude-key');
+    const allowed = { name: 'crear_categoria', description: 'Crear categoría', parameters: { type: 'object', properties: { nombre: { type: 'string' } } } };
+    const remote = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(provider === 'gemini'
+      ? { candidates: [{ content: { parts: [{ text: 'Texto inicial' }, { functionCall: { name: allowed.name, args: { nombre: 'Ejemplo' } } }] } }] }
+      : { content: [{ type: 'tool_use', name: allowed.name, input: { nombre: 'Ejemplo' } }] }));
+    const reply = await generateChatResponse({ provider, history: [], systemPrompt: 'prompt', userMessage: 'Crea una categoría', tools: [allowed] });
+    const payload = JSON.parse(String(remote.mock.calls[0]?.[1]?.body));
+    expect(payload.tools).toEqual(provider === 'gemini'
+      ? [{ functionDeclarations: [{ name: allowed.name, description: allowed.description, parametersJsonSchema: allowed.parameters }] }]
+      : [{ name: allowed.name, description: allowed.description, input_schema: allowed.parameters }]);
+    expect(reply.toolCall).toEqual({ name: allowed.name, args: { nombre: 'Ejemplo' } });
   });
 });

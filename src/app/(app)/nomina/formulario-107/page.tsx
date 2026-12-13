@@ -56,7 +56,10 @@ export default function Formulario107Page() {
         }),
       });
 
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.message || `Error al generar Formulario 107 (${format.toUpperCase()})`);
+      }
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -68,8 +71,8 @@ export default function Formulario107Page() {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
       toast.success(`Formulario 107 descargado en ${format.toUpperCase()}`);
-    } catch {
-      toast.error(`Error al generar Formulario 107 (${format.toUpperCase()})`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Error al generar Formulario 107 (${format.toUpperCase()})`);
     } finally {
       setGenerando(null);
     }

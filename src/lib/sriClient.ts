@@ -468,15 +468,14 @@ export const sriClient = {
   async chat(
     message: string,
     history: { role: 'user' | 'assistant'; content: string }[] = [],
-    opts?: { confirmTool?: string; toolArgs?: Record<string, unknown> }
+    opts?: { pathname?: string; proposalId?: string; decision?: 'confirm' | 'cancel'; signal?: AbortSignal }
   ) {
     return request('/chat', {
       method: 'POST',
-      body: JSON.stringify({
-        message,
-        history,
-        ...(opts?.confirmTool ? { confirmTool: opts.confirmTool, toolArgs: opts.toolArgs || {} } : {}),
-      }),
+      signal: opts?.signal,
+      body: JSON.stringify(opts?.proposalId
+        ? { proposalId: opts.proposalId, decision: opts.decision }
+        : { message, history, pathname: opts?.pathname }),
     });
   },
 
@@ -609,8 +608,8 @@ export const sriClient = {
     });
   },
 
-  async getChatStatus() {
-    return request('/chat/status');
+  async getChatStatus(signal?: AbortSignal) {
+    return request('/chat/status', { signal });
   },
 
   async getSyncStatus() {

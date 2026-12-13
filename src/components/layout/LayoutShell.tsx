@@ -4,6 +4,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import BottomNav from "@/components/layout/BottomNav";
 import SubscriptionGate from "@/components/billing/SubscriptionGate";
 import { useSidebar } from "@/contexts/SidebarContext";
+import { FloatingAssistant } from "@/components/assistant/FloatingAssistant";
 
 export default function LayoutShell({ children }: { children: React.ReactNode }) {
   const { collapsed } = useSidebar();
@@ -20,6 +21,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
         {children}
       </div>
       <BottomNav />
+      <FloatingAssistant />
     </div>
   );
 }

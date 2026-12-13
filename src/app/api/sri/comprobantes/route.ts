@@ -42,6 +42,11 @@ export async function GET(req: Request) {
 
     const conditions: string[] = [];
     const params: any[] = [];
+    if (searchParams.get('soloEmpresaActiva') === 'true') {
+      if (!user.tenantId) return NextResponse.json({ message: 'Usuario sin empresa activa' }, { status: 403 });
+      conditions.push('c.tenant_id = ?');
+      params.push(user.tenantId);
+    }
 
     // Control de acceso para no-SUPERADMIN
     if (user.rol !== 'SUPERADMIN') {

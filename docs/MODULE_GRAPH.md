@@ -86,7 +86,7 @@ Emitir exige certificado y secuencial del emisor. El sync trae comprobantes del 
 | Control tributario | `/control-tributario` | Comprobantes, mensual, IR, obligaciones, planillas IESS | Recálculo y conciliación del período |
 | Declaraciones | `/declaraciones` | `ReporteFiscal` | Formularios 103/104, ATS descargable, presentar |
 | Nómina | `/nomina/empleados`, `/nomina/roles`, `/nomina/formulario-107` | `Empleado` | Roles de pago y F107. Las planillas IESS siguen en control tributario |
-| Asistente | `/asistente` | Contexto del emisor y comprobantes vía `/api/chat` | Historial en `localStorage`, no en Prisma |
+| [Asistente](ASISTENTE_IA.md) | `/asistente` y panel flotante | Operaciones según la empresa, el rol y el plan | Historial por sesión de navegador, propuestas y confirmaciones en la base de datos |
 | Notificaciones | `/notificaciones` | `Notificacion` | Leído / no leído. WhatsApp solo si el bridge está conectado |
 | Suscripción | `/suscripcion` | `Cuenta`, `PlanSuscripcion` | Plan de la cuenta de billing |
 | Administración | `/administracion` | Cuentas, tenants, roles, planes, métodos de pago | Catálogos globales y asignación de plan |

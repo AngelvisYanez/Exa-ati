@@ -49,6 +49,7 @@ export const PG_FILES = [
   '017_catalogo_productos.sql',
   '018_scraping_proxy_mode.sql',
   '019_sri_connector_key.sql',
+  '020_assistant_proposals.sql',
 ];
 
 export const MYSQL_FILES = [
@@ -66,6 +67,7 @@ export const MYSQL_FILES = [
   '017_catalogo_productos_mysql.sql',
   '018_scraping_proxy_mode_mysql.sql',
   '019_sri_connector_key_mysql.sql',
+  '020_assistant_proposals_mysql.sql',
 ];
 
 export const EXPECTED_TABLES_PG = [
@@ -93,6 +95,7 @@ export const EXPECTED_TABLES_PG = [
   'cuentas_bancarias_suscripcion',
   'establecimientos_emisor',
   'categorias_producto',
+  'assistant_proposals',
 ];
 
 // Solo tablas con migración MySQL propia (006-012 y 015 son exclusivas de PG).
@@ -112,6 +115,7 @@ export const EXPECTED_TABLES_MYSQL = [
   'ride_disenos',
   'establecimientos_emisor',
   'categorias_producto',
+  'assistant_proposals',
 ];
 
 /** Columnas críticas post-018/019 (tabla → columnas). */

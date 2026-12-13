@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { ArrowDownLeft, ArrowUpRight, Bot, MessageSquarePlus, Send, X } from 'lucide-react';
+import { moduleFromPath } from '@/lib/modules-catalog';
+import { useAssistant } from './AssistantProvider';
+
+const publicSuggestions = ['¿Qué planes hay?', '¿Cómo creo una cuenta?', '¿Qué puedo hacer con EXA-ATI?'];
+const fieldClass = 'min-h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-red';
+const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50';
+
+export function AssistantSurface({ onClose, initialQuestion }: { onClose?: () => void; initialQuestion?: string }) {
+  const assistant = useAssistant();
+  return <AssistantContent key={assistant.scope} onClose={onClose} initialQuestion={initialQuestion} />;
+}
+
+function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; initialQuestion?: string }) {
+  const assistant = useAssistant();
+  const { mode, messages, busy, proposal, error, providerIssue, company, pathname, capabilities } = assistant;
+  const [draft, setDraft] = useState(initialQuestion ?? '');
+  const end = useRef<HTMLDivElement>(null);
+  const inputId = useId();
+  const headingId = useId();
+  const currentModule = moduleFromPath(pathname);
+  const suggestions = mode === 'public' ? publicSuggestions : [...new Set([
+    ...capabilities.filter((item) => item.module === currentModule).map((item) => item.label),
+    ...capabilities.map((item) => item.label),
+  ])].slice(0, 4);
+
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages, proposal, busy, error]);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft.trim() || busy) return;
+    void assistant.send(draft);
+    setDraft('');
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="flex h-full min-h-0 flex-col overflow-hidden bg-card text-foreground">
+      <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-red-subtle text-brand-red"><Bot className="size-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id={headingId} className="font-semibold tracking-tight">Asistente EXA-ATI</h2>
+          <p className="truncate text-xs text-muted-foreground">{mode === 'operational' ? company : 'Ayuda con EXA-ATI'}</p>
+        </div>
+        {onClose && pathname !== '/' && <Link href="/asistente" aria-label="Abrir asistente en pantalla completa" onClick={onClose} className={`${buttonClass} hidden sm:inline-flex`}><ArrowUpRight className="size-4" /></Link>}
+        {onClose && <button type="button" aria-label="Cerrar el asistente" className={buttonClass} onClick={onClose}><X className="size-5" /></button>}
+      </header>
+
+      {mode === 'operational' && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-5">
+          <label className="sr-only" htmlFor={`${inputId}-history`}>Conversación</label>
+          <select id={`${inputId}-history`} className={`${fieldClass} min-w-0 flex-1`} value={assistant.history.active} disabled={busy} onChange={(event) => assistant.selectConversation(event.target.value)}>
+            {assistant.history.threads.map((thread) => <option key={thread.id} value={thread.id}>{thread.messages.find(({ role }) => role === 'user')?.content.slice(0, 64) || 'Conversación nueva'}</option>)}
+          </select>
+          <button type="button" aria-label="Nueva conversación" className={`${buttonClass} border border-border`} disabled={busy} onClick={() => { assistant.selectConversation('new'); setDraft(''); }}><MessageSquarePlus className="size-4" /></button>
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">
+        <div className="mx-auto max-w-3xl space-y-4" role="log" aria-label="Conversación con el asistente" aria-live="polite">
+          {mode === 'billing' && <p>Activa o renueva tu suscripción para usar las operaciones de tu plan. <Link className="font-semibold text-brand-red underline" href="/suscripcion" onClick={onClose}>Ver suscripción</Link></p>}
+          {mode === 'login' && <p>Inicia sesión para consultar tu empresa y realizar operaciones. <Link className="font-semibold text-brand-red underline" href="/iniciar-sesion" onClick={onClose}>Iniciar sesión</Link></p>}
+          {mode === 'loading' && <p className="text-sm text-muted-foreground">Cargando sesión…</p>}
+          {(mode === 'operational' || mode === 'public') && messages.length === 0 && (
+            <div className="space-y-3">
+              <p className="font-semibold">{mode === 'public' ? '¿En qué puedo orientarte?' : '¿Qué necesitas hacer hoy?'}</p>
+              {suggestions.map((suggestion) => <button type="button" key={suggestion} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => setDraft(suggestion)}>{suggestion}<ArrowDownLeft aria-hidden="true" className="size-3 shrink-0" /></button>)}
+            </div>
+          )}
+          {messages.map(({ role, content, href, data }, index) => (
+            <div key={index} className={role === 'user' ? 'ml-auto max-w-[90%] rounded-2xl bg-brand-red-subtle px-4 py-3' : 'max-w-[95%] rounded-2xl bg-muted px-4 py-3'}>
+              <span className="sr-only">{role === 'user' ? 'Tú' : 'Asistente'}</span>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{content}</p>
+              {href && /^\/api\/sri\/comprobantes\/\d{49}\/(xml|pdf)$/.test(href) && <a href={href} download className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-red underline">Descargar archivo</a>}
+              {href && /^\/(?!\/|api\/)[a-z0-9/-]+$/i.test(href) && <Link href={href} onClick={onClose} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-red underline">{mode === 'public' ? 'Ver información' : 'Abrir módulo'}<ArrowUpRight aria-hidden="true" className="size-4" /></Link>}
+              {data != null && <details className="mt-2 text-sm"><summary className="cursor-pointer">Ver datos del módulo</summary><pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all pt-2 text-xs">{JSON.stringify(data, null, 2)}</pre></details>}
+            </div>
+          ))}
+          {proposal && (
+            <section aria-label="Confirmación de operación" className="rounded-2xl border border-brand-red/40 bg-card p-4">
+              <h3 className="font-semibold">{proposal.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{proposal.company}{proposal.ruc ? ` · RUC ${proposal.ruc}` : ''}</p>
+              <ul className="my-3 space-y-1 break-words pl-4 text-sm [list-style:disc]">{proposal.details.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={`${buttonClass} bg-brand-red text-white`} disabled={busy} onClick={() => void assistant.send('', 'confirm')}>Confirmar</button>
+                <button type="button" className={`${buttonClass} border border-border`} disabled={busy} onClick={() => void assistant.send('', 'cancel')}>Cancelar</button>
+              </div>
+            </section>
+          )}
+          {busy && <p role="status" className="text-sm text-muted-foreground">Procesando tu solicitud…</p>}
+          {(error || providerIssue) && <p role="alert" className="text-sm font-medium text-brand-red">{error || providerIssue}</p>}
+          <div ref={end} />
+        </div>
+      </div>
+
+      {(mode === 'operational' || mode === 'public') && (
+        <div className="shrink-0 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          <form className="mx-auto flex max-w-3xl items-end gap-2" onSubmit={submit}>
+            <label className="sr-only" htmlFor={inputId}>Escribe tu consulta</label>
+            <textarea id={inputId} rows={2} maxLength={mode === 'public' ? 1000 : 3000} className={`${fieldClass} max-h-32 min-w-0 flex-1 resize-none py-2`} placeholder="Escribe tu consulta" value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <button type="submit" aria-label="Enviar consulta" disabled={!draft.trim() || busy} className={`${buttonClass} bg-brand-red text-white`}><Send className="size-4" /></button>
+          </form>
+        </div>
+      )}
+    </section>
+  );
+}

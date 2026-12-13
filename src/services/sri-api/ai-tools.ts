@@ -28,6 +28,7 @@ export interface AiToolContext {
   userRuc: string;
   token: string;
   baseUrl: string;
+  request?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
 export const CrearProductoSchema = z.object({
@@ -325,7 +326,7 @@ interface ClienteResuelto {
 }
 
 /** Resuelve el comprador: completa desde contactos si solo dan la identificación. */
-async function resolverClienteFactura(
+export async function resolverClienteFactura(
   tenantId: string,
   clienteRaw: any
 ): Promise<{ cliente?: ClienteResuelto; error?: { html: string; text: string } }> {
@@ -368,7 +369,7 @@ async function resolverClienteFactura(
 }
 
 /** Resuelve ítems de un comprobante: busca en inventario por código o nombre si falta precio/descripción. */
-async function resolverItemsFactura(
+export async function resolverItemsFactura(
   tenantId: string,
   args: any
 ): Promise<{ items?: any[]; error?: { html: string; text: string } }> {
@@ -441,7 +442,7 @@ async function resolverItemsFactura(
 }
 
 /** Calcula subtotal, IVA por tarifa e importe total a partir de los ítems resueltos. */
-function calcularTotalesItems(items: any[]) {
+export function calcularTotalesItems(items: any[]) {
   let subtotal = 0;
   const ivaMap = new Map<number, { base: number; valor: number }>();
   const detalles = items.map((it) => {
@@ -529,7 +530,7 @@ async function emitirFactura(ctx: AiToolContext, args: any): Promise<{ html: str
   };
 
   // Enviar al endpoint de emisión (reutiliza firma, SRI y auto-CxC)
-  const res = await fetch(`${ctx.baseUrl}/api/sri/emitir`, {
+  const res = await (ctx.request ?? fetch)(`${ctx.baseUrl}/api/sri/emitir`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -612,7 +613,7 @@ async function emitirNotaCredito(ctx: AiToolContext, args: any): Promise<{ html:
     detalles: totales.detalles,
   };
 
-  const res = await fetch(`${ctx.baseUrl}/api/sri/emitir/nota-credito`, {
+  const res = await (ctx.request ?? fetch)(`${ctx.baseUrl}/api/sri/emitir/nota-credito`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1023,7 +1024,7 @@ async function proyeccionFiscal(
   args: any
 ): Promise<{ html: string; text: string }> {
   const meses = Math.min(Math.max(num(args.meses ?? args.horizon ?? 3) || 3, 1), 12);
-  const comprobantes = await fetchTenantComprobantes(tenantId, userRuc);
+  const comprobantes = await fetchTenantComprobantes(tenantId, userRuc, { soloEmpresaActiva: true });
   if (!comprobantes.length) {
     return {
       html: '<strong>Sin comprobantes para proyectar.</strong><br/>Descarga o importa facturas del SRI y vuelve a pedir la proyección fiscal.',
@@ -1053,7 +1054,7 @@ async function verificarComprobante(ctx: AiToolContext, args: any): Promise<{ ht
     };
   }
 
-  const res = await fetch(`${ctx.baseUrl}/api/sri/verificar/${clave}`, {
+  const res = await (ctx.request ?? fetch)(`${ctx.baseUrl}/api/sri/verificar/${clave}`, {
     headers: { Authorization: `Bearer ${ctx.token}` },
   });
   const data = await res.json().catch(() => ({} as any));
@@ -1162,7 +1163,7 @@ async function emitirRetencion(ctx: AiToolContext, args: any): Promise<{ html: s
     totalRetenido += valor;
   }
 
-  const res = await fetch(`${ctx.baseUrl}/api/sri/emitir/retencion`, {
+  const res = await (ctx.request ?? fetch)(`${ctx.baseUrl}/api/sri/emitir/retencion`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1215,13 +1216,13 @@ async function generarGuiaRemision(ctx: AiToolContext, args: any): Promise<{ htm
   try {
     emisor = await db.queryOne<any>(
       `SELECT id, ruc, razon_social, obligado_contabilidad, dir_matriz
-       FROM emisores WHERE ruc = $1 AND activo = true`,
+       FROM emisores WHERE tenant_id = $1 AND ruc = $2 AND activo = true`,
       [ctx.tenantId, emisorRuc]
     );
   } catch {
     emisor = await db.queryOne<any>(
       `SELECT id, ruc, razon_social, obligado_contabilidad, direccion_matriz AS dir_matriz
-       FROM emisores WHERE ruc = $1 AND activo = true`,
+       FROM emisores WHERE tenant_id = $1 AND ruc = $2 AND activo = true`,
       [ctx.tenantId, emisorRuc]
     );
   }
@@ -1307,7 +1308,7 @@ async function generarGuiaRemision(ctx: AiToolContext, args: any): Promise<{ htm
   const fechaInicio = normalizeIsoDate(str(args.fechaInicioTransporte)) || new Date().toISOString().split('T')[0];
   const fechaFin = normalizeIsoDate(str(args.fechaFinTransporte)) || undefined;
 
-  const res = await fetch(`${ctx.baseUrl}/api/sri/guia-remision`, {
+  const res = await (ctx.request ?? fetch)(`${ctx.baseUrl}/api/sri/guia-remision`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1370,7 +1371,7 @@ async function reenviarComprobanteSri(ctx: AiToolContext, args: any): Promise<{ 
     };
   }
 
-  const res = await fetch(`${ctx.baseUrl}/api/sri/comprobantes/${clave}/reenviar`, {
+  const res = await (ctx.request ?? fetch)(`${ctx.baseUrl}/api/sri/comprobantes/${clave}/reenviar`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -4,6 +4,7 @@ import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import MarketingHeader from "@/components/marketing/MarketingHeader";
 import { getSiteUrl } from "@/lib/marketing";
+import { FloatingAssistant } from "@/components/assistant/FloatingAssistant";
 
 const siteUrl = getSiteUrl();
 
@@ -77,6 +78,7 @@ export default function MarketingLayout({
   return (
     <div className="min-h-screen flex flex-col bg-brand-gray-50 text-brand-gray-800">
       <MarketingHeader />
+      <FloatingAssistant publicHome />
       <div className="flex-1">{children}</div>
 
       <footer className="relative overflow-hidden bg-brand-gray-900 text-white">
