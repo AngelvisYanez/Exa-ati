@@ -284,11 +284,11 @@ export async function createEcommerceInvoice(data: EcommerceSaleData): Promise<{
   return { claveAcceso, id: comprobanteRecord?.id || '' };
 }
 
-export async function sendInvoiceEmail(claveAcceso: string): Promise<boolean> {
+export async function sendInvoiceEmail(claveAcceso: string, tenantId: string): Promise<boolean> {
   const comprobante = await db.queryOne<any>(
-    `SELECT clave_acceso, receptor_email, receptor_razon_social, emisor_ruc, serie, secuencial, importe_total
-     FROM comprobantes WHERE clave_acceso = ? AND estado = 'AUTORIZADO'`,
-    [claveAcceso]
+    `SELECT id, clave_acceso, receptor_email, receptor_razon_social, emisor_ruc, serie, secuencial, importe_total
+     FROM comprobantes WHERE clave_acceso = ? AND tenant_id = ? AND origen = 'ECOMMERCE' AND estado = 'AUTORIZADO'`,
+    [claveAcceso, tenantId]
   );
 
   if (!comprobante) {
@@ -300,8 +300,8 @@ export async function sendInvoiceEmail(claveAcceso: string): Promise<boolean> {
   }
 
   const emisor = await db.queryOne<any>(
-    `SELECT razon_social, ruc FROM emisores WHERE ruc = ? AND activo = true`,
-    [comprobante.emisor_ruc]
+    `SELECT razon_social, ruc FROM emisores WHERE ruc = ? AND tenant_id = ? AND activo = true`,
+    [comprobante.emisor_ruc, tenantId]
   );
 
   const { sendTemplatedEmail, appBaseUrl, smtpConfigured } = await import(
@@ -309,6 +309,8 @@ export async function sendInvoiceEmail(claveAcceso: string): Promise<boolean> {
   );
   if (!smtpConfigured()) return false;
 
+  const { generateRidePdf } = await import('./ride-pdf');
+  const pdf = await generateRidePdf(comprobante.id);
   const pdfUrl = `${appBaseUrl()}/api/sri/comprobantes/${claveAcceso}/pdf`;
   const importe = `$${parseFloat(comprobante.importe_total).toFixed(2)}`;
 
@@ -325,7 +327,7 @@ export async function sendInvoiceEmail(claveAcceso: string): Promise<boolean> {
       emisor_ruc: emisor?.ruc || comprobante.emisor_ruc || '',
       link_pdf: pdfUrl,
     },
-    attachments: [{ filename: `factura_${claveAcceso}.pdf`, path: pdfUrl }],
+    attachments: [{ filename: `factura_${claveAcceso}.pdf`, content: pdf }],
   });
 
   return result.sent;

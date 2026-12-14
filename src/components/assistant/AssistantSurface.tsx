@@ -2,9 +2,12 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, Bot, MessageSquarePlus, Send, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Bot, ListChecks, MessageSquarePlus, Send, X } from 'lucide-react';
 import { moduleFromPath } from '@/lib/modules-catalog';
+import { downloadLink, moduleLink } from '@/lib/assistant-results';
 import { useAssistant } from './AssistantProvider';
+import { AssistantActions } from './AssistantActions';
+import { AssistantResultCard } from './AssistantResultCard';
 
 const publicSuggestions = ['¿Qué planes hay?', '¿Cómo creo una cuenta?', '¿Qué puedo hacer con EXA-ATI?'];
 const fieldClass = 'min-h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-red';
@@ -19,6 +22,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
   const assistant = useAssistant();
   const { mode, messages, busy, proposal, error, providerIssue, company, pathname, capabilities } = assistant;
   const [draft, setDraft] = useState(initialQuestion ?? '');
+  const [showActions, setShowActions] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const inputId = useId();
   const headingId = useId();
@@ -28,7 +32,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
     ...capabilities.map((item) => item.label),
   ])].slice(0, 4);
 
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages, proposal, busy, error]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages, proposal, busy, error, showActions]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,10 +59,12 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           <select id={`${inputId}-history`} className={`${fieldClass} min-w-0 flex-1`} value={assistant.history.active} disabled={busy} onChange={(event) => assistant.selectConversation(event.target.value)}>
             {assistant.history.threads.map((thread) => <option key={thread.id} value={thread.id}>{thread.messages.find(({ role }) => role === 'user')?.content.slice(0, 64) || 'Conversación nueva'}</option>)}
           </select>
-          <button type="button" aria-label="Nueva conversación" className={`${buttonClass} border border-border`} disabled={busy} onClick={() => { assistant.selectConversation('new'); setDraft(''); }}><MessageSquarePlus className="size-4" /></button>
+          <button type="button" aria-label="Nueva conversación" className={`${buttonClass} border border-border`} disabled={busy} onClick={() => { assistant.selectConversation('new'); setDraft(''); setShowActions(false); }}><MessageSquarePlus className="size-4" /></button>
+          <button type="button" aria-expanded={showActions} className={`${buttonClass} border border-border text-brand-red`} disabled={busy || !capabilities.length || !!proposal} onClick={() => setShowActions(!showActions)}><ListChecks className="size-4" aria-hidden="true" />Acciones</button>
         </div>
       )}
 
+      {showActions ? <AssistantActions capabilities={capabilities} currentModule={currentModule} busy={busy} error={error} onRun={assistant.runAction} onClose={() => setShowActions(false)} /> : <>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">
         <div className="mx-auto max-w-3xl space-y-4" role="log" aria-label="Conversación con el asistente" aria-live="polite">
           {mode === 'billing' && <p>Activa o renueva tu suscripción para usar las operaciones de tu plan. <Link className="font-semibold text-brand-red underline" href="/suscripcion" onClick={onClose}>Ver suscripción</Link></p>}
@@ -70,19 +76,20 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
               {suggestions.map((suggestion) => <button type="button" key={suggestion} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => setDraft(suggestion)}>{suggestion}<ArrowDownLeft aria-hidden="true" className="size-3 shrink-0" /></button>)}
             </div>
           )}
-          {messages.map(({ role, content, href, data }, index) => (
-            <div key={index} className={role === 'user' ? 'ml-auto max-w-[90%] rounded-2xl bg-brand-red-subtle px-4 py-3' : 'max-w-[95%] rounded-2xl bg-muted px-4 py-3'}>
+          {messages.map(({ role, content, href, results }, index) => (
+            <div key={index} className={role === 'user' ? 'ml-auto max-w-[90%] rounded-2xl bg-brand-red-subtle px-4 py-3' : results?.length ? 'min-w-0 space-y-3' : 'max-w-[95%] rounded-2xl bg-muted px-4 py-3'}>
               <span className="sr-only">{role === 'user' ? 'Tú' : 'Asistente'}</span>
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{content}</p>
-              {href && /^\/api\/sri\/comprobantes\/\d{49}\/(xml|pdf)$/.test(href) && <a href={href} download className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-red underline">Descargar archivo</a>}
-              {href && /^\/(?!\/|api\/)[a-z0-9/-]+$/i.test(href) && <Link href={href} onClick={onClose} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-red underline">{mode === 'public' ? 'Ver información' : 'Abrir módulo'}<ArrowUpRight aria-hidden="true" className="size-4" /></Link>}
-              {data != null && <details className="mt-2 text-sm"><summary className="cursor-pointer">Ver datos del módulo</summary><pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all pt-2 text-xs">{JSON.stringify(data, null, 2)}</pre></details>}
+              {results?.map((result, index) => <AssistantResultCard key={`${result.title}-${index}`} result={result} busy={busy || !!proposal} onAction={({ name, args, label }) => void assistant.runAction(name, args, label)} onNavigate={onClose} />)}
+              {!results?.length && href && downloadLink(href) && <a href={href} download className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-red underline">Descargar archivo</a>}
+              {!results?.length && href && moduleLink(href) && <Link href={href} onClick={onClose} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-red underline">{mode === 'public' ? 'Ver información' : 'Abrir módulo'}<ArrowUpRight aria-hidden="true" className="size-4" /></Link>}
             </div>
           ))}
           {proposal && (
             <section aria-label="Confirmación de operación" className="rounded-2xl border border-brand-red/40 bg-card p-4">
               <h3 className="font-semibold">{proposal.title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{proposal.company}{proposal.ruc ? ` · RUC ${proposal.ruc}` : ''}</p>
+              {proposal.position && proposal.total && <p className="mt-2 text-xs font-semibold text-brand-red">Paso {proposal.position} de {proposal.total}</p>}
               <ul className="my-3 space-y-1 break-words pl-4 text-sm [list-style:disc]">{proposal.details.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={`${buttonClass} bg-brand-red text-white`} disabled={busy} onClick={() => void assistant.send('', 'confirm')}>Confirmar</button>
@@ -91,7 +98,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
             </section>
           )}
           {busy && <p role="status" className="text-sm text-muted-foreground">Procesando tu solicitud…</p>}
-          {(error || providerIssue) && <p role="alert" className="text-sm font-medium text-brand-red">{error || providerIssue}</p>}
+          {error ? <p role="alert" className="text-sm font-medium text-brand-red">{error}</p> : providerIssue && <p role="status" className="text-sm text-muted-foreground">{providerIssue}</p>}
           <div ref={end} />
         </div>
       </div>
@@ -105,6 +112,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           </form>
         </div>
       )}
+      </>}
     </section>
   );
 }

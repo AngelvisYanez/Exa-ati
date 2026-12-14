@@ -11,6 +11,7 @@ import { db } from './db';
 
 type Args = Record<string, unknown>;
 type Issuer = Awaited<ReturnType<typeof getAssistantIssuer>> | null;
+type ActionOutput = { text: string; href: string; html?: string; data?: unknown; jobId?: string };
 const internalOrigin = 'https://assistant.internal';
 
 export function validateAssistantAction(access: AssistantAccess, name: string, raw: unknown) {
@@ -96,6 +97,14 @@ export async function prepareAssistantAction(request: Request, access: Assistant
   if (['reenviar_comprobante_sri', 'descargar_comprobante', 'categorizar_comprobante'].includes(name)) {
     await verifyOwnership(tenantId, String(args.claveAcceso));
   }
+  if (name === 'enviar_factura_comercio') {
+    const invoice = await db.queryOne<{ receptor_email: string | null; serie: string; secuencial: string }>(
+      `SELECT receptor_email, serie, secuencial FROM comprobantes
+       WHERE tenant_id = $1 AND clave_acceso = $2 AND origen = 'ECOMMERCE' AND estado = 'AUTORIZADO'`, [tenantId, args.claveAcceso],
+    );
+    if (!invoice?.receptor_email) throw new AssistantError(422, 'No encontré una factura autorizada de comercio electrónico con correo del receptor en la empresa activa.');
+    details = [`Factura ${invoice.serie}-${invoice.secuencial}`, `Destino: ${invoice.receptor_email}`];
+  }
   if (name === 'extraer_documentos_sri') {
     const link = await db.queryOne(
       `SELECT id FROM emisores WHERE tenant_id = $1 AND id = $2 AND clave_sri_encrypted IS NOT NULL AND clave_sri_encrypted <> ''`,
@@ -149,11 +158,31 @@ function visibleFields(value: unknown, fields: Set<string>): unknown {
   return typeof value === 'string' ? value.slice(0, 200) : value;
 }
 
-export async function executeAssistantAction(request: Request, access: AssistantAccess, name: string, prepared: Awaited<ReturnType<typeof prepareAssistantAction>>) {
+export async function executeAssistantAction(request: Request, access: AssistantAccess, name: string, prepared: Awaited<ReturnType<typeof prepareAssistantAction>>): Promise<ActionOutput> {
   const { action, args, issuer, payload, href } = prepared;
   if (action.kind === 'guide') return { text: `${action.label} desde el módulo correspondiente.`, href };
   if (name === 'descargar_comprobante') {
     return { text: `Descarga ${args.formato === 'pdf' ? 'el RIDE' : 'el XML'} del comprobante seleccionado.`, href: `/api/sri/comprobantes/${args.claveAcceso}/${args.formato}` };
+  }
+  if (name === 'consultar_estado_descarga') {
+    const query = `SELECT id AS "jobId", status, fecha_desde, fecha_hasta, updated_at FROM scraping_jobs WHERE tenant_id = $1`;
+    if (args.jobId) {
+      const job = await db.queryOne(`${query} AND id = $2`, [access.tenantId, args.jobId]);
+      if (!job) throw new AssistantError(404, 'El trabajo no se encontró en la empresa activa.');
+      return { text: `Este es el estado registrado del trabajo SRI ${args.jobId}.`, href, data: { data: JSON.parse(JSON.stringify(job)) as unknown } };
+    }
+    const jobs = await db.queryAll(`${query} ORDER BY created_at DESC LIMIT 10`, [access.tenantId]);
+    return { text: jobs.length ? 'Estos son los trabajos SRI más recientes de la empresa.' : 'La empresa todavía no tiene trabajos SRI registrados.', href, data: { data: JSON.parse(JSON.stringify(jobs)) as unknown } };
+  }
+  if (name === 'descargar_ats') {
+    const report = await db.queryOne<{ periodo: number }>("SELECT periodo FROM reportes_fiscales WHERE tenant_id = $1 AND id = $2 AND tipo = 'ATS'", [access.tenantId, args.id]);
+    if (!report) throw new AssistantError(404, 'El ATS no se encontró en la empresa activa.');
+    return { text: `El XML del ATS de ${report.periodo} está disponible para descargar.`, href: `/api/declaraciones/ats/${args.id}/xml` };
+  }
+  if (name === 'descargar_ride_guia') {
+    const document = await db.queryOne("SELECT id FROM comprobantes WHERE tenant_id = $1 AND id = $2 AND tipo = '06'", [access.tenantId, args.id]);
+    if (!document) throw new AssistantError(404, 'La guía no se encontró en la empresa activa.');
+    return { text: 'Puedes descargar el PDF de la guía seleccionada.', href: `/api/sri/guia-remision/${args.id}/ride` };
   }
   const fiscalRange = { fechaDesde: args.desde as string | undefined, fechaHasta: args.hasta as string | undefined, soloEmpresaActiva: true };
   if (name === 'consultar_resumen_fiscal' && issuer) {
@@ -166,11 +195,13 @@ export async function executeAssistantAction(request: Request, access: Assistant
       `Compras deducibles: $${summary.totalComprasImporte.toFixed(2)} · IVA $${summary.totalComprasIva.toFixed(2)}`,
       `Retenciones registradas: $${summary.totalRetencionesImporte.toFixed(2)}`,
       `IVA estimado a pagar: $${summary.ivaAPagarNeto.toFixed(2)}.`,
-    ].join('\n') };
+    ].join('\n'), data: { ventas: summary.totalVentasImporte, compras: summary.totalComprasImporte, ivaAPagar: summary.ivaAPagarNeto } };
   }
   if (name === 'ejecutar_auditoria' && issuer) {
     const result = await runAudit(issuer.ruc, access.tenantId, fiscalRange);
-    return { text: `Auditoría guardada. ${result.comprobantesRevisados} comprobantes revisados y ${result.alerts.length} alertas.`, href };
+    return { text: `Auditoría guardada. ${result.comprobantesRevisados} comprobantes revisados y ${result.alerts.length} alertas.`, href,
+      data: { comprobantesRevisados: result.comprobantesRevisados, alertasDetectadas: result.alerts.length,
+        alertas: result.alerts.slice(0, 10).map(({ title, risk, description }) => ({ hallazgo: title, riesgo: risk, detalle: description })) } };
   }
   if (action.endpoint) {
     const { endpoint } = action;
@@ -194,9 +225,10 @@ export async function executeAssistantAction(request: Request, access: Assistant
       throw new AssistantError(response.ok ? 422 : response.status, typeof message === 'string' ? message.slice(0, 300) : 'El módulo rechazó la solicitud.');
     }
     if (name === 'extraer_documentos_sri' && !result.jobId) throw new AssistantError(502, 'No pude verificar la creación del trabajo. Revisa Documentos.');
+    if (name === 'recalcular_control_mensual' && !result.resultados?.mensual) throw new AssistantError(404, 'El período no tiene un control mensual registrado para recalcular.');
     const data = visibleFields(result, new Set(endpoint.fields ?? ['data','id','estado','message']));
     const jobId = typeof result.jobId === 'string' || typeof result.jobId === 'number' ? String(result.jobId) : undefined;
-    return { text: jobId ? `Trabajo ${jobId} en cola. ${result.message ?? 'Consulta el progreso en Documentos.'}` : action.kind === 'write' ? 'El módulo completó la solicitud.' : 'Resultado del módulo.', data, href, jobId };
+    return { text: jobId ? `Trabajo ${jobId} en cola. ${result.message ?? 'Consulta el progreso en Documentos.'}` : typeof result.message === 'string' ? result.message : action.kind === 'write' ? 'Se registró el cambio en el módulo.' : 'Consulta completada. Revisa los datos y abre el módulo para ver el detalle.', data, href, jobId };
   }
   let applied = false;
   let fiscalResult: { success?: boolean; estado?: string; claveAcceso?: string } | undefined;
@@ -218,9 +250,9 @@ export async function executeAssistantAction(request: Request, access: Assistant
   });
   if (action.kind === 'write' && name !== 'registrar_pago' && !applied) throw new AssistantError(422, result.text);
   if (fiscalResult?.estado === 'EN_PROCESO') {
-    return { text: `Comprobante en proceso de autorización en el SRI. Clave ${fiscalResult.claveAcceso ?? 'en el módulo'}.`, href };
+    return { text: `El SRI aún está procesando la autorización. Puedes seguir el estado desde el módulo.`, href, data: fiscalResult };
   }
-  return { ...result, href };
+  return { ...result, href, data: fiscalResult ? { estado: fiscalResult.estado, claveAcceso: fiscalResult.claveAcceso } : undefined };
 }
 
 async function dispatchFiscalHandler(request: Request, access: AssistantAccess, issuer: Issuer, url: string, init?: RequestInit) {

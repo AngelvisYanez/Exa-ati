@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/services/sri-api/auth-helper';
+import { requireTenantId, verifyAuth } from '@/services/sri-api/auth-helper';
+import { forbiddenResponse, requireModule } from '@/services/sri-api/rbac';
 import { sendInvoiceEmail } from '@/services/sri-api/ecommerce';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await verifyAuth(req);
+    const user = await verifyAuth(req);
+    await requireModule(user, 'ecommerce');
     const { id } = await params;
 
-    const success = await sendInvoiceEmail(id);
+    const success = await sendInvoiceEmail(id, requireTenantId(user));
 
     if (!success) {
       return NextResponse.json(
@@ -18,6 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     return NextResponse.json({ success: true, message: 'Email enviado correctamente' });
   } catch (error: any) {
+    if (error.message?.includes('Acceso denegado')) return forbiddenResponse(error.message);
     console.error('[Send Email Error]', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Error al enviar email' },

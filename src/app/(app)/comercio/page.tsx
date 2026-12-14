@@ -42,7 +42,7 @@ export default function EcommerceDashboardPage() {
     setLoading(true);
     try {
       const token = localStorage.getItem('sri_access_token');
-      const res = await apiFetch('/api/comercio/invoices?limit=20', {
+      const res = await apiFetch('/api/ecommerce/invoices?limit=20', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
       const data = await res.json();
@@ -61,7 +61,7 @@ export default function EcommerceDashboardPage() {
     setEnviando(claveAcceso);
     try {
       const token = localStorage.getItem('sri_access_token');
-      const res = await apiFetch(`/api/comercio/invoices/${claveAcceso}/send-email`, {
+      const res = await apiFetch(`/api/ecommerce/invoices/${claveAcceso}/send-email`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
       });

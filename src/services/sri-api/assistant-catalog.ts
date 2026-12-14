@@ -28,7 +28,7 @@ const label = z.string().trim().min(1).max(180);
 const note = z.string().trim().max(300);
 const code = z.string().trim().min(1).max(64);
 const date = z.iso.date();
-const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).describe('Formato AAAA-MM. Ejemplo 2026-12.');
 const amount = z.number().positive().max(100_000_000);
 const number = z.number().nonnegative().max(100_000_000);
 const identification = z.string().trim().min(3).max(20);
@@ -46,7 +46,17 @@ const ageFields = ['buckets','key','label','monto','cuentas','total'];
 const invoiceFields = ['data','meta','total','id','estado','fecha_emision','importe_total','clave_acceso','secuencial','serie','receptor_razon_social'];
 const posItems = z.array(z.strictObject({ productoId: z.uuid(), cantidad: amount })).min(1).max(30);
 const compactPeriod = (args: Args) => ({ ...args, periodo: String(args.periodo).replace('-', '') });
+const compactOptionalPeriod = (args: Args) => args.periodo ? compactPeriod(args) : args;
 const fiscalRange = ({ desde, hasta }: Args) => ({ fechaDesde: desde, fechaHasta: hasta });
+const accountEdit = z.strictObject({ tipoCuenta: z.enum(['COBRAR','PAGAR']), id: z.uuid(), fechaVencimiento: date.optional(), notas: note.optional(), numeroDocumento: code.optional() });
+const year = z.number().int().min(2000).max(2100);
+
+function withId(handler: (request: NextRequest, context: { params: Promise<{ id: string }> }) => Promise<Response>): Handler {
+  return async (request) => {
+    const { id } = await request.clone().json();
+    return handler(request, { params: Promise.resolve({ id }) });
+  };
+}
 
 function operation(module: ModuleCode, label: string, href: string, kind: 'read' | 'write', schema: Action['schema'], options: Pick<Action, 'endpoint' | 'issuer'> = {}): Action {
   return { module, label, href, kind, schema, ...options };
@@ -140,6 +150,9 @@ export const assistantActions: Readonly<Record<string, Action>> = {
     z.strictObject({ tipoCuenta: z.enum(['COBRAR','PAGAR']), identificacion: identification, nombre: label, monto: amount, fechaEmision: date, fechaVencimiento: date.optional(), numeroDocumento: code.optional(), notas: note.optional() }),
     { endpoint: { method: 'POST', path: '/api/cuentas-por-cobrar', handler: async () => (await import('@/app/api/cuentas-por-cobrar/route')).POST,
       payablesHandler: async () => (await import('@/app/api/cuentas-por-pagar/route')).POST, fields: accountFields } }),
+  actualizar_cuenta: operation('cuentas-por-cobrar', 'Editar vencimiento, referencia o notas de una cuenta', '/cuentas-por-cobrar', 'write', accountEdit,
+    { endpoint: { method: 'PUT', path: '/api/cuentas-por-cobrar', handler: async () => withId((await import('@/app/api/cuentas-por-cobrar/[id]/route')).PUT),
+      payablesHandler: async () => withId((await import('@/app/api/cuentas-por-pagar/[id]/route')).PUT) } }),
   listar_productos_pos: operation('pos', 'Buscar productos habilitados en punto de venta', '/punto-de-venta', 'read', z.strictObject({ query: label.optional() }),
     api('GET', '/api/ecommerce/productos', async () => (await import('@/app/api/ecommerce/productos/route')).GET, productFields, ({ query }) => ({ termino: query, activo: true, pos: true }))),
   listar_ventas_pos: operation('pos', 'Consultar ventas del punto de venta', '/punto-de-venta/ventas', 'read', range,
@@ -156,6 +169,11 @@ export const assistantActions: Readonly<Record<string, Action>> = {
     z.strictObject({ pedidoId: code.optional(), cliente: z.strictObject({ identificacion: identification, razonSocial: label, tipoIdentificacion: z.enum(['04','05','06','08']), email: z.email() }), items: posItems, formaPago: code.optional(), plazo: z.number().int().nonnegative().max(3650).optional() }),
     { issuer: true, ...api('POST', '/api/ecommerce/invoices', async () => (await import('@/app/api/ecommerce/invoices/route')).POST, ['id','claveAcceso']) }),
   gestionar_comercio: guide('ecommerce', 'Facturar pedidos de comercio electrónico y enviar facturas', '/comercio/facturar'),
+  enviar_factura_comercio: operation('ecommerce', 'Enviar por correo una factura de comercio electrónico', '/comercio', 'write', z.strictObject({ claveAcceso: key }),
+    api('POST', '/api/ecommerce/invoices/send-email', async () => async (request) => {
+      const { claveAcceso } = await request.clone().json();
+      return (await import('@/app/api/ecommerce/invoices/[id]/send-email/route')).POST(request, { params: Promise.resolve({ id: claveAcceso }) });
+    }, ['message'])),
   consultar_guias: operation('guias-remision', 'Consultar guías de remisión', '/guias-remision', 'read', range,
     api('GET', '/api/sri/guia-remision', async () => (await import('@/app/api/sri/guia-remision/route')).GET, ['data','guias','id','estado','claveAcceso','secuencial','placa','fechaEmision'], fiscalRange)),
   generar_guia_remision: operation('guias-remision', 'Emitir una guía de remisión', '/guias-remision', 'write',
@@ -163,11 +181,15 @@ export const assistantActions: Readonly<Record<string, Action>> = {
       direccionPartida: label, direccionLlegada: label, fechaInicioTransporte: date, fechaFinTransporte: date,
       items: z.array(z.strictObject({ codigo: code, descripcion: label, cantidad: amount })).min(1).max(30) }), { issuer: true }),
   gestionar_guias: guide('guias-remision', 'Preparar, emitir o descargar una guía de remisión', '/guias-remision/nueva'),
+  descargar_ride_guia: operation('guias-remision', 'Descargar el RIDE de una guía de remisión', '/guias-remision', 'read', z.strictObject({ id: z.uuid() })),
   consultar_transportistas: operation('transportistas', 'Consultar transportistas', '/transportistas', 'read', empty,
     api('GET', '/api/transportistas', async () => (await import('@/app/api/transportistas/route')).GET, ['data','id','ruc','razonSocial','placa','activo'])),
   crear_transportista: operation('transportistas', 'Registrar un transportista', '/transportistas', 'write',
     z.strictObject({ ruc: identification, razonSocial: label, tipoIdentificacion: z.enum(['04','05','06']).optional(), placa: code.optional(), direccion: label.optional(), telefono: code.optional(), email: z.email().optional() }),
     api('POST', '/api/transportistas', async () => (await import('@/app/api/transportistas/route')).POST)),
+  actualizar_transportista: operation('transportistas', 'Actualizar los datos de un transportista', '/transportistas', 'write',
+    z.strictObject({ id: z.uuid(), razonSocial: label.optional(), placa: code.optional(), direccion: label.optional(), telefono: code.optional(), email: z.email().optional(), activo: z.boolean().optional() }),
+    api('PUT', '/api/transportistas', async () => withId((await import('@/app/api/transportistas/[id]/route')).PUT))),
   consultar_asientos: operation('contabilidad', 'Consultar asientos del libro diario', '/contabilidad/diario', 'read', range,
     api('GET', '/api/contabilidad/asientos', async () => (await import('@/app/api/contabilidad/asientos/route')).GET, ['data','id','fecha','glosa','origen','lineas','debe','haber','cuenta_codigo','cuenta_nombre'])),
   consultar_balance: operation('contabilidad', 'Consultar balance de comprobación', '/contabilidad/balance', 'read', range,
@@ -176,6 +198,9 @@ export const assistantActions: Readonly<Record<string, Action>> = {
     api('POST', '/api/contabilidad/asientos/generar', async () => (await import('@/app/api/contabilidad/asientos/generar/route')).POST, ['data','periodo','generados','omitidos','errores','message'], compactPeriod)),
   consultar_plan_cuentas: operation('contabilidad', 'Consultar el plan de cuentas', '/contabilidad/plan-cuentas', 'read', empty,
     api('GET', '/api/contabilidad/plan-cuentas', async () => (await import('@/app/api/contabilidad/plan-cuentas/route')).GET, ['data','id','codigo','nombre','nivel','tipo','activo','permiteMovimiento'])),
+  crear_cuenta_contable: operation('contabilidad', 'Crear una cuenta del plan contable', '/contabilidad/plan-cuentas', 'write',
+    z.strictObject({ codigo: code, nombre: label, nivel: z.number().int().min(1).max(15), tipo: z.enum(['ACTIVO','PASIVO','PATRIMONIO','INGRESO','GASTO','COSTO']), cuentaPadreId: z.uuid().optional(), esAuxiliar: z.boolean().optional(), permiteMovimiento: z.boolean().optional() }),
+    api('POST', '/api/contabilidad/plan-cuentas', async () => (await import('@/app/api/contabilidad/plan-cuentas/route')).POST, ['data','id','codigo','nombre','nivel','tipo'])),
   gestionar_plan_cuentas: guide('contabilidad', 'Gestionar plan de cuentas y catálogos contables', '/contabilidad/plan-cuentas'),
   gestionar_impuestos_contables: guide('contabilidad', 'Gestionar impuestos y posiciones fiscales', '/contabilidad/impuestos'),
   consultar_obligaciones: operation('control-tributario', 'Consultar obligaciones tributarias', '/control-tributario/obligaciones', 'read', z.strictObject({ estado: code.optional() }),
@@ -186,13 +211,26 @@ export const assistantActions: Readonly<Record<string, Action>> = {
   gestionar_control_tributario: guide('control-tributario', 'Preparar impuestos mensuales, conciliación, planillas IESS o resumen de renta', '/control-tributario'),
   consultar_control_mensual: operation('control-tributario', 'Consultar control tributario mensual', '/control-tributario/mensual', 'read', periodic,
     { issuer: true, ...api('GET', '/api/control-tributario/mensual', async () => (await import('@/app/api/control-tributario/mensual/route')).GET, ['data','periodo','estado','ivaVentas','ivaCompras','ivaAPagar','total_ventas','total_compras','iva_pagar'], (args, issuer) => ({ ...compactPeriod(args), ruc: issuer?.ruc })) }),
+  conciliar_periodo: operation('control-tributario', 'Conciliar comprobantes del SRI con contabilidad', '/control-tributario/mensual', 'read', periodic,
+    api('GET', '/api/control-tributario/conciliar', async () => (await import('@/app/api/control-tributario/conciliar/route')).GET, ['data','periodo','saludTributariaPct','totalComprobantesSri','totalVentasSri','totalComprasSri','discrepancias','severity','descripcion','diferencia','recomendacion'], compactPeriod)),
+  recalcular_control_mensual: operation('control-tributario', 'Recalcular el control tributario mensual registrado', '/control-tributario/mensual', 'write', periodic,
+    { issuer: true, ...api('POST', '/api/control-tributario/recalcular', async () => (await import('@/app/api/control-tributario/recalcular/route')).POST, ['resultados','mensual','ivaCausado','ivaAPagar','creditoPendiente'], (args, issuer) => ({ modulo: 'mensual', periodo: Number(compactPeriod(args).periodo), ruc: issuer?.ruc })) }),
+  consultar_resumen_ir: operation('control-tributario', 'Consultar el resumen anual del impuesto a la renta', '/control-tributario/resumen-ir', 'read', z.strictObject({ anio: year }),
+    { issuer: true, ...api('GET', '/api/control-tributario/resumen-ir', async () => (await import('@/app/api/control-tributario/resumen-ir/route')).GET, ['data','anio','estado','ingresos_gravados','costos_gastos','base_imponible','impuesto_causado','ir_a_pagar','saldo_a_favor'], (args, issuer) => ({ ...args, ruc: issuer?.ruc })) }),
+  consultar_planillas_iess: operation('control-tributario', 'Consultar las planillas IESS de un período', '/control-tributario/planillas-iess', 'read', periodic,
+    api('GET', '/api/control-tributario/planillas', async () => (await import('@/app/api/control-tributario/planillas/route')).GET, ['data','periodo','nombre_completo','sueldo','aporte_individual','aporte_patronal','estado'], compactPeriod)),
   preparar_ats: operation('declaraciones', 'Preparar y validar el ATS de un período', '/declaraciones/ats/nuevo', 'read', periodic,
     api('POST', '/api/declaraciones/ats/generar', async () => (await import('@/app/api/declaraciones/ats/generar/route')).POST, ['validacion','valid','valido','errores','advertencias','errors','warnings','message'])),
   gestionar_ats: guide('declaraciones', 'Guardar y descargar el XML de un ATS', '/declaraciones/ats'),
   guardar_ats: operation('declaraciones', 'Guardar el ATS generado de un período', '/declaraciones/ats', 'write', periodic,
     api('POST', '/api/declaraciones/ats', async () => (await import('@/app/api/declaraciones/ats/route')).POST, ['data','id','periodo','tipo','estado','fechaGeneracion'])),
+  consultar_ats: operation('declaraciones', 'Consultar los ATS guardados', '/declaraciones/ats', 'read', z.strictObject({ periodo: period.optional() }),
+    api('GET', '/api/declaraciones/ats', async () => (await import('@/app/api/declaraciones/ats/route')).GET, ['data','id','periodo','tipo','estado','fechaGeneracion'], compactOptionalPeriod)),
+  descargar_ats: operation('declaraciones', 'Descargar el XML de un ATS guardado', '/declaraciones/ats', 'read', z.strictObject({ id: z.number().int().positive() })),
   preparar_declaracion: guide('declaraciones', 'Revisar formularios, confirmar OTP o continuar la presentación de una declaración', '/declaraciones/presentar'),
   gestionar_reportes: guide('declaraciones', 'Crear o exportar reportes de declaraciones', '/declaraciones/reportes'),
+  consultar_reportes_fiscales: operation('declaraciones', 'Consultar reportes fiscales generados', '/declaraciones/reportes', 'read', z.strictObject({ periodo: period.optional(), tipo: z.enum(['103','104']).optional() }),
+    api('GET', '/api/declaraciones/reportes', async () => (await import('@/app/api/declaraciones/reportes/route')).GET, ['data','id','tipo','periodo','estado','fechaGeneracion'], compactOptionalPeriod)),
   generar_reporte_fiscal: operation('declaraciones', 'Generar un reporte fiscal 103 o 104', '/declaraciones/reportes', 'write',
     z.strictObject({ tipo: z.enum(['103','104']), periodo: period }),
     api('POST', '/api/declaraciones/reportes', async () => (await import('@/app/api/declaraciones/reportes/route')).POST, ['data','id','tipo','periodo','estado','fechaGeneracion'], compactPeriod)),
@@ -222,7 +260,7 @@ export const assistantActions: Readonly<Record<string, Action>> = {
   abrir_panel: guide('dashboard', 'Abrir el panel de indicadores de la empresa', '/panel'),
 };
 
-const accountActions = new Set(['consultar_cuentas', 'consultar_vencimientos', 'registrar_pago', 'crear_cuenta']);
+const accountActions = new Set(['consultar_cuentas', 'consultar_vencimientos', 'registrar_pago', 'crear_cuenta', 'actualizar_cuenta']);
 
 export function actionModule(name: string, action: Action, args: Args): ModuleCode {
   return accountActions.has(name) && args.tipoCuenta === 'PAGAR' ? 'cuentas-por-pagar' : action.module;

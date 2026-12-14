@@ -6,6 +6,7 @@ import { executeAssistantAction, prepareAssistantAction, validateAssistantAction
 import { claimProposal, createProposal, readProposal } from '@/services/sri-api/assistant-proposals';
 import { generateChatResponse } from '@/services/sri-api/llm-client';
 import { FALLBACK_PLANS } from '@/lib/plans';
+import { parseSequence } from '@/services/sri-api/assistant-engine';
 
 vi.mock('@/services/sri-api/assistant-access', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/services/sri-api/assistant-access')>(),
@@ -60,6 +61,12 @@ describe('permisos del catálogo del asistente', () => {
       fechaDesde: '2026-01-01', fechaHasta: '2026-01-31', sriPassword: 'fixture', ruc: '1234567890123', confirm: true,
     })).toThrow('Revisa los datos');
   });
+
+  it('valida todos los pasos del proceso antes de empezar y bloquea repeticiones', () => {
+    const categorizar = { accion: 'crear_categoria', datos: '{"nombre":"Mayorista"}' };
+    expect(() => parseSequence(fixture, { pasos: [categorizar, categorizar] })).toThrow('paso repetido');
+    expect(() => parseSequence(fixture, { pasos: [categorizar, { accion: 'guardar_ats', datos: '{"periodo":"2026-01"}' }] })).toThrow('Tu rol o plan');
+  });
 });
 
 describe('confirmaciones del asistente', () => {
@@ -92,6 +99,26 @@ describe('confirmaciones del asistente', () => {
     expect(await res.json()).toMatchObject({ proposal: { id: proposalId } });
     expect(executeAssistantAction).toHaveBeenCalledTimes(1);
     expect(claimProposal).not.toHaveBeenCalled();
+  });
+
+  it('ejecuta una consulta elegida en el panel sin invocar al proveedor de IA', async () => {
+    const search = validateAssistantAction(fixture, 'listar_productos', {});
+    vi.mocked(prepareAssistantAction).mockResolvedValueOnce({ ...search, issuer: null, details: [], payload: {} });
+    vi.mocked(executeAssistantAction).mockResolvedValueOnce({ text: 'Consulta completada', href: '/inventario', data: { data: [{ id: 'internal', nombre: 'Caja', stock: 4 }] } });
+    const res = await POST(request({ action: { name: 'listar_productos', args: {} } }));
+    expect(await res.json()).toMatchObject({ results: [{ status: 'result', table: { headers: ['Nombre', 'Stock'], rows: [['Caja', '4']] } }] });
+    expect(generateChatResponse).not.toHaveBeenCalled();
+  });
+
+  it('prepara una confirmación nueva para el segundo cambio sin ejecutarlo', async () => {
+    const following = [{ name: 'crear_categoria', args: { nombre: 'Mayorista' } }];
+    const next = validateAssistantAction(fixture, following[0].name, following[0].args);
+    vi.mocked(readProposal).mockResolvedValueOnce({ name: 'reenviar_comprobante_sri', args: { args, details, sessionVersion: 'v1', following }, ruc: '' });
+    vi.mocked(prepareAssistantAction).mockResolvedValueOnce({ ...validateAssistantAction(fixture, 'reenviar_comprobante_sri', args), issuer: null, details, payload: args });
+    vi.mocked(prepareAssistantAction).mockResolvedValueOnce({ ...next, issuer: null, details: ['nombre: Mayorista'], payload: next.args });
+    const res = await POST(request({ decision: 'confirm', proposalId }));
+    expect(await res.json()).toMatchObject({ confirmed: true, results: [{ status: 'completed' }], proposal: { title: 'Crear una categoría de inventario', position: 2, total: 2 } });
+    expect(executeAssistantAction).toHaveBeenCalledTimes(1);
   });
 
   it('ejecuta una sola vez si el mismo identificador se confirma en paralelo', async () => {

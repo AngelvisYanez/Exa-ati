@@ -167,7 +167,7 @@ export default function EcommerceFacturarPage() {
     setResultado(null);
     try {
       const token = localStorage.getItem('sri_access_token');
-      const res = await apiFetch('/api/comercio/invoices', {
+      const res = await apiFetch('/api/ecommerce/invoices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({
@@ -193,10 +193,11 @@ export default function EcommerceFacturarPage() {
 
       if (enviarEmail && data.claveAcceso) {
         try {
-          await apiFetch(`/api/comercio/invoices/${data.claveAcceso}/send-email`, {
+          const sent = await apiFetch(`/api/ecommerce/invoices/${data.claveAcceso}/send-email`, {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${token}` },
           });
+          if (!sent.ok) throw new Error('El módulo rechazó el envío');
           toast.success('Email enviado al cliente');
         } catch {
           toast.warning('Factura emitida pero no se pudo enviar el email');

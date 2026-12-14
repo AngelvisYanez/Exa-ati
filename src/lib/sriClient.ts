@@ -468,14 +468,14 @@ export const sriClient = {
   async chat(
     message: string,
     history: { role: 'user' | 'assistant'; content: string }[] = [],
-    opts?: { pathname?: string; proposalId?: string; decision?: 'confirm' | 'cancel'; signal?: AbortSignal }
+    opts?: { pathname?: string; proposalId?: string; decision?: 'confirm' | 'cancel'; action?: { name: string; args: Record<string, unknown> }; signal?: AbortSignal }
   ) {
     return request('/chat', {
       method: 'POST',
       signal: opts?.signal,
       body: JSON.stringify(opts?.proposalId
         ? { proposalId: opts.proposalId, decision: opts.decision }
-        : { message, history, pathname: opts?.pathname }),
+        : opts?.action ? { action: opts.action } : { message, history, pathname: opts?.pathname }),
     });
   },
 

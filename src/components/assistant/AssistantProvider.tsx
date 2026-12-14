@@ -4,12 +4,12 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { sriClient } from '@/lib/sriClient';
+import type { AssistantCapability, AssistantResult } from '@/lib/assistant-results';
 
-export type Proposal = { id: string; title: string; company: string; ruc?: string; details: string[]; expiresAt: string };
-type Reply = { text: string; href?: string; proposal?: Proposal; data?: unknown };
-type Message = { role: 'user' | 'assistant'; content: string; href?: string; data?: unknown };
-type Capability = { label: string; module: string; href: string };
-type CapabilityStatus = { available: boolean; capabilities: Capability[]; error?: string };
+export type Proposal = { id: string; title: string; company: string; ruc?: string; details: string[]; expiresAt: string; position?: number; total?: number };
+type Reply = { text: string; href?: string; proposal?: Proposal; results?: AssistantResult[] };
+type Message = { role: 'user' | 'assistant'; content: string; href?: string; results?: AssistantResult[] };
+type CapabilityStatus = { available: boolean; capabilities: AssistantCapability[]; error?: string };
 type Thread = { id: string; messages: Message[] };
 type History = { active: string; threads: Thread[] };
 type ScopedHistory = { scope: string; history: History };
@@ -88,21 +88,21 @@ function useAssistantState() {
     changeHistory({ ...history, threads: history.threads.map((thread) => thread.id === history.active ? { ...thread, messages: next.slice(-60) } : thread) });
   }
 
-  async function send(text: string, decision?: 'confirm' | 'cancel') {
+  async function send(text: string, decision?: 'confirm' | 'cancel', action?: { name: string; args: Record<string, unknown> }) {
     const value = text.trim();
     const proposal = pending?.scope === scope ? pending.proposal : null;
-    if ((!value && !decision) || request.current || (decision && !proposal) || (mode !== 'public' && mode !== 'operational')) return;
+    if ((!value && !decision) || request.current || (decision && !proposal) || (mode !== 'public' && mode !== 'operational')) return false;
     const controller = new AbortController();
     request.current = controller;
     setActivity({ scope, busy: true });
     const next: Message[] = value ? [...messages, { role: 'user', content: value }] : messages;
-    if (value) writeMessages(next);
+    if (value && !action) writeMessages(next);
 
     try {
       if (!decision && proposal) {
         setPending(null);
         await sriClient.chat('', [], { proposalId: proposal.id, decision: 'cancel', signal: controller.signal }).catch(() => undefined);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) return false;
       }
       let result: Reply;
       if (mode === 'public') {
@@ -111,16 +111,18 @@ function useAssistantState() {
         if (!res.ok) throw new Error((result as Reply & { message?: string }).message ?? 'La guía no está disponible.');
       } else {
         const context = messages.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 4000) }));
-        result = await sriClient.chat(value, context, { pathname, signal: controller.signal, ...(decision && proposal ? { proposalId: proposal.id, decision } : {}) });
+        result = await sriClient.chat(value, context, { pathname, action, signal: controller.signal, ...(decision && proposal ? { proposalId: proposal.id, decision } : {}) });
       }
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       setPending(result.proposal ? { scope, proposal: result.proposal } : null);
-      writeMessages([...next, { role: 'assistant', content: result.text, href: result.href, data: result.data }]);
+      writeMessages([...next, { role: 'assistant', content: result.text, href: result.href, results: result.results }]);
       setActivity({ scope });
+      return true;
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (decision) setPending(null);
       setActivity({ scope, error: error instanceof Error ? error.message : 'La consulta no se pudo completar.' });
+      return false;
     } finally {
       if (request.current === controller) request.current = null;
     }
@@ -139,8 +141,8 @@ function useAssistantState() {
     } else changeHistory({ ...history, active: id });
   }
 
-  return { mode, scope, open, setOpen, send, selectConversation, history, messages, proposal: pending?.scope === scope ? pending.proposal : null,
-    capabilities: status?.scope === scope ? status.value.capabilities : [], providerIssue: status?.scope === scope && !status.value.available ? status.value.error ?? 'Configura el proveedor de IA para comenzar.' : null,
+  return { mode, scope, open, setOpen, send, runAction: (name: string, args: Record<string, unknown>, label: string) => send(label, undefined, { name, args }), selectConversation, history, messages, proposal: pending?.scope === scope ? pending.proposal : null,
+    capabilities: status?.scope === scope ? status.value.capabilities : [], providerIssue: status?.scope === scope && !status.value.available ? status.value.error ?? 'El chat de texto libre necesita un proveedor de IA. Puedes seguir operando desde Acciones.' : null,
     busy: activity.scope === scope && !!activity.busy, error: activity.scope === scope ? activity.error : undefined,
     company: user?.empresaActiva?.nombre ?? user?.nombre ?? 'Empresa activa', pathname };
 }

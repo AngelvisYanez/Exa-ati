@@ -19,7 +19,11 @@ export async function POST(request: Request) {
   const prices = plans.map((plan) => ({ nombre: plan.nombre, mensual: plan.precioMensual, anual: plan.precioAnual, moneda: plan.moneda, empresas: plan.maxEmpresas, modulos: plan.modulos.filter((code) => !code.startsWith('admin.')) }));
   if (/\b(precio|precios|plan|planes|cuesta|cu[aá]nto|mensual|anual)\b/i.test(message)) {
     const lines = prices.map((plan) => `${plan.nombre}: ${plan.moneda} ${plan.mensual}/mes${plan.anual == null ? '' : ` o ${plan.moneda} ${plan.anual}/año`} · hasta ${plan.empresas} ${plan.empresas === 1 ? 'empresa' : 'empresas'}.`);
-    return NextResponse.json({ text: lines.join('\n') || 'Consulta el catálogo publicado para ver las opciones vigentes.', href: '/precios' });
+    return NextResponse.json({ text: lines.length ? `Planes publicados: ${prices.map(({ nombre }) => nombre).join(', ')}. Compara el costo y el cupo por plan.` : 'Consulta el catálogo publicado para ver las opciones vigentes.', href: '/precios', results: prices.map((plan) => ({
+      title: plan.nombre, status: 'result',
+      metrics: [{ label: 'Mensual', value: `${plan.moneda} ${plan.mensual}` }, ...(plan.anual != null ? [{ label: 'Anual', value: `${plan.moneda} ${plan.anual}` }] : []), { label: 'Cupo de empresas', value: String(plan.empresas) }],
+      links: [{ href: '/precios', label: 'Comparar planes' }],
+    })) });
   }
   if (/\b(iniciar sesi[oó]n|entrar|mi cuenta|acceder)\b/i.test(message)) {
     return NextResponse.json({ text: 'Inicia sesión para abrir el dashboard y usar el asistente de tu empresa.', href: '/iniciar-sesion' });
