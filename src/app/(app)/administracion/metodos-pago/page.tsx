@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { ModuleGate } from "@/components/auth/ModuleGate";
 import BankAccountsAdmin from "@/components/billing/BankAccountsAdmin";
 import TransferenciasAdmin from "@/components/billing/TransferenciasAdmin";
+import BendoConfigAdmin from "@/components/billing/BendoConfigAdmin";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface MetodoRow {
@@ -246,6 +247,7 @@ function AdminMetodosContent() {
           )}
         </div>
         <BankAccountsAdmin />
+        {user?.rol === "SUPERADMIN" && <BendoConfigAdmin />}
         {user?.rol === "SUPERADMIN" && <TransferenciasAdmin />}
       </main>
     </>

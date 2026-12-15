@@ -229,6 +229,9 @@ model MetodoPago {
   esSistema       Boolean  @default(false) @map("es_sistema")
   usoOperativo    Boolean  @default(true) @map("uso_operativo")
   usoSuscripcion  Boolean  @default(false) @map("uso_suscripcion")
+  config          Json?
+  esSandbox       Boolean  @default(true) @map("es_sandbox")
+  validadoAt      DateTime? @map("validado_at") @db.Timestamptz(6)
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 

@@ -2,7 +2,12 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "@/services/sri-api/db";
 import { PLAN_UNICO, CODIGOS_SUSCRIPCION_ATI, desglosePlanUnico, esSuscripcionAti, planAti } from "@/lib/plan-unico";
 import { getPayphoneConfig, preparePayphonePayment, type PayphonePeriodo } from "./payphone";
-import { bendoLinkConfirmsPaid, createBendoPaymentLink, getBendoPaymentLink, isBendoConfigured } from "./bendo";
+import { bendoLinkConfirmsPaid, createBendoPaymentLink, getBendoConfig, getBendoPaymentLink } from "./bendo";
+
+function publicAppUrl() {
+  return (process.env.PAYPHONE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "")
+    .trim().replace(/\/+$/, "");
+}
 
 export async function cuentaDeSuscripcion(tenantId: string) {
   return db.queryOne<{
@@ -43,7 +48,8 @@ export async function iniciarPagoPlanUnico(input: {
   const transferencia = Boolean(input.referenciaBancaria);
   const bendo = !transferencia && input.metodo === "bendo";
   if (input.metodo === "transferencia" && !transferencia) throw new Error("Ingresa la referencia bancaria.");
-  if (bendo && !isBendoConfigured()) throw new Error("El pago con tarjeta BENDO no está disponible.");
+  const bendoConfig = bendo ? await getBendoConfig() : null;
+  if (bendo && !bendoConfig) throw new Error("El pago con tarjeta BENDO no está disponible.");
   if (!transferencia && !bendo && !config?.appUrl) throw new Error("El pago con tarjeta no está disponible.");
   const metodoCodigo = transferencia ? "TRANSFERENCIA" : bendo ? "BENDO" : "PAYPHONE";
   const pagoId = randomUUID();
@@ -89,9 +95,12 @@ export async function iniciarPagoPlanUnico(input: {
   if (bendo) {
     try {
       const link = await createBendoPaymentLink({
-        totalCentavos: importe.amount,
-        descripcion: `${reference} (incluye IVA)`,
-      });
+        pagoId,
+        appUrl: publicAppUrl(),
+        subtotalCentavos: importe.amountWithTax,
+        ivaCentavos: importe.tax,
+        descripcion: reference,
+      }, bendoConfig);
       await db.query(
         `UPDATE pagos_suscripcion SET estado = 'preparado', bendo_payment_link_id = $2,
          pay_with_card_url = $3, updated_at = NOW() WHERE id = $1 AND estado = 'pendiente'`,
@@ -198,7 +207,8 @@ export async function verificarPagoBendo(pagoId: string, datos: { transaccion?: 
   if (pago.estado === "aprobado" || !["pendiente", "preparado"].includes(pago.estado) || !pago.bendo_payment_link_id) {
     return { estado: pago.estado };
   }
-  const link = await getBendoPaymentLink(pago.bendo_payment_link_id);
+  // Un pago iniciado se confirma aunque luego desactiven el método.
+  const link = await getBendoPaymentLink(pago.bendo_payment_link_id, await getBendoConfig({ requireActive: false }));
   const confirmacion = bendoLinkConfirmsPaid(link);
   if (!confirmacion.pagado) return { estado: pago.estado };
   const resultado = await aprobarPagoPlanUnico(pagoId, {

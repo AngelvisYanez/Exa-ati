@@ -49,6 +49,5 @@ export default function BankAccountsAdmin() {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.activo} onChange={e => setForm({ ...form, activo: e.target.checked })} />Publicar cuenta</label>
       <div className="flex gap-2 md:col-span-2"><button disabled={saving} className="rounded-lg bg-brand-red px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? "Guardando…" : "Guardar cuenta"}</button>{editing && <button type="button" onClick={() => { setEditing(null); setForm(empty); }} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button>}</div>
     </form>
-    <div className="rounded-xl border border-brand-gray-200 bg-brand-gray-50 p-4 text-sm"><strong>BENDO · Próximamente</strong><p className="text-brand-gray-500">Se habilitará cuando esté lista la integración.</p></div>
   </section>;
 }

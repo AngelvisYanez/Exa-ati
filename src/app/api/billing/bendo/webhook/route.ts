@@ -1,54 +1,71 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/services/sri-api/db";
-import { parseBendoWebhook } from "@/services/billing/bendo";
+import { getBendoConfig, parseBendoWebhook } from "@/services/billing/bendo";
 import { verificarPagoBendo } from "@/services/billing/plan-unico";
 
 /**
- * Webhook BENDO / Geopagos (webhook_version V4).
- * - Responde 200 si procesó o ya había procesado el evento (idempotente por data.transaction.id).
- * - Antes de aprobar consulta GET /api/v4/payments/links/{id}: el webhook no trae firma.
- * - Responde 500 ante errores inesperados para que Geopagos reintente.
+ * Webhook BENDO / Geopagos (webhook_version V4), igual que exacontable:
+ * - La URL lleva `pago` (id local) y `secret` (generado al guardar la configuración).
+ * - El payload no trae firma: antes de aprobar se consulta GET /api/v4/payments/links/{id}.
+ * - 200 cuando el evento quedó procesado o se ignora; otro código hace que Geopagos reintente.
+ * - Idempotente: la aprobación no repite y los eventos se registran por transaction_id.
  */
 function ok(detail: string) {
-  return NextResponse.json({ ok: true, detail });
+  return NextResponse.json({ received: true, detail });
+}
+
+function safeEqual(a: string, b: string) {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
 
 export async function POST(req: Request) {
-  let payload: Record<string, unknown>;
-  try {
-    const json = await req.json();
-    if (!json || typeof json !== "object" || Array.isArray(json)) return ok("invalid_json");
-    payload = json as Record<string, unknown>;
-  } catch {
-    return ok("invalid_json");
-  }
-
-  const evento = parseBendoWebhook(payload);
-  if (!evento.transactionId) return ok("missing_transaction_id");
+  const url = new URL(req.url);
+  const pagoId = url.searchParams.get("pago") ?? "";
+  const secret = url.searchParams.get("secret") ?? "";
 
   try {
-    const pago = evento.paymentLinkId
-      ? await db.queryOne<{ id: string; estado: string }>(
-        `SELECT id, estado FROM pagos_suscripcion
-         WHERE bendo_payment_link_id = $1 AND metodo_pago_codigo = 'BENDO'`,
-        [evento.paymentLinkId],
+    const cfg = await getBendoConfig({ requireActive: false });
+    if (!cfg || !secret || !safeEqual(secret, cfg.webhookSecret)) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    let payload: Record<string, unknown>;
+    try {
+      const json = await req.json();
+      if (!json || typeof json !== "object" || Array.isArray(json)) return ok("invalid_json");
+      payload = json as Record<string, unknown>;
+    } catch {
+      return ok("invalid_json");
+    }
+
+    const evento = parseBendoWebhook(payload);
+    const pago = /^[0-9a-f-]{36}$/i.test(pagoId)
+      ? await db.queryOne<{ id: string; estado: string; bendo_payment_link_id: string | null }>(
+        `SELECT id, estado, bendo_payment_link_id FROM pagos_suscripcion
+         WHERE id = $1 AND metodo_pago_codigo = 'BENDO'`,
+        [pagoId],
       )
       : null;
+    if (!pago?.bendo_payment_link_id) {
+      console.error("[bendo/webhook] pago no encontrado");
+      return ok("payment_not_found");
+    }
 
-    const aprobado = evento.evento === "TransactionCompleted"
-      && evento.txStatus.toLowerCase() === "approved"
-      && evento.orderStatus.toUpperCase() === "SUCCESS";
-
-    if (pago && aprobado) {
-      // Si la verificación falla lanza y Geopagos reintenta; el evento aún no queda registrado.
-      const resultado = await verificarPagoBendo(pago.id, {
-        transaccion: evento.transactionId,
-        autorizacion: evento.authorizationCode,
-      });
-      if (resultado.estado !== "aprobado") {
-        console.warn("[bendo/webhook] pago no confirmado por el link", { pagoId: pago.id });
+    if (evento.evento === "TransactionCompleted") {
+      if (pago.estado !== "aprobado") {
+        const resultado = await verificarPagoBendo(pago.id, {
+          transaccion: evento.transactionId,
+          autorizacion: evento.authorizationCode,
+        });
+        if (resultado.estado !== "aprobado") {
+          // Geopagos reintenta hasta que la API confirme el pago.
+          return NextResponse.json({ error: "Pago aún no confirmado" }, { status: 503 });
+        }
       }
-    } else if (pago && evento.evento === "IntentCancelled") {
+    } else if (evento.evento === "IntentCancelled") {
       const estado = evento.orderStatus.toUpperCase() === "EXPIRED" ? "expirado" : "cancelado";
       await db.query(
         `UPDATE pagos_suscripcion SET estado = $2, decline_reason = COALESCE($3, decline_reason), updated_at = NOW()
@@ -57,16 +74,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const registrado = await db.queryOne<{ id: string }>(
-      `INSERT INTO bendo_webhook_eventos (transaction_id, evento, order_status, payload)
-       VALUES ($1, $2, $3, $4::jsonb)
-       ON CONFLICT (transaction_id) DO NOTHING RETURNING id`,
-      [evento.transactionId, evento.evento || "desconocido", evento.orderStatus || null, JSON.stringify(payload)],
-    );
-    if (!pago) return ok("no_local_payment");
-    return ok(registrado ? "processed" : "duplicate");
+    if (evento.transactionId) {
+      await db.query(
+        `INSERT INTO bendo_webhook_eventos (transaction_id, evento, order_status, payload)
+         VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (transaction_id) DO NOTHING`,
+        [evento.transactionId, evento.evento || "desconocido", evento.orderStatus || null, JSON.stringify(payload)],
+      );
+    }
+    return ok("processed");
   } catch (error) {
     console.error("[bendo/webhook]", error instanceof Error ? error.message : "Error");
-    return NextResponse.json({ ok: false, message: "error" }, { status: 500 });
+    return NextResponse.json({ error: "Error al procesar notificación" }, { status: 500 });
   }
 }

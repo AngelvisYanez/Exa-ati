@@ -54,6 +54,7 @@ export const PG_FILES = [
   '022_plan_unico.sql',
   '023_planes_ati.sql',
   '024_bendo_pagos.sql',
+  '025_bendo_config.sql',
 ];
 
 export const MYSQL_FILES = [

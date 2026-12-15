@@ -1,28 +1,33 @@
 # BENDO (Geopagos) — pago con tarjeta de suscripciones
 
-Port del flujo de exacontable (`exa-ofsercont/Librerias/Bendo`, `administrador/api/bendo_pago.php`, `bendo_webhook.php`).
+Mismo modelo que exacontable (`exacontable/lib/bendo.ts`, `app/api/bendo/*`).
+
+## Configuración (Administración → Métodos de pago → BENDO, solo SUPERADMIN)
+
+- Client ID, Client Secret, punto de venta (opcional) y URL de checkout (obligatoria en producción).
+- Modo sandbox: endpoints `stg` y checkout de preproducción. Sin sandbox: endpoints de producción.
+- **Probar conexión** pide un token y el punto de venta, y guarda la fecha de validación.
+- Se guarda en `metodos_pago.config` (JSONB), `es_sandbox` y `activo`. La API nunca devuelve
+  `clientSecret` ni `webhookSecret`; el secreto del webhook se genera en el servidor al guardar.
+- Sin credenciales guardadas en la base, se usan las variables de entorno y BENDO queda activo:
+  `BENDO_ENV` (`production` o `staging`), `BENDO_CLIENT_ID`, `BENDO_CLIENT_SECRET`,
+  `BENDO_CHECKOUT_BASE_URL` (obligatoria en producción), `BENDO_POINT_OF_SALE` (opcional) y
+  `BENDO_ENABLED=false` para apagarlo. El secreto del webhook se deriva del Client Secret
+  (o `BENDO_WEBHOOK_SECRET`). Cambiar el Client Secret invalida los webhooks de links ya creados.
+
+Migraciones: `024_bendo_pagos.sql` y `025_bendo_config.sql`.
 
 ## Flujo
 
-1. El usuario pulsa **Pagar con tarjeta** en `/comprar` (paso 3) o en `/suscripcion`.
-2. `POST /api/billing/payphone/prepare` con `metodo: "bendo"` crea la fila en `pagos_suscripcion`
-   (`metodo_pago_codigo = 'BENDO'`) y llama a `src/services/billing/bendo.ts`:
-   token `client_credentials` → primer punto de venta → `POST /api/v4/payments/links`
-   (total con IVA, `successful_payment_quantity_limit: 1`, expira en 24 h, webhook V4).
-3. El checkout (`checkout_url` que devuelve la API) se abre en otra pestaña y la página consulta
+1. **Pagar con tarjeta** en `/comprar` (paso 3) o `/suscripcion` (aparece si BENDO está activo y con credenciales).
+2. `POST /api/billing/payphone/prepare` con `metodo: "bendo"` crea el pago (`metodo_pago_codigo = 'BENDO'`)
+   y el payment link: subtotal en `items`, IVA en `taxes`, un solo pago, 24 h, webhook V4
+   `https://<app>/api/billing/bendo/webhook?pago=<id>&secret=<secreto>`.
+3. El checkout (`transaction_data.checkout_url`) se abre en otra pestaña; la página consulta
    `GET /api/billing/bendo/status?pagoId=` cada 5 s.
-4. `POST /api/billing/bendo/webhook` recibe `TransactionCompleted` / `IntentCancelled`.
-   Antes de aprobar **siempre** verifica con `GET /api/v4/payments/links/{id}` (el webhook no trae firma).
-   Es idempotente por `transaction_id` (`bendo_webhook_eventos`).
-5. Al aprobarse, `aprobarPagoPlanUnico` activa la cuenta y extiende la vigencia.
+4. El webhook valida el secreto, y ante `TransactionCompleted` confirma con
+   `GET /api/v4/payments/links/{id}` (el payload no trae firma). Responde 503 hasta que la API
+   confirme, para que Geopagos reintente. `IntentCancelled` marca cancelado/expirado.
+5. `aprobarPagoPlanUnico` activa la cuenta y extiende la vigencia. Es idempotente.
 
-La consulta de estado también verifica contra Geopagos, así que el plan se activa aunque el webhook
-no llegue (por ejemplo, en localhost).
-
-## Configuración
-
-Variables en `.env` (ver `.env.plesk.example`): `BENDO_ENV`, `BENDO_CLIENT_ID`, `BENDO_CLIENT_SECRET`,
-`BENDO_CHECKOUT_BASE_URL`, `BENDO_WEBHOOK_URL`, `BENDO_POINT_OF_SALE`.
-El webhook debe ser HTTPS público. Migración: `prisma/migrations/024_bendo_pagos.sql`.
-
-Si BENDO está configurado, reemplaza al botón de PayPhone en los planes ATI. La transferencia sigue disponible.
+La URL pública de la app (`NEXT_PUBLIC_APP_URL`) debe ser HTTPS para crear links.

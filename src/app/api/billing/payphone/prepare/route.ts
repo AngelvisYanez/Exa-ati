@@ -88,7 +88,7 @@ export async function POST(req: Request) {
 /** La oferta pública lista los planes ATI. La cuenta autenticada renueva el suyo. */
 export async function GET(req: Request) {
   const configured = isPayphoneConfigured();
-  const bendo = isBendoConfigured();
+  const bendo = await isBendoConfigured();
   if (new URL(req.url).searchParams.get("cuenta") === "1") {
     try {
       const user = await verifyAuth(req);
