@@ -6,6 +6,7 @@ import { isValidRuc } from '@/services/sri-api/user-resolver';
 import { validateSriPortalCredentials } from '@/services/sri-api/sri-portal-validator';
 import { sincronizarConSri } from '@/services/sri-api/sync-service';
 import { assertCanAddEmisor } from '@/services/sri-api/rbac';
+import { PLAN_UNICO, esSuscripcionAti } from '@/lib/plan-unico';
 
 export async function POST(req: Request) {
   try {
@@ -29,6 +30,17 @@ export async function POST(req: Request) {
         { message: 'El RUC debe tener exactamente 13 dígitos numéricos' },
         { status: 400 }
       );
+    }
+
+    const planUnico = user.planCodigo === PLAN_UNICO.codigo;
+    if (esSuscripcionAti(user.planCodigo)) {
+      if (user.rol !== "ADMIN") {
+        return NextResponse.json({ message: "Solo el administrador puede vincular el RUC." }, { status: 403 });
+      }
+      const empresa = await db.queryOne<{ ruc: string | null }>("SELECT ruc FROM tenants WHERE id = $1", [tenantId]);
+      if (empresa?.ruc?.length === 13 && empresa.ruc !== ruc) {
+        return NextResponse.json({ message: "Vincula el RUC registrado para esta empresa." }, { status: 409 });
+      }
     }
 
     const portalCheck = await validateSriPortalCredentials(ruc, sriPassword);
@@ -96,6 +108,10 @@ export async function POST(req: Request) {
       `UPDATE tenants SET ruc = $1, updated_at = NOW() WHERE id = $2`,
       [ruc, tenantId]
     );
+
+    if (planUnico) {
+      return NextResponse.json({ success: true, message: "RUC vinculado correctamente al SRI", ruc, portalValidation: portalCheck });
+    }
 
     let syncResult = null;
     let syncWarning: string | null = null;

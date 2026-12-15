@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { esSuscripcionAti } from '@/lib/plan-unico';
 import { resolveComprobanteXml } from '@/services/sri-api/comprobante-xml-resolver';
 import fs from 'fs';
 import path from 'path';
@@ -35,7 +36,13 @@ export async function GET(
     }
 
     const rucEmisor = claveAcceso.substring(10, 23);
-    if (user.rol !== 'SUPERADMIN') {
+    if (esSuscripcionAti(user.planCodigo)) {
+      const esDeEmpresa = await db.queryOne(
+        'SELECT id FROM comprobantes WHERE clave_acceso = $1 AND tenant_id = $2',
+        [claveAcceso, user.tenantId],
+      );
+      if (!esDeEmpresa) return NextResponse.json({ message: 'Comprobante no encontrado' }, { status: 404 });
+    } else if (user.rol !== 'SUPERADMIN') {
       let userRuc: string | null = null;
       try {
         userRuc = await getUserRuc(user);

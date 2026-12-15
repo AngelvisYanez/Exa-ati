@@ -22,6 +22,7 @@ import { useViewMode } from "@/components/lists/useViewMode";
 import { sriClient, setAuthToken } from "@/lib/sriClient";
 import { apiFetch } from "@/lib/apiFetch";
 import { useAuth } from "@/contexts/AuthContext";
+import { planAti } from "@/lib/plan-unico";
 import { toast } from "sonner";
 import {
   User,
@@ -93,6 +94,7 @@ function ConfiguracionContent() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab") as ConfigTab | null;
   const { user, activeRuc, refreshSriStatus, setActiveRuc } = useAuth();
+  const whatsappPermitido = planAti(user?.planCodigo)?.whatsapp !== 0;
 
   const allowedTabs = tabs.filter((t) => {
     if (!t.roles) return true;
@@ -1349,9 +1351,12 @@ function ConfiguracionContent() {
                     },
                     {
                       label: "Notificaciones por WhatsApp",
-                      desc: "Alertas en tiempo real enviadas por el Asistente WhatsApp",
+                      desc: whatsappPermitido
+                        ? "Alertas en tiempo real enviadas por el Asistente WhatsApp"
+                        : "ATI Básico no incluye notificaciones por WhatsApp",
                       icon: <MessageSquare className="w-5 h-5 text-success shrink-0" />,
-                      state: whatsappNotif,
+                      state: whatsappPermitido && whatsappNotif,
+                      disabled: !whatsappPermitido,
                       toggle: (v: boolean) => {
                         setWhatsappNotif(v);
                         savePrefs(appNotif, v, emailNotif);

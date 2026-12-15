@@ -1,4 +1,5 @@
 import { db } from "@/services/sri-api/db";
+import { esSuscripcionAti } from "@/lib/plan-unico";
 import {
   DEFAULT_PLAN,
   FALLBACK_PLANS,
@@ -67,6 +68,7 @@ export async function resolvePlan(
   codigo: string | null | undefined
 ): Promise<PlanDefinition> {
   const key = codigo?.trim() || DEFAULT_PLAN;
+  if (esSuscripcionAti(key)) return getPlan(key);
   const cached = planDefCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.plan;
 
@@ -149,6 +151,7 @@ export async function listPlansFromDb(opts?: {
 
     if (!opts?.includeInactive) {
       allPlansCache = { plans, expiresAt: Date.now() + CACHE_TTL_MS };
+      return plans;
     }
     if (plans.length > 0) return plans;
   } catch (err) {

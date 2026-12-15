@@ -85,6 +85,7 @@ export async function assertCanAddEmisor(tenantId: string): Promise<void> {
 }
 
 export async function getModulosForRol(rolCodigo: string): Promise<string[]> {
+  if (rolCodigo === "CONTADOR_EXA_ATI") return ["documentos"];
   if (rolCodigo === "SUPERADMIN") {
     const all = await db.queryAll<{ codigo: string }>(
       `SELECT codigo FROM modulos WHERE activo = true ORDER BY orden`

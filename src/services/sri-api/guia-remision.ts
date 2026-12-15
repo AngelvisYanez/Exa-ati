@@ -1,3 +1,4 @@
+import { CupoAtiAgotado, reservarConsumoAti } from "@/services/billing/consumos-ati";
 import { randomUUID } from 'crypto'
 import { xmlBuilder } from './xml-builder'
 import { xmlSigner } from './xml-signer'
@@ -291,6 +292,7 @@ export async function sendGuiaRemision(guiaData: GuiaRemisionData): Promise<Send
 
     xmlStorage.saveXml(ruc, claveAcceso, fechaEmision, 'firmado', xmlFirmado)
 
+    await reservarConsumoAti(guiaData.tenantId, "emision", claveAcceso)
     const result = await sriSoapClient.enviarYAutorizar(xmlFirmado, claveAcceso)
 
     const comprobanteId = randomUUID()
@@ -337,6 +339,7 @@ export async function sendGuiaRemision(guiaData: GuiaRemisionData): Promise<Send
         : result.mensajes?.map((m: any) => m.mensaje).join('; ') || 'Error al enviar al SRI',
     }
   } catch (error) {
+    if (error instanceof CupoAtiAgotado) throw error;
     const message = error instanceof Error ? error.message : 'Error desconocido'
     return { success: false, claveAcceso: '', error: message }
   }

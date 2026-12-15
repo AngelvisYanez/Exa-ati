@@ -1,8 +1,22 @@
 # PayPhone — cobro de suscripciones
 
+## Suscripciones ATI
+
+Las altas públicas eligen ATI Básico, ATI Negocio o ATI Total y activan una prueba de 15 días sin tarjeta. Después, el propietario paga desde `/suscripcion`. Los planes ATI y las cuentas del plan único anterior usan el **Botón de Pago** de PayPhone. El servidor confirma la transacción antes de extender la vigencia. La URL de resultado es `/api/billing/payphone/callback`.
+
+El cobro suma el IVA al precio base del plan seleccionado. La variable `PAYPHONE_IVA_PERCENT` corresponde a la integración de los planes anteriores que usan Payment Links.
+
+Para transferencias, el propietario registra la referencia bancaria. Un SUPERADMIN verifica la referencia y el importe recibido desde **Administración → Métodos de pago**. Cada confirmación extiende solo el concepto pagado.
+
+Los cupos de emisión y WhatsApp se aplican por cuenta y mes calendario de Ecuador. La emisión cuenta una vez por clave de acceso. Las descargas e importaciones quedan fuera del cupo de emisión.
+
+Las migraciones PostgreSQL `022_plan_unico.sql` y `023_planes_ati.sql` preparan los cobros y consumos. Probar el Botón de Pago con el comercio y el dominio configurados antes de publicar la oferta.
+
+## Planes anteriores
+
 Integración alineada con **exacontable**: [Payment Links](https://docs.payphone.app) (`POST /api/Links`) + webhook notify + polling.
 
-El cliente Botón de Pago (`/api/button/Prepare` + Confirm) queda como legado/fallback en código, pero el checkout activo usa Links.
+Los planes anteriores usan Payment Links para su renovación.
 
 ## Variables de entorno
 

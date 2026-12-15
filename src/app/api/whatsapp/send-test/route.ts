@@ -5,10 +5,15 @@ import { db } from '@/services/sri-api/db';
 import { fetchTenantComprobantes } from '@/services/sri-api/audit-engine';
 import { calculateTaxSummary } from '@/services/sri-api/tax-calculator';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { CupoAtiAgotado } from '@/services/billing/consumos-ati';
+import { planAti } from '@/lib/plan-unico';
 
 export async function POST(req: Request) {
   try {
     const user = await verifyAuth(req);
+    if (planAti(user.planCodigo)?.whatsapp === 0) {
+      return NextResponse.json({ message: "ATI Básico no incluye notificaciones por WhatsApp." }, { status: 403 });
+    }
     const userRuc = await getUserRuc(user);
 
     const emisor = await db.queryOne<any>(
@@ -54,7 +59,7 @@ Te enviamos el resumen actualizado para tu próxima declaración de IVA:
 Responde *"Sí, presenta"* en este chat y yo me encargaré de subir automáticamente tu formulario 104 al SRI. ¡Fácil y rápido! 🚀
     `.trim();
 
-    const success = await sendWhatsAppAlert(tenantId, userRuc, formattedMessage, 'generacion');
+    const success = await sendWhatsAppAlert(tenantId, userRuc, formattedMessage, 'generacion', true);
 
     if (!success) {
       return NextResponse.json(
@@ -70,6 +75,9 @@ Responde *"Sí, presenta"* en este chat y yo me encargaré de subir automáticam
       content: formattedMessage,
     });
   } catch (error: any) {
+    if (error instanceof CupoAtiAgotado) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
     console.error('[WhatsApp Send Test Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error al enviar notificación de WhatsApp' },

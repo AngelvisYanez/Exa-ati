@@ -26,6 +26,7 @@ import {
   UserPlus,
   Target,
   Filter,
+  CalendarDays,
 } from "lucide-react";
 import {
   BillingMonthlyChart,
@@ -355,6 +356,15 @@ export default function AdminDashboardPage() {
                   color="bg-brand-sky"
                 />
               ) : null}
+              {user?.rol === "SUPERADMIN" && (
+                <StatCard
+                  label="Demos"
+                  value="Agenda"
+                  icon={<CalendarDays className="w-5 h-5 text-white" />}
+                  href="/administracion/demos"
+                  color="bg-brand-red"
+                />
+              )}
               {canManageRide ? (
                 <StatCard
                   label="Diseño RIDE"

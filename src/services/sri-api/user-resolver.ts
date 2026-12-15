@@ -1,9 +1,18 @@
 import { JwtPayload } from './auth-helper';
 import { db } from './db';
+import { esSuscripcionAti } from '@/lib/plan-unico';
 
 const RUC_PATTERN = /^\d{13}$/;
 
 export async function getUserRuc(user: JwtPayload, req?: Request | any): Promise<string> {
+  if (esSuscripcionAti(user.planCodigo)) {
+    const emisor = await db.queryOne<{ ruc: string }>(
+      "SELECT ruc FROM emisores WHERE tenant_id = $1 AND activo ORDER BY created_at, id LIMIT 1",
+      [user.tenantId],
+    );
+    if (emisor) return emisor.ruc;
+    throw new Error("Vincula el RUC de la empresa para continuar.");
+  }
   // 1. Si es un usuario cliente (USER), su RUC está fijado en su perfil
   if (user.rol === 'USER') {
     const dbUser = await db.queryOne<{ ruc: string }>(

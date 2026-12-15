@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { esSuscripcionAti } from "@/lib/plan-unico";
 import { verifyAuth } from "@/services/sri-api/auth-helper";
 import { requireModule, forbiddenResponse, invalidatePlanCache } from "@/services/sri-api/rbac";
 import { db } from "@/services/sri-api/db";
@@ -16,6 +17,9 @@ export async function PUT(
     await requireModule(user, "admin.planes");
     const { codigo: raw } = await params;
     const codigo = decodeURIComponent(raw);
+    if (esSuscripcionAti(codigo)) {
+      return NextResponse.json({ message: "Los módulos de los planes ATI se actualizan junto con la oferta pública." }, { status: 409 });
+    }
     const body = await req.json();
     const modulos = assertValidModulos(body.modulos);
 

@@ -149,8 +149,8 @@ export default function LeadForm({ fuente = "homepage" }: { fuente?: string }) {
           {...register("perfil")}
         >
           <option value="emprendedor">Emprendedor / negocio propio</option>
-          <option value="contador">Contador / estudio contable</option>
-          <option value="despacho">Despacho / varias empresas</option>
+          <option value="contador">Profesional contable</option>
+          <option value="despacho">Equipo con varias empresas</option>
         </select>
         <FieldError>{errors.perfil?.message}</FieldError>
       </Field>

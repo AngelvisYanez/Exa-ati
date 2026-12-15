@@ -1,3 +1,4 @@
+import { reservarConsumoAti } from "@/services/billing/consumos-ati";
 import { db } from './db';
 import { xmlBuilder } from './xml-builder';
 import { xmlSigner } from './xml-signer';
@@ -234,8 +235,10 @@ export async function createPosInvoice(data: PosSaleData): Promise<{ claveAcceso
   const xmlSinFirma = xmlBuilder.buildFactura(facturaData);
   const xmlFirmado = await xmlSigner.signXmlForEmisor(xmlSinFirma, emisor.ruc);
 
+  await reservarConsumoAti(emisor.tenant_id, "emision", claveAcceso);
   const comprobanteRecord = await db.insert('comprobantes', {
     emisor_id: emisor.id,
+    tenant_id: emisor.tenant_id,
     tipo: '01',
     serie: `${estab}-${ptoEmi}`,
     secuencial,

@@ -9,6 +9,33 @@ datasource db {
   provider = "postgresql"
 }
 
+model DemoSesion {
+  id       String        @id @db.Uuid
+  inicioMs BigInt        @unique @map("inicio_ms")
+  cupos    Int
+  enlace   String        @db.VarChar(2048)
+  abierta  Boolean
+  reservas DemoReserva[]
+
+  @@map("demo_sesiones")
+}
+
+model DemoReserva {
+  id           String     @id @db.Uuid
+  sesionId     String     @map("sesion_id") @db.Uuid
+  solicitudId  String     @map("solicitud_id") @db.Uuid
+  nombre       String     @db.VarChar(120)
+  email        String     @db.VarChar(255)
+  telefono     String     @db.VarChar(20)
+  correoEstado String     @map("correo_estado") @db.VarChar(10)
+  creadaMs     BigInt     @map("creada_ms")
+  sesion       DemoSesion @relation(fields: [sesionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([sesionId, email])
+  @@unique([sesionId, solicitudId])
+  @@map("demo_reservas")
+}
+
 // ─────────────────────────────────────────────
 // CUENTAS (billing / suscripción) + TENANTS (empresa)
 // ─────────────────────────────────────────────
@@ -33,12 +60,25 @@ model Cuenta {
   ultimoPago       PagoSuscripcion? @relation("CuentaUltimoPago", fields: [ultimoPagoId], references: [id], onDelete: SetNull)
   tenants          Tenant[]
   pagosSuscripcion PagoSuscripcion[] @relation("CuentaPagos")
+  consumosAti      CuentaConsumoAti[]
 
   @@index([ownerUsuarioId])
   @@index([planCodigo])
   @@index([planEstado])
   @@index([planVigenteHasta])
   @@map("cuentas")
+}
+
+model CuentaConsumoAti {
+  cuentaId String   @map("cuenta_id") @db.Uuid
+  concepto String   @db.VarChar(20)
+  clave    String   @db.VarChar(64)
+  mes      DateTime @db.Date
+  cuenta   Cuenta   @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+
+  @@id([cuentaId, concepto, clave])
+  @@index([cuentaId, concepto, mes], map: "cuenta_consumos_ati_mes_idx")
+  @@map("cuenta_consumos_ati")
 }
 
 model Tenant {
@@ -53,6 +93,8 @@ model Tenant {
   planVigenteHasta DateTime? @map("plan_vigente_hasta")
   planEstado     String    @default("activo") @map("plan_estado") @db.VarChar(20)
   planOrigen     String?   @default("manual") @map("plan_origen") @db.VarChar(30)
+  rucAdicional   Boolean   @default(false) @map("ruc_adicional")
+  rucAdicionalHasta DateTime? @map("ruc_adicional_hasta") @db.Timestamptz(6)
   activo         Boolean   @default(true)
   lastSyncAt     DateTime? @map("last_sync_at")
   lastSyncResult String?   @map("last_sync_result") @db.Text
@@ -233,6 +275,12 @@ model PagoSuscripcion {
   payWithCardUrl       String?   @map("pay_with_card_url") @db.Text
   payWithPayphoneUrl   String?   @map("pay_with_payphone_url") @db.Text
   reference            String?   @db.VarChar(255)
+  rucAdicional          Boolean   @default(false) @map("ruc_adicional")
+  referenciaBancaria    String?   @map("referencia_bancaria") @db.VarChar(100)
+  revisadoPor          String?   @map("revisado_por") @db.Uuid
+  bendoPaymentLinkId   String?   @map("bendo_payment_link_id") @db.VarChar(120)
+  bendoTransactionId   String?   @map("bendo_transaction_id") @db.VarChar(120)
+  declineReason        String?   @map("decline_reason") @db.VarChar(255)
   rawPrepare           Json?     @map("raw_prepare")
   rawConfirm           Json?     @map("raw_confirm")
   confirmedAt          DateTime? @map("confirmed_at")
@@ -250,6 +298,18 @@ model PagoSuscripcion {
   @@index([estado])
   @@index([metodoPagoCodigo])
   @@map("pagos_suscripcion")
+}
+
+/// Eventos del webhook BENDO (Geopagos) V4, idempotentes por transaction_id.
+model BendoWebhookEvento {
+  id            BigInt   @id @default(autoincrement())
+  transactionId String   @unique @map("transaction_id") @db.VarChar(120)
+  evento        String   @db.VarChar(80)
+  orderStatus   String?  @map("order_status") @db.VarChar(40)
+  payload       Json?
+  recibidoAt    DateTime @default(now()) @map("recibido_at")
+
+  @@map("bendo_webhook_eventos")
 }
 
 model RolModulo {

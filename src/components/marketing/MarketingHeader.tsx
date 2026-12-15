@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Menu, Phone, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Menu, X } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/utils";
 
@@ -75,20 +75,11 @@ export default function MarketingHeader() {
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
-              href="/#contacto"
-              className="hidden md:flex items-center gap-2 pr-2 text-left"
+              href="/agendar-demo"
+              className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-red-subtle px-3 text-[13px] font-bold text-brand-red hover:bg-brand-red hover:text-white transition-colors"
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-brand-red-subtle text-brand-red">
-                <Phone className="size-4" strokeWidth={2.2} />
-              </span>
-              <span className="leading-tight">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-brand-gray-400">
-                  Habla con un asesor
-                </span>
-                <span className="block text-[12.5px] font-bold text-brand-gray-800">
-                  Ecuador · en español
-                </span>
-              </span>
+              <CalendarDays className="size-4" aria-hidden />
+              Agendar demo
             </Link>
             <Link
               href="/iniciar-sesion"
@@ -140,6 +131,14 @@ export default function MarketingHeader() {
               className="pointer-events-auto relative z-50 mx-3 sm:mx-5 mt-2 rounded-3xl border border-brand-gray-200 bg-white p-3 shadow-2xl lg:hidden"
             >
               <nav aria-label="Principal móvil" className="flex flex-col">
+                <Link
+                  href="/agendar-demo"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between rounded-2xl bg-brand-red-subtle px-4 py-3 text-[15px] font-bold text-brand-red"
+                >
+                  Agendar demo
+                  <CalendarDays className="size-4" aria-hidden />
+                </Link>
                 {NAV.map((item, i) => (
                   <motion.div
                     key={item.href}

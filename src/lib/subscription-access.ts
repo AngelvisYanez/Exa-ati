@@ -15,5 +15,5 @@ export function isPathAllowedWhenVencido(pathname: string): boolean {
 
 /** Plan sin acceso operativo: vencido o pendiente de primer pago. */
 export function isPlanBlocked(planEstado: string | null | undefined): boolean {
-  return planEstado === "vencido" || planEstado === "pendiente";
+  return planEstado === "vencido" || planEstado === "pendiente" || planEstado === "cancelado";
 }

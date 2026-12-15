@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { verifyAuth } from "@/services/sri-api/auth-helper";
+import { resolveTenantSessionRole, verifyAuth } from "@/services/sri-api/auth-helper";
 import { db } from "@/services/sri-api/db";
 import { getEffectiveModules } from "@/services/sri-api/rbac";
 import { resolvePlan } from "@/services/sri-api/plans-service";
@@ -28,8 +28,9 @@ export async function GET(req: Request) {
       return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 });
     }
 
+    const rol = await resolveTenantSessionRole(usuario.id, usuario.tenant_id, usuario.rol);
     const { modulos, planCodigo } = await getEffectiveModules(
-      usuario.rol,
+      rol,
       usuario.tenant_id
     );
     const plan = await resolvePlan(planCodigo);
@@ -44,7 +45,7 @@ export async function GET(req: Request) {
         id: usuario.id,
         email: usuario.email,
         nombre: usuario.nombre,
-        rol: usuario.rol,
+        rol,
         tenantId: usuario.tenant_id,
         ruc: usuario.ruc,
         activo: Boolean(usuario.activo),

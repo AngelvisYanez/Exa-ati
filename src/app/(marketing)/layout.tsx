@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import MarketingHeader from "@/components/marketing/MarketingHeader";
-import { getSiteUrl } from "@/lib/marketing";
+import { PLANES_ATI, PLAN_UNICO, precioUsd } from "@/lib/plan-unico";
+import { HOME_DESCRIPTION, HOME_TITLE, getSiteUrl } from "@/lib/marketing";
 import { FloatingAssistant } from "@/components/assistant/FloatingAssistant";
 
 const siteUrl = getSiteUrl();
@@ -12,11 +13,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default:
-      "EXA ATI | Facturación electrónica SRI y contabilidad en Ecuador",
+      HOME_TITLE,
     template: "%s | EXA ATI",
   },
   description:
-    "Software para facturar, cobrar y cumplir con el SRI en Ecuador. Emprendedores y contadores en Quito, Guayaquil, Cuenca y todo el país.",
+    HOME_DESCRIPTION,
   robots: { index: true, follow: true },
   openGraph: {
     type: "website",
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
     siteName: "EXA ATI",
     title: "EXA ATI — Facturación SRI y operación en Ecuador",
     description:
-      "Emite, cobra y cumple. Planes para emprendedores y contadores en Ecuador.",
+      HOME_DESCRIPTION,
     images: [
       { url: "/marketing/hero-bg.jpg", width: 1024, height: 576, alt: "EXA ATI" },
     ],
@@ -34,16 +35,14 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "EXA ATI — Asistente Tributario Inteligente Ecuador",
     description:
-      "Facturación electrónica, CxC, sync SRI y contabilidad. Hecho para Ecuador.",
+      HOME_DESCRIPTION,
   },
   alternates: { canonical: siteUrl },
   keywords: [
     "facturación electrónica Ecuador",
     "software SRI Ecuador",
-    "ATS Ecuador",
     "facturación Quito",
     "facturación Guayaquil",
-    "software contable Ecuador",
     "comprobantes electrónicos SRI",
     "EXA ATI",
     "OFSERCONT IA",
@@ -56,7 +55,7 @@ const FOOTER_COLS = [
     links: [
       { href: "/#servicios", label: "Módulos" },
       { href: "/#proceso", label: "Cómo funciona" },
-      { href: "/precios", label: "Precios y planes" },
+      { href: "/precios", label: "Precios" },
       { href: "/#faq", label: "Preguntas frecuentes" },
     ],
   },
@@ -65,7 +64,7 @@ const FOOTER_COLS = [
     links: [
       { href: "/registro", label: "Crear cuenta" },
       { href: "/iniciar-sesion", label: "Iniciar sesión" },
-      { href: "/#contacto", label: "Solicitar demo" },
+      { href: "/agendar-demo", label: "Agendar demo" },
     ],
   },
 ];
@@ -97,9 +96,7 @@ export default function MarketingLayout({
                 <BrandLogo variant="onDark" className="h-10 sm:h-11 w-auto" />
               </Link>
               <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">
-                OFSERCONT IA — facturación electrónica, cobros, sync SRI,
-                control tributario y contabilidad para emprendedores y
-                contadores en Ecuador. 100% en la nube, en español.
+                Facturación electrónica, punto de venta, inventario y cobros para negocios en Ecuador.
               </p>
               <ul className="mt-6 space-y-2.5 text-sm text-white/75">
                 <li className="flex items-center gap-2.5">
@@ -143,8 +140,7 @@ export default function MarketingLayout({
               <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
                 <p className="text-sm font-bold">¿Listo para empezar?</p>
                 <p className="mt-1 text-xs leading-relaxed text-white/60">
-                  Planes desde $19/mes. Activa tu panel al aprobarse el pago
-                  por transferencia bancaria.
+                  {PLAN_UNICO.pruebaDias} días gratis, sin tarjeta. Planes desde {precioUsd(PLANES_ATI[0].mensualCentavos)} al mes + IVA.
                 </p>
                 <Link
                   href="/registro"

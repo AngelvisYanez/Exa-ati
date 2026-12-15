@@ -15,6 +15,8 @@ import { Plus, Edit, Trash2, Wallet } from "lucide-react";
 import { apiFetch } from "@/lib/apiFetch";
 import { ModuleGate } from "@/components/auth/ModuleGate";
 import BankAccountsAdmin from "@/components/billing/BankAccountsAdmin";
+import TransferenciasAdmin from "@/components/billing/TransferenciasAdmin";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface MetodoRow {
   codigo: string;
@@ -28,6 +30,7 @@ interface MetodoRow {
 }
 
 function AdminMetodosContent() {
+  const { user } = useAuth();
   const [rows, setRows] = useState<MetodoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -243,6 +246,7 @@ function AdminMetodosContent() {
           )}
         </div>
         <BankAccountsAdmin />
+        {user?.rol === "SUPERADMIN" && <TransferenciasAdmin />}
       </main>
     </>
   );

@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
-import { getSiteUrl } from "@/lib/marketing";
+import { HOME_DESCRIPTION, getSiteUrl } from "@/lib/marketing";
 
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
-  title: "Precios y planes de suscripción | Facturación SRI Ecuador",
-  description:
-    "Planes Emprendedor, Contador y Despacho. Suscripción mensual o anual en USD por transferencia bancaria. Software de facturación electrónica y SRI para Ecuador.",
+  title: "Planes y precios de facturación SRI",
+  description: HOME_DESCRIPTION,
   alternates: { canonical: `${siteUrl}/precios` },
   openGraph: {
-    title: "Precios EXA ATI — Planes para Ecuador",
-    description:
-      "Desde $19/mes. Emprendedor, Contador y Despacho. Pago por transferencia.",
+    title: "Planes y precios EXA ATI",
+    description: HOME_DESCRIPTION,
     url: `${siteUrl}/precios`,
     locale: "es_EC",
   },

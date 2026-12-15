@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       message:
-        "¡Gracias! Un asesor te contactará para ayudarte a elegir el plan ideal en Ecuador.",
+        "¡Gracias! Un asesor te contactará para ayudarte a empezar con EXA ATI.",
       id: row.id,
     });
   } catch (err) {

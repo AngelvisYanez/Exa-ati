@@ -246,6 +246,7 @@ export const sriClient = {
       ciudad?: string;
       planCodigo?: string;
       periodo?: 'mensual' | 'anual';
+      modalidad?: 'prueba' | 'compra';
     }
   ) {
     return request('/auth/register', {
@@ -261,6 +262,7 @@ export const sriClient = {
         ciudad: extra?.ciudad,
         planCodigo: extra?.planCodigo,
         periodo: extra?.periodo,
+        modalidad: extra?.modalidad,
       }),
     });
   },

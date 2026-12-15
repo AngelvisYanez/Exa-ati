@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { esSuscripcionAti } from '@/lib/plan-unico';
 
 const TIPO_COMPROBANTE_DESCRIPCIONES: Record<string, string> = {
   '01': 'FACTURA',
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
 
     const conditions: string[] = [];
     const params: any[] = [];
-    if (searchParams.get('soloEmpresaActiva') === 'true') {
+    if (searchParams.get('soloEmpresaActiva') === 'true' || esSuscripcionAti(user.planCodigo)) {
       if (!user.tenantId) return NextResponse.json({ message: 'Usuario sin empresa activa' }, { status: 403 });
       conditions.push('c.tenant_id = ?');
       params.push(user.tenantId);
@@ -205,7 +206,7 @@ export async function GET(req: Request) {
     console.error('[Get Comprobantes Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error interno del servidor' },
-      { status: error.message?.startsWith('No autorizado') ? 401 : 500 }
+      { status: error.message?.startsWith('No autorizado') ? 401 : error.message?.startsWith('Acceso denegado') ? 403 : 500 }
     );
   }
 }

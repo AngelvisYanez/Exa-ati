@@ -1,156 +1,94 @@
-import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
-import { db } from '@/services/sri-api/db';
-import { registerApiSchema } from '@/lib/schemas/auth';
-import { parseBody } from '@/lib/schemas/parse-body';
-import { apiError } from '@/lib/auth-cookies';
-import { rateLimit, clientKey } from '@/lib/rate-limit';
-import {
-  addTenantMembership,
-  createCuentaWithEmpresa,
-} from '@/services/sri-api/membership';
-import { resolvePlan } from '@/services/sri-api/plans-service';
-import { sendTemplatedEmail, appBaseUrl } from '@/services/email/templates';
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { db } from "@/services/sri-api/db";
+import { registerApiSchema } from "@/lib/schemas/auth";
+import { parseBody } from "@/lib/schemas/parse-body";
+import { apiError } from "@/lib/auth-cookies";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { PLAN_UNICO, planAti } from "@/lib/plan-unico";
+import { appBaseUrl, sendTemplatedEmail } from "@/services/email/templates";
 
 export async function POST(req: Request) {
-  const limited = rateLimit(clientKey(req, 'register'), { limit: 10, windowMs: 60_000 });
+  const limited = rateLimit(clientKey(req, "register"), { limit: 10, windowMs: 60_000 });
   if (!limited.ok) {
-    return apiError('Demasiados intentos. Intenta más tarde.', 429, {
-      retryAfter: limited.retryAfterSec,
-    });
+    return apiError("Demasiados intentos. Intenta más tarde.", 429, { retryAfter: limited.retryAfterSec });
   }
 
+  const parsed = await parseBody(req, registerApiSchema);
+  if ("error" in parsed) return parsed.error;
+  const { password, tenantId: empresaExistente, nombre, razonSocial, ruc, telefono, ciudad, periodo, modalidad } = parsed.data;
+  const compra = modalidad === "compra";
+  if (empresaExistente) return apiError("El administrador de la empresa debe gestionar el acceso.", 403);
+  const plan = planAti(parsed.data.planCodigo);
+  if (!plan) return apiError("Selecciona uno de los planes ATI publicados.", 400);
+
+  const email = parsed.data.email.toLowerCase();
+  const empresa = razonSocial || email.split("@")[0];
+  const tenantId = randomUUID();
+  const cuentaId = randomUUID();
+  const usuarioId = randomUUID();
+
   try {
-    const parsed = await parseBody(req, registerApiSchema);
-    if ('error' in parsed) return parsed.error;
-    const {
-      email,
-      password,
-      tenantId,
-      nombre,
-      razonSocial,
-      ruc,
-      telefono,
-      ciudad,
-      planCodigo,
-      periodo,
-    } = parsed.data;
-
-    const existing = await db.queryOne<{ id: string }>(
-      'SELECT id FROM usuarios WHERE email = $1',
-      [email]
-    );
-
-    if (existing) {
-      return apiError(`Ya existe un usuario con el email ${email}`, 409);
+    if (await db.queryOne("SELECT id FROM usuarios WHERE LOWER(email) = $1", [email])) {
+      return apiError("Ya existe una cuenta con este correo.", 409);
     }
-
-    let assignedTenantId = tenantId || null;
-    let cuentaId: string | null = null;
-    const empresaNombre =
-      (razonSocial && String(razonSocial).trim()) ||
-      (nombre && String(nombre).trim()) ||
-      email.split('@')[0];
-
-    let planNombre = planCodigo || 'emprendedor';
-    if (!assignedTenantId) {
-      const plan = await resolvePlan(planCodigo || 'emprendedor');
-      if (!plan.activo) {
-        return apiError('El plan seleccionado no está activo', 400);
-      }
-      planNombre = plan.nombre;
-
-      const created = await createCuentaWithEmpresa({
-        nombre: empresaNombre,
-        planCodigo: plan.codigo,
-        periodo: periodo || 'mensual',
-        planEstado: 'pendiente',
-        planOrigen: 'payphone',
-        ruc: ruc ? String(ruc).trim() : null,
-        telefono: telefono ? String(telefono).trim() : null,
-        ciudad: ciudad ? String(ciudad).trim() : null,
-      });
-      assignedTenantId = created.tenantId;
-      cuentaId = created.cuentaId;
-    } else {
-      const tenant = await db.queryOne<{ id: string }>(
-        `SELECT id FROM tenants WHERE id = $1 AND activo = true`,
-        [assignedTenantId]
-      );
-      if (!tenant) {
-        return apiError(`Tenant con ID ${assignedTenantId} no encontrado o inactivo`, 404);
-      }
-    }
-
     const passwordHash = await bcrypt.hash(password, 12);
+    // La compra queda pendiente hasta aprobar el pago; la prueba da acceso inmediato.
+    const trialEndsAt = compra ? null : new Date(Date.now() + PLAN_UNICO.pruebaDias * 86_400_000);
+    const estado = compra ? "pendiente" : "activo";
+    const origen = compra ? "compra" : "prueba";
+    await db.transaction(async (client) => {
+      await client.query(
+        `INSERT INTO cuentas (id, nombre, plan_codigo, plan_periodo, plan_estado, plan_origen, plan_vigente_hasta, telefono, ciudad)
+         VALUES ($1, $2, $3, $4, $8, $9, $5, $6, $7)`,
+        [cuentaId, empresa, plan.codigo, periodo, trialEndsAt, telefono || null, ciudad || null, estado, origen],
+      );
+      await client.query(
+        `INSERT INTO tenants (id, cuenta_id, nombre, ruc, plan_codigo, plan_periodo, plan_estado, plan_origen, plan_vigente_hasta, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $8, $9, $7, NOW())`,
+        [tenantId, cuentaId, empresa, ruc || null, plan.codigo, periodo, trialEndsAt, estado, origen],
+      );
+      await client.query(
+        `INSERT INTO usuarios (id, email, password_hash, nombre, rol, tenant_id, activo, updated_at)
+         VALUES ($1, $2, $3, $4, 'ADMIN', $5, true, NOW())`,
+        [usuarioId, email, passwordHash, nombre || null, tenantId],
+      );
+      await client.query(
+        "INSERT INTO tenant_usuarios (tenant_id, usuario_id, rol) VALUES ($1, $2, 'ADMIN')",
+        [tenantId, usuarioId],
+      );
+      await client.query("UPDATE cuentas SET owner_usuario_id = $1 WHERE id = $2", [usuarioId, cuentaId]);
+    });
 
-    const user = await db.insert<{
-      id: string;
-      email: string;
-      rol: string;
-      tenant_id: string | null;
-    }>('usuarios', {
-      email,
-      password_hash: passwordHash,
-      nombre: nombre || null,
-      rol: 'ADMIN',
-      tenant_id: assignedTenantId,
-      activo: true,
-    }, 'id, email, rol, tenant_id');
-
-    if (!user) {
-      return apiError('No se pudo crear el usuario', 500);
-    }
-
-    if (assignedTenantId) {
-      await addTenantMembership({
-        tenantId: assignedTenantId,
-        usuarioId: user.id,
-        rol: 'ADMIN',
-      });
-    }
-
-    if (cuentaId) {
-      try {
-        await db.query(
-          `UPDATE cuentas SET owner_usuario_id = $1, updated_at = NOW() WHERE id = $2`,
-          [user.id, cuentaId]
-        );
-      } catch {
-        /* ok */
-      }
-    }
-
-    // Bienvenida (no bloquea el registro si SMTP falla)
-    void sendTemplatedEmail({
-      codigo: 'bienvenida',
-      to: email,
-      vars: {
-        nombre: nombre || email.split('@')[0],
-        email,
-        empresa: empresaNombre,
-        plan_nombre: planNombre,
-        periodo: periodo || 'mensual',
-        link_pago: `${appBaseUrl()}/suscripcion?plan=${encodeURIComponent(planCodigo || 'emprendedor')}&periodo=${encodeURIComponent(periodo || 'mensual')}`,
-      },
-    }).catch(() => undefined);
+    const saludo = nombre || email.split("@")[0];
+    void (compra
+      ? sendTemplatedEmail({
+        codigo: "bienvenida",
+        to: email,
+        vars: {
+          nombre: saludo, email, empresa, plan_nombre: plan.nombre, periodo,
+          link_pago: `${appBaseUrl()}/suscripcion`, app_nombre: "EXA ATI",
+        },
+      })
+      : sendTemplatedEmail({
+        codigo: "bienvenida_prueba",
+        to: email,
+        vars: { nombre: saludo, empresa, dias: String(PLAN_UNICO.pruebaDias), link_panel: `${appBaseUrl()}/panel` },
+      })).catch(() => undefined);
 
     return NextResponse.json({
       success: true,
       data: {
-        id: user.id,
-        email: user.email,
-        rol: user.rol,
-        tenantId: user.tenant_id,
-        cuentaId,
-        planCodigo: planCodigo || 'emprendedor',
-        periodo: periodo || 'mensual',
-        requierePago: !tenantId,
+        id: usuarioId, email, rol: "ADMIN", tenantId, cuentaId, planCodigo: plan.codigo,
+        periodo, modalidad, requierePago: compra, trialEndsAt: trialEndsAt?.toISOString() ?? null,
       },
     }, { status: 201 });
-  } catch (error: unknown) {
-    console.error('[Register Error]', error);
-    const message = error instanceof Error ? error.message : 'Error desconocido';
-    return apiError(`Error en el servidor: ${message}`, 500);
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "23505") {
+      return apiError("Ya existe una cuenta con esos datos.", 409);
+    }
+    console.error("[register] No se pudo crear la cuenta", error instanceof Error ? error.name : "Error");
+    return apiError("No se pudo crear la cuenta. Intenta de nuevo.", 500);
   }
 }

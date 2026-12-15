@@ -1,3 +1,5 @@
+import { PLANES_ATI, PLAN_UNICO, precioUsd } from "./plan-unico";
+
 /** Constantes SEO / GEO Ecuador para marketing EXA ATI. */
 
 export function getSiteUrl(): string {
@@ -5,7 +7,7 @@ export function getSiteUrl(): string {
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.PAYPHONE_APP_URL ||
     process.env.APP_URL ||
-    "https://exa-ati.com";
+    "https://ati.exacontable.com";
   return raw.replace(/\/$/, "");
 }
 
@@ -24,27 +26,18 @@ export const ECUADOR_CITIES = [
   "Portoviejo",
 ] as const;
 
-export const HOME_FAQS: { q: string; a: string }[] = [
-  {
-    q: "¿EXA ATI sirve para facturación electrónica del SRI en Ecuador?",
-    a: "Sí. EXA ATI (OFSERCONT IA) está pensado para emisión y organización de comprobantes electrónicos alineados al SRI, cobros e inventario para emprendedores, y sync, ATS y control tributario para contadores y despachos.",
-  },
-  {
-    q: "¿Puedo usarlo desde Quito, Guayaquil o cualquier ciudad del Ecuador?",
-    a: "Sí. Es una plataforma en la nube. Contadores y emprendedores en Quito, Guayaquil, Cuenca y el resto del país pueden operar con la misma suscripción mensual o anual.",
-  },
-  {
-    q: "¿Cómo funciona la suscripción y el pago?",
-    a: "Eliges plan Emprendedor, Contador o Despacho (mensual o anual) y solicitas los datos para pagar por transferencia. El acceso se activa después de verificar el pago.",
-  },
-  {
-    q: "¿Qué diferencia hay entre el plan Emprendedor y Contador?",
-    a: "Emprendedor cubre una empresa: emitir, documentos, CxC/CxP e inventario. Contador añade hasta 3 empresas, sync SRI, declaraciones/ATS, control tributario y contabilidad. Despacho amplía a 5 empresas, nómina y administración de equipo.",
-  },
-  {
-    q: "¿Necesito instalar software en mi PC?",
-    a: "No. Accedes desde el navegador. Ideal para oficinas y despachos en Ecuador que necesitan operar desde varios dispositivos.",
-  },
+export const HOME_TITLE = `EXA ATI · Facturación electrónica SRI, punto de venta e inventario desde ${precioUsd(PLANES_ATI[0].mensualCentavos)}`;
+export const HOME_DESCRIPTION = `Facturación electrónica SRI, descarga de facturas, punto de venta, inventario y asistente IA. Tres planes desde ${precioUsd(PLANES_ATI[0].mensualCentavos)} al mes + IVA. Prueba gratis ${PLAN_UNICO.pruebaDias} días.`;
+
+export const HOME_FAQS = [
+  { q: "¿Cuánto cuesta EXA ATI?", a: PLANES_ATI.map((plan) => `${plan.nombre}: ${precioUsd(plan.mensualCentavos)} al mes o ${precioUsd(plan.anualCentavos)} al año, más IVA.`).join(" ") },
+  { q: "¿Qué documentos cuentan para el límite?", a: "ATI Básico incluye 30 documentos emitidos al mes, ATI Negocio incluye 100 y ATI Total incluye 200. Las descargas de compras y ventas no consumen este cupo." },
+  { q: "¿Cuántas notificaciones por WhatsApp incluye cada plan?", a: "ATI Negocio incluye 100 al mes y ATI Total, 300. ATI Básico no incluye notificaciones por WhatsApp." },
+  { q: "¿Necesito firma electrónica?", a: "Sí, el SRI la exige para facturar. La firma se compra aparte con una entidad autorizada." },
+  { q: "¿EXA ATI lleva mi contabilidad?", a: "EXA ATI se encarga de la facturación, el inventario y los cobros. Tu contador puede entrar gratis y descargar la información que necesita." },
+  { q: "¿Puedo manejar más de un negocio?", a: `Sí. Cada RUC adicional cuesta ${precioUsd(PLAN_UNICO.rucCentavos)} al mes más IVA.` },
+  { q: "¿Puedo cancelar cuando quiera?", a: "Sí. Puedes dejar de renovar el plan mensual en cualquier momento y conservar el acceso hasta el fin del periodo pagado." },
+  { q: "¿Cómo pago?", a: "Con tarjeta de crédito o débito, o por transferencia bancaria." },
 ];
 
 export function buildOrganizationJsonLd(siteUrl: string) {
@@ -56,7 +49,7 @@ export function buildOrganizationJsonLd(siteUrl: string) {
     url: siteUrl,
     logo: `${siteUrl}/exa-ati-on-light.png`,
     description:
-      "Plataforma de facturación electrónica, cobros, sync SRI y contabilidad para emprendedores y contadores en Ecuador.",
+      HOME_DESCRIPTION,
     areaServed: {
       "@type": "Country",
       name: "Ecuador",
@@ -72,15 +65,15 @@ export function buildSoftwareJsonLd(siteUrl: string) {
     name: "EXA ATI",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
-    offers: {
-      "@type": "AggregateOffer",
+    offers: PLANES_ATI.map((plan) => ({
+      "@type": "Offer",
       priceCurrency: "USD",
-      lowPrice: "19",
-      highPrice: "490",
-      offerCount: 3,
-    },
-    description:
-      "Software de facturación electrónica SRI, cuentas por cobrar, control tributario y contabilidad para Ecuador.",
+      name: plan.nombre,
+      price: (plan.mensualCentavos / 100).toFixed(2),
+      url: `${siteUrl}/precios`,
+      description: "Precio mensual más IVA",
+    })),
+    description: HOME_DESCRIPTION,
     url: siteUrl,
     inLanguage: "es-EC",
     audience: {

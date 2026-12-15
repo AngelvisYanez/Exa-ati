@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**158 rutas; 250 operaciones HTTP declaradas.**
+**161 rutas; 255 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -12,6 +12,7 @@
 | GET | `/api/admin/auditoria` | [route.ts](../src/app/api/admin/auditoria/route.ts) |
 | GET | `/api/admin/auditoria/export` | [route.ts](../src/app/api/admin/auditoria/export/route.ts) |
 | GET | `/api/admin/billing-stats` | [route.ts](../src/app/api/admin/billing-stats/route.ts) |
+| GET, POST, PATCH | `/api/admin/demos` | [route.ts](../src/app/api/admin/demos/route.ts) |
 | GET, POST, PUT | `/api/admin/emails` | [route.ts](../src/app/api/admin/emails/route.ts) |
 | GET | `/api/admin/emails/:codigo` | [route.ts](../src/app/api/admin/emails/%5Bcodigo%5D/route.ts) |
 | GET, POST | `/api/admin/metodos-pago` | [route.ts](../src/app/api/admin/metodos-pago/route.ts) |
@@ -195,6 +196,8 @@
 | Métodos | Ruta | Implementación |
 |---|---|---|
 | POST | `/api/marketing/asistente` | [route.ts](../src/app/api/marketing/asistente/route.ts) |
+| GET | `/api/marketing/demos` | [route.ts](../src/app/api/marketing/demos/route.ts) |
+| POST | `/api/marketing/demos/reservas` | [route.ts](../src/app/api/marketing/demos/reservas/route.ts) |
 | POST | `/api/marketing/leads` | [route.ts](../src/app/api/marketing/leads/route.ts) |
 
 ## metodos-pago

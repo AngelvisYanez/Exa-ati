@@ -1,6 +1,7 @@
 import { db } from "@/services/sri-api/db";
 import { invalidatePlanCache } from "@/services/sri-api/rbac";
 import { VENCIDO_ALLOWED_PREFIXES as UI_VENCIDO_PREFIXES } from "@/lib/subscription-access";
+import { CODIGOS_SUSCRIPCION_ATI, esSuscripcionAti } from "@/lib/plan-unico";
 
 export type PlanEstado = "pendiente" | "activo" | "gracia" | "vencido" | "cancelado";
 
@@ -29,7 +30,8 @@ function asEstado(v: string | null | undefined): PlanEstado {
 
 /** Estado de billing de la cuenta ligada al tenant. */
 export async function getBillingStatusForTenant(
-  tenantId: string
+  tenantId: string,
+  strict = false,
 ): Promise<CuentaBillingStatus | null> {
   try {
     const row = await db.queryOne<{
@@ -63,11 +65,21 @@ export async function getBillingStatusForTenant(
     let estado = asEstado(row.plan_estado);
     if (
       vigente &&
-      vigente.getTime() < Date.now() &&
-      estado === "activo" &&
-      row.plan_origen === "payphone"
+      vigente.getTime() <= Date.now() &&
+      (estado === "activo" || estado === "gracia") &&
+      (row.plan_origen === "payphone" || esSuscripcionAti(row.plan_codigo))
     ) {
       estado = "vencido";
+    }
+
+    if (esSuscripcionAti(row.plan_codigo) && estado === "activo") {
+      const ruc = await db.queryOne<{ ruc_adicional: boolean; ruc_adicional_hasta: Date | string | null }>(
+        "SELECT ruc_adicional, ruc_adicional_hasta FROM tenants WHERE id = $1",
+        [tenantId],
+      );
+      if (ruc?.ruc_adicional && (!ruc.ruc_adicional_hasta || new Date(ruc.ruc_adicional_hasta).getTime() <= Date.now())) {
+        estado = "vencido";
+      }
     }
 
     return {
@@ -79,7 +91,8 @@ export async function getBillingStatusForTenant(
       planOrigen: row.plan_origen,
       daysRemaining,
     };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return null;
   }
 }
@@ -114,11 +127,12 @@ export async function processSubscriptionLifecycle(): Promise<{
     const res = await db.query<{ id: string }>(
       `UPDATE cuentas
        SET plan_estado = 'vencido', updated_at = NOW()
-       WHERE plan_origen = 'payphone'
+       WHERE (plan_origen = 'payphone' OR plan_codigo = ANY($1::text[]))
          AND plan_vigente_hasta IS NOT NULL
          AND plan_vigente_hasta < NOW()
          AND plan_estado IN ('activo', 'gracia')
-       RETURNING id`
+       RETURNING id`,
+      [CODIGOS_SUSCRIPCION_ATI],
     );
     markedVencido = res.rowCount || res.rows?.length || 0;
     if (markedVencido > 0) {
@@ -149,11 +163,11 @@ export async function processSubscriptionLifecycle(): Promise<{
                 c.plan_vigente_hasta, c.owner_usuario_id
          FROM cuentas c
          INNER JOIN tenants t ON t.cuenta_id = c.id AND t.activo = true
-         WHERE c.plan_origen = 'payphone'
+         WHERE (c.plan_origen = 'payphone' OR c.plan_codigo = ANY($2::text[]))
            AND c.plan_estado = 'activo'
            AND c.plan_vigente_hasta IS NOT NULL
            AND c.plan_vigente_hasta::date = (CURRENT_DATE + $1::int)`,
-        [days]
+        [days, CODIGOS_SUSCRIPCION_ATI]
       );
 
       for (const row of rows) {

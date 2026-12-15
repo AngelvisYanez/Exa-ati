@@ -5,8 +5,10 @@ import type { NextRequest } from "next/server";
 const PUBLIC_PATHS = [
   "/",
   "/precios",
+  "/agendar-demo",
   "/iniciar-sesion",
   "/registro",
+  "/comprar",
   "/movil",
 ];
 
@@ -39,6 +41,13 @@ export function proxy(request: NextRequest) {
         pathname === "/registro")
     ) {
       return NextResponse.redirect(new URL("/panel", request.url));
+    }
+    // Con sesión, la compra del plan se completa desde Suscripción
+    if (token && pathname === "/comprar") {
+      const url = new URL("/suscripcion", request.url);
+      const periodo = request.nextUrl.searchParams.get("periodo");
+      if (periodo) url.searchParams.set("periodo", periodo);
+      return NextResponse.redirect(url);
     }
     // Autenticado en precios puede seguir viendo marketing
     return NextResponse.next();

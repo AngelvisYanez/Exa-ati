@@ -49,7 +49,12 @@ export function smtpConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST);
 }
 
-export async function getMailTransporter() {
+export async function getMailTransporter(timeouts?: {
+  connectionTimeout: number;
+  greetingTimeout: number;
+  socketTimeout: number;
+  dnsTimeout: number;
+}) {
   const nodemailer = await import("nodemailer");
   return nodemailer.default.createTransport({
     host: process.env.SMTP_HOST || "localhost",
@@ -59,6 +64,7 @@ export async function getMailTransporter() {
       ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
       : undefined,
     from: process.env.SMTP_FROM || process.env.SMTP_USER || undefined,
+    ...timeouts,
   });
 }
 
@@ -98,6 +104,17 @@ function mapRow(row: {
 }
 
 const FALLBACK_TEMPLATES: Record<string, EmailPlantilla> = {
+  bienvenida_prueba: {
+    codigo: "bienvenida_prueba",
+    nombre: "Bienvenida a la prueba gratis",
+    descripcion: "Registro del plan único",
+    asunto: "Tu prueba de EXA ATI ya está activa",
+    cuerpoHtml: '<p>Hola {{nombre}}, tu empresa {{empresa}} ya tiene acceso durante {{dias}} días gratis.</p><p><a href="{{link_panel}}">Abrir mi panel</a></p>',
+    cuerpoTexto: "Hola {{nombre}}, tu empresa {{empresa}} ya tiene acceso durante {{dias}} días gratis. Abre tu panel: {{link_panel}}",
+    variables: ["nombre", "empresa", "dias", "link_panel"],
+    activo: true,
+    updatedAt: null,
+  },
   bienvenida: {
     codigo: "bienvenida",
     nombre: "Bienvenida al registrarse",

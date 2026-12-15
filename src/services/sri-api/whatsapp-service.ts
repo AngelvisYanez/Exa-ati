@@ -1,4 +1,6 @@
-﻿import { db } from './db';
+import { randomUUID } from "node:crypto";
+import { CupoAtiAgotado, liberarNotificacionAti, reservarConsumoAti } from "@/services/billing/consumos-ati";
+import { db } from './db';
 
 export type NotificationType = 'documentos' | 'generacion';
 
@@ -6,7 +8,8 @@ export async function sendWhatsAppAlert(
   tenantId: string,
   userRuc: string,
   message: string,
-  type: NotificationType
+  type: NotificationType,
+  informarCupo = false,
 ): Promise<boolean> {
   try {
     const emisor = await db.queryOne<any>(
@@ -29,6 +32,8 @@ export async function sendWhatsAppAlert(
     if (type === 'documentos' && !allowDocumentos) return false;
     if (type === 'generacion' && !allowGeneracion) return false;
 
+    const clave = randomUUID();
+    const cuentaId = await reservarConsumoAti(tenantId, "whatsapp", clave);
     const whatsappApiUrl = process.env.WHATSAPP_API_URL || 'http://localhost:8000/sendText';
     
     const apiResponse = await fetch(whatsappApiUrl, {
@@ -47,6 +52,7 @@ export async function sendWhatsAppAlert(
     });
 
     if (!apiResponse.ok) {
+      if (cuentaId) await liberarNotificacionAti(cuentaId, clave);
       const errText = await apiResponse.text().catch(() => 'Unknown error');
       console.error('[WhatsApp Service] Error sending message:', errText);
       return false;
@@ -65,6 +71,10 @@ export async function sendWhatsAppAlert(
 
     return true;
   } catch (error) {
+    if (error instanceof CupoAtiAgotado) {
+      if (informarCupo) throw error;
+      return false;
+    }
     console.error('[WhatsApp Service] Exception:', error);
     return false;
   }

@@ -1,14 +1,17 @@
 import type { ModuleCode } from "@/lib/modules-catalog";
+import { PLAN_UNICO, CODIGOS_PLANES_ATI, planAti } from "./plan-unico";
 
 /** Códigos de plan de sistema (seed). Se pueden crear planes custom en admin. */
-export const SYSTEM_PLAN_CODES = ["emprendedor", "contador", "despacho"] as const;
+export const SYSTEM_PLAN_CODES = ["emprendedor", "contador", "despacho", PLAN_UNICO.codigo, ...CODIGOS_PLANES_ATI] as const;
 export type SystemPlanCode = (typeof SYSTEM_PLAN_CODES)[number];
+type PlanAnterior = Exclude<SystemPlanCode, (typeof CODIGOS_PLANES_ATI)[number]>;
 
 /** @deprecated Prefer SYSTEM_PLAN_CODES; se mantiene por compatibilidad. */
 export const PLAN_CODES = SYSTEM_PLAN_CODES;
 export type PlanCode = string;
+export type PlanPeriod = "mensual" | "anual";
 
-export const DEFAULT_PLAN: SystemPlanCode = "emprendedor";
+export const DEFAULT_PLAN = "emprendedor";
 
 export interface PlanDefinition {
   codigo: string;
@@ -24,11 +27,37 @@ export interface PlanDefinition {
   esSistema: boolean;
 }
 
+export function getPlanPrice(
+  plan: Pick<PlanDefinition, "precioMensual" | "precioAnual">,
+  period: PlanPeriod,
+): number {
+  return period === "anual"
+    ? Number(plan.precioAnual ?? plan.precioMensual * 10)
+    : Number(plan.precioMensual);
+}
+
 /**
  * Fallback estático si la tabla planes_suscripcion aún no existe.
  * La fuente de verdad en runtime es la DB (admin / planes).
  */
-export const FALLBACK_PLANS: Record<SystemPlanCode, PlanDefinition> = {
+export const FALLBACK_PLANS: Record<PlanAnterior, PlanDefinition> = {
+  [PLAN_UNICO.codigo]: {
+    codigo: PLAN_UNICO.codigo,
+    nombre: PLAN_UNICO.nombre,
+    descripcion: "Facturación electrónica, punto de venta, inventario, cartera y asistente con IA.",
+    maxEmpresas: 1,
+    precioMensual: PLAN_UNICO.mensualCentavos / 100,
+    precioAnual: PLAN_UNICO.anualCentavos / 100,
+    moneda: "USD",
+    orden: 5,
+    activo: true,
+    esSistema: true,
+    modulos: [
+      "dashboard", "documentos", "emitir", "pos", "inventario", "guias-remision",
+      "transportistas", "contactos", "cuentas-por-cobrar", "cuentas-por-pagar",
+      "chat", "notificaciones", "configuracion",
+    ],
+  },
   emprendedor: {
     codigo: "emprendedor",
     nombre: "Emprendedor",
@@ -142,7 +171,17 @@ export function isPlanCode(value: string | null | undefined): value is string {
 
 /** Sync fallback (tests / sin DB). Preferir resolvePlan() en servidor. */
 export function getPlan(codigo: string | null | undefined): PlanDefinition {
-  if (isSystemPlanCode(codigo)) return FALLBACK_PLANS[codigo];
+  const plan = planAti(codigo);
+  if (plan) return {
+    ...FALLBACK_PLANS[PLAN_UNICO.codigo],
+    codigo: plan.codigo,
+    nombre: plan.nombre,
+    descripcion: plan.descripcion,
+    precioMensual: plan.mensualCentavos / 100,
+    precioAnual: plan.anualCentavos / 100,
+    modulos: [...FALLBACK_PLANS[PLAN_UNICO.codigo].modulos, "comprobantes", "control-tributario", "declaraciones"],
+  };
+  if (codigo && Object.hasOwn(FALLBACK_PLANS, codigo)) return FALLBACK_PLANS[codigo as PlanAnterior];
   return FALLBACK_PLANS[DEFAULT_PLAN];
 }
 

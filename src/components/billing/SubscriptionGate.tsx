@@ -9,6 +9,7 @@ import {
   isPathAllowedWhenVencido,
   isPlanBlocked,
 } from "@/lib/subscription-access";
+import { esSuscripcionAti } from "@/lib/plan-unico";
 
 /**
  * Banner + redirect cuando el plan está vencido o pendiente de pago.
@@ -22,15 +23,15 @@ export default function SubscriptionGate() {
 
   const vencido =
     user?.rol !== "SUPERADMIN" &&
-    user?.planOrigen === "payphone" &&
-    (user?.planEstado === "vencido" ||
+    (esSuscripcionAti(user?.planCodigo) || user?.planOrigen === "payphone") &&
+    (user?.planEstado === "vencido" || user?.planEstado === "cancelado" ||
       (typeof user?.daysRemaining === "number" && user.daysRemaining < 0));
 
   const bloqueado = pendiente || vencido;
 
   const porVencer =
     !bloqueado &&
-    user?.planOrigen === "payphone" &&
+    (esSuscripcionAti(user?.planCodigo) || user?.planOrigen === "payphone") &&
     typeof user?.daysRemaining === "number" &&
     user.daysRemaining >= 0 &&
     user.daysRemaining <= 7;

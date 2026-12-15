@@ -9,7 +9,7 @@ import { useAssistant } from './AssistantProvider';
 import { AssistantActions } from './AssistantActions';
 import { AssistantResultCard } from './AssistantResultCard';
 
-const publicSuggestions = ['¿Qué planes hay?', '¿Cómo creo una cuenta?', '¿Qué puedo hacer con EXA-ATI?'];
+const publicSuggestions = ['¿Cuánto cuesta EXA ATI?', '¿Cómo creo una cuenta?', '¿Qué puedo hacer con EXA ATI?'];
 const fieldClass = 'min-h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-red';
 const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50';
 

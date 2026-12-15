@@ -1,6 +1,9 @@
 import { db } from "@/services/sri-api/db";
 import { invalidatePlanCache } from "@/services/sri-api/rbac";
 import { resolvePlan } from "@/services/sri-api/plans-service";
+import { getPlanPrice } from "@/lib/plans";
+import { esSuscripcionAti } from "@/lib/plan-unico";
+import { aprobarPagoPlanUnico } from "./plan-unico";
 import {
   addPeriodo,
   buildAmountBreakdown,
@@ -247,14 +250,11 @@ export async function startSubscriptionCheckout(input: {
   }
 
   const plan = await resolvePlan(input.planCodigo);
-  if (!plan.activo) {
+  if (!plan.activo || esSuscripcionAti(plan.codigo)) {
     throw new Error("El plan seleccionado no está activo");
   }
 
-  const precioUsd =
-    input.periodo === "anual"
-      ? Number(plan.precioAnual ?? plan.precioMensual * 10)
-      : Number(plan.precioMensual);
+  const precioUsd = getPlanPrice(plan, input.periodo);
 
   if (!Number.isFinite(precioUsd) || precioUsd <= 0) {
     throw new Error("El plan no tiene un precio válido para cobro");
@@ -428,6 +428,10 @@ export async function applyPayphoneLinkNotification(input: {
     throw new Error("Pago no encontrado para este clientTransactionId");
   }
 
+  if (esSuscripcionAti(pago.plan_codigo) && pago.estado !== "aprobado") {
+    throw new Error("Este pago requiere confirmación del Botón de Pago de PayPhone.");
+  }
+
   if (pago.estado === "aprobado") {
     return {
       estado: "aprobado",
@@ -530,6 +534,26 @@ export async function confirmSubscriptionPayment(input: {
     id: input.payphoneId,
     clientTxId: input.clientTransactionId,
   });
+
+  if (esSuscripcionAti(pago.plan_codigo)) {
+    if (!isPayphoneApproved(confirm)) {
+      if (confirm.statusCode === 2 || confirm.transactionStatus === "Canceled") {
+        await db.query(
+          "UPDATE pagos_suscripcion SET estado = 'cancelado', updated_at = NOW() WHERE id = $1 AND estado IN ('pendiente', 'preparado')",
+          [pago.id],
+        );
+      }
+      return { estado: "cancelado", pagoId: pago.id, message: "El pago no fue aprobado." };
+    }
+    if (confirm.clientTransactionId !== input.clientTransactionId || Number(confirm.amount) !== Number(pago.monto_centavos)) {
+      return { estado: "fallido", pagoId: pago.id, message: "El pago confirmado no coincide con el cobro esperado." };
+    }
+    return aprobarPagoPlanUnico(pago.id, {
+      metodo: "PAYPHONE",
+      transaccion: confirm.transactionId ?? input.payphoneId,
+      autorizacion: confirm.authorizationCode,
+    });
+  }
 
   await db.query(
     `UPDATE pagos_suscripcion SET

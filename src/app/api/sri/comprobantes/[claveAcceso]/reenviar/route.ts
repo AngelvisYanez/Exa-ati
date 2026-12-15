@@ -1,3 +1,4 @@
+import { CupoAtiAgotado, reservarConsumoAti } from "@/services/billing/consumos-ati";
 import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
@@ -54,6 +55,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ claveAc
       return NextResponse.json({ message: 'No se pudo leer el XML firmado almacenado' }, { status: 404 });
     }
 
+    try {
+      await reservarConsumoAti(user.tenantId, "emision", claveAcceso, user.planCodigo);
+    } catch (error) {
+      if (error instanceof CupoAtiAgotado) {
+        return NextResponse.json({ message: error.message }, { status: 409 });
+      }
+      throw error;
+    }
     const result = await sriSoapClient.enviarYAutorizar(xmlFirmado, claveAcceso);
 
     await db.query(

@@ -26,7 +26,9 @@ export default function SriConnectDialog() {
 
   const isUrlForced = searchParams?.get("vincular") === "true";
   const isForced = isUrlForced || forcedOpen;
-  const show = isAuthenticated && !isLoading && (isForced || (!hasSriLinked && !dismissed));
+  const promptsSri = pathname !== "/administracion/demos";
+  const show = isAuthenticated && !isLoading &&
+    (isUrlForced || (promptsSri && (forcedOpen || (!hasSriLinked && !dismissed))));
 
   const isLoadingState = submitting || syncing;
 

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { CheckCircle2, XCircle, AlertTriangle, Loader2, Home } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
+import { esSuscripcionAti } from "@/lib/plan-unico";
 
 const REDIRECT_SECONDS = 8;
 
@@ -57,8 +58,10 @@ function GraciasContent() {
         </h1>
         <p className="text-sm text-brand-gray-500 mt-2 leading-relaxed">
           {ok
-            ? `Tu plan ${plan || ""} (${periodo || "mensual"}) quedó activo.`
-            : message || "Puedes intentar de nuevo desde el registro o la página de planes."}
+            ? esSuscripcionAti(plan)
+              ? "El pago se confirmó. Consulta la vigencia en Suscripción."
+              : `Tu plan ${plan || ""} (${periodo || "mensual"}) quedó activo.`
+            : message || "Puedes intentar de nuevo desde Suscripción."}
         </p>
       </div>
 
@@ -91,16 +94,10 @@ function GraciasContent() {
         ) : (
           <>
             <Link
-              href="/registro"
+              href="/suscripcion"
               className="inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-10 bg-brand-red hover:bg-brand-red-bright text-white text-sm font-bold px-4 py-2.5 rounded-lg touch-manipulation"
             >
-              Volver al registro
-            </Link>
-            <Link
-              href="/suscripcion"
-              className="inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-10 border border-brand-gray-200 text-brand-gray-700 text-sm font-bold px-4 py-2.5 rounded-lg hover:bg-brand-gray-50 touch-manipulation"
-            >
-              Ir a suscripción
+              Volver a suscripción
             </Link>
           </>
         )}

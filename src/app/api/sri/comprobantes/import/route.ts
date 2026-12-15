@@ -7,6 +7,7 @@ import { getUserRuc } from '@/services/sri-api/user-resolver';
 import { sincronizarConSri } from '@/services/sri-api/sync-service';
 import { xmlBuilder } from '@/services/sri-api/xml-builder';
 import { recalcularPeriodoDesdeComprobantes } from '@/services/control-tributario/services/mensual.service';
+import { PLAN_UNICO } from '@/lib/plan-unico';
 
 // Keyword-based automatic expense classifier
 function classifyExpense(razonSocial: string): string {
@@ -324,7 +325,7 @@ export async function POST(req: Request) {
     }
 
     let syncResult = null;
-    if (importedClaves.length > 0 && user.tenantId) {
+    if (importedClaves.length > 0 && user.tenantId && user.planCodigo !== PLAN_UNICO.codigo) {
       try {
         syncResult = await sincronizarConSri(user.tenantId, userRuc, {
           clavesAcceso: importedClaves,

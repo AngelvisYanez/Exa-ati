@@ -373,6 +373,12 @@ const navGroups: NavGroup[] = [
             roles: ["SUPERADMIN"],
           },
           {
+            href: "/administracion/demos",
+            label: "Demos",
+            module: "admin",
+            roles: ["SUPERADMIN"],
+          },
+          {
             href: "/administracion/emails",
             label: "Emails",
             module: "admin.emails",

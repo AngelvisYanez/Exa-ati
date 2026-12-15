@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import { verifyAuth } from "@/services/sri-api/auth-helper";
+import { resolveTenantSessionRole, verifyAuth } from "@/services/sri-api/auth-helper";
+import { db } from "@/services/sri-api/db";
+import { esSuscripcionAti } from "@/lib/plan-unico";
 import { config } from "@/services/sri-api/config";
 import { setAuthCookies, apiError } from "@/lib/auth-cookies";
 import {
@@ -65,8 +67,10 @@ export async function PUT(req: Request) {
       tenantId: parsed.data.tenantId,
     });
 
+    const identity = await db.queryOne<{ rol: string }>("SELECT rol FROM usuarios WHERE id = $1", [user.sub]);
+    const rol = await resolveTenantSessionRole(user.sub, parsed.data.tenantId, identity?.rol || user.rol);
     const { modulos, planCodigo } = await getEffectiveModules(
-      user.rol,
+      rol,
       parsed.data.tenantId
     );
     const plan = await resolvePlan(planCodigo);
@@ -74,7 +78,7 @@ export async function PUT(req: Request) {
     const payload = {
       sub: user.sub,
       email: user.email,
-      rol: user.rol,
+      rol,
       tenantId: parsed.data.tenantId,
       type: "access",
     };
@@ -103,7 +107,7 @@ export async function PUT(req: Request) {
       user: {
         id: user.sub,
         email: user.email,
-        rol: user.rol,
+        rol,
         tenantId: parsed.data.tenantId,
         planCodigo: plan.codigo,
         planNombre: plan.nombre,
@@ -146,6 +150,10 @@ export async function POST(req: Request) {
     const user = await verifyAuth(req);
     if (!user.tenantId) {
       return apiError("Usuario sin empresa activa", 403);
+    }
+    const { planCodigo } = await getEffectiveModules(user.rol, user.tenantId);
+    if (esSuscripcionAti(planCodigo)) {
+      return apiError("Agrega y paga tus RUC adicionales desde Suscripción.", 403);
     }
     const parsed = createSchema.safeParse(await req.json());
     if (!parsed.success) {

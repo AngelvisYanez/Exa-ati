@@ -1,3 +1,4 @@
+import { PLAN_ATI_RECOMENDADO } from "@/lib/plan-unico";
 import { z } from "zod";
 
 export const loginSchema = z.object({
@@ -84,8 +85,10 @@ export const registerApiSchema = z
       .trim()
       .regex(/^[a-z][a-z0-9_-]{1,29}$/)
       .optional()
-      .default("emprendedor"),
+      .default(PLAN_ATI_RECOMENDADO.codigo),
     periodo: z.enum(["mensual", "anual"]).optional().default("mensual"),
+    /** prueba: acceso gratis inmediato. compra: cuenta pendiente hasta aprobar el pago. */
+    modalidad: z.enum(["prueba", "compra"]).optional().default("prueba"),
     rol: z.literal("USER").optional().default("USER"),
     tenantId: z.string().uuid().optional().nullable(),
   })

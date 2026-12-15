@@ -10,6 +10,7 @@ import { rateLimit, clientKey } from '@/lib/rate-limit';
 import { getEffectiveModules } from '@/services/sri-api/rbac';
 import { resolvePlan } from '@/services/sri-api/plans-service';
 import { listEmpresasForUser } from '@/services/sri-api/membership';
+import { resolveTenantSessionRole } from '@/services/sri-api/auth-helper';
 
 export async function POST(req: Request) {
   const limited = rateLimit(clientKey(req, 'login'), { limit: 15, windowMs: 60_000 });
@@ -35,11 +36,11 @@ export async function POST(req: Request) {
     }>(
       `SELECT u.id, u.email, u.password_hash, u.rol, u.tenant_id, u.activo, u.ruc
        FROM usuarios u
-       WHERE u.email = $1 OR u.ruc = $2 OR (u.rol = 'ADMIN' AND EXISTS (
+       WHERE LOWER(u.email) = LOWER($1) OR u.ruc = $2 OR (u.rol = 'ADMIN' AND EXISTS (
          SELECT 1 FROM emisores e 
          WHERE e.tenant_id = u.tenant_id AND e.ruc = $2 AND e.activo = true
        ))
-       ORDER BY CASE WHEN u.email = $3 THEN 1 ELSE 0 END DESC, u.rol ASC`,
+       ORDER BY CASE WHEN LOWER(u.email) = LOWER($3) THEN 1 ELSE 0 END DESC, u.rol ASC`,
       [email, email, email]
     );
 
@@ -67,10 +68,11 @@ export async function POST(req: Request) {
       [user.id]
     );
 
+    const rol = await resolveTenantSessionRole(user.id, user.tenant_id, user.rol);
     const payload = {
       sub: user.id,
       email: user.email,
-      rol: user.rol,
+      rol,
       tenantId: user.tenant_id,
       ruc: user.ruc,
       type: 'access',
@@ -92,7 +94,7 @@ export async function POST(req: Request) {
     );
 
     const { modulos, planCodigo } = await getEffectiveModules(
-      user.rol,
+      rol,
       user.tenant_id
     );
     const plan = await resolvePlan(planCodigo);
@@ -108,7 +110,7 @@ export async function POST(req: Request) {
       user: {
         id: user.id,
         email: user.email,
-        rol: user.rol,
+        rol,
         tenantId: user.tenant_id,
         ruc: user.ruc,
         planCodigo: plan.codigo,

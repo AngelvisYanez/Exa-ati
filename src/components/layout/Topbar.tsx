@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
+import { esSuscripcionAti } from "@/lib/plan-unico";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSidebar } from "@/contexts/SidebarContext";
 import { sriClient } from "@/lib/sriClient";
@@ -75,6 +76,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
 
   const empresas = user?.empresas ?? [];
   const maxEmpresas = typeof user?.maxEmpresas === "number" ? user.maxEmpresas : 1;
+  const planUnico = esSuscripcionAti(user?.planCodigo);
   const canAddEmpresa = empresas.length < maxEmpresas;
 
   useEffect(() => {
@@ -500,7 +502,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                     {user?.planNombre ? (
                       <p className="text-[10px] font-semibold text-brand-red mt-0.5">
                         Plan {user.planNombre}
-                        {typeof user.maxEmpresas === "number"
+                        {!planUnico && typeof user.maxEmpresas === "number"
                           ? ` · hasta ${user.maxEmpresas} empresa${user.maxEmpresas === 1 ? "" : "s"}`
                           : ""}
                       </p>
@@ -516,12 +518,16 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                     Mis empresas
                     <span className="font-normal text-brand-gray-400">
                       {" "}
-                      ({empresas.length}/{maxEmpresas})
+                      ({planUnico ? empresas.length : `${empresas.length}/${maxEmpresas}`})
                     </span>
                   </span>
                   <button
                     type="button"
                     onClick={() => {
+                      if (planUnico) {
+                        window.location.href = "/suscripcion";
+                        return;
+                      }
                       if (!canAddEmpresa) {
                         toast.message("Cupo del plan agotado", {
                           description: "Ve a Planes para ampliar el cupo de empresas.",

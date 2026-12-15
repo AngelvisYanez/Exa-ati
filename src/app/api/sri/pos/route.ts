@@ -1,3 +1,4 @@
+import { CupoAtiAgotado } from "@/services/billing/consumos-ati";
 import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
       id: result.id,
     });
   } catch (error: any) {
+    if (error instanceof CupoAtiAgotado) return NextResponse.json({ message: error.message }, { status: 409 });
     console.error('[POS Error]', error);
     if (error.message?.includes('Acceso denegado')) return forbiddenResponse(error.message);
     return NextResponse.json(

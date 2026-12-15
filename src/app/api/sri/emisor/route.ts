@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { esSuscripcionAti } from '@/lib/plan-unico';
 
 const MAX_LOGO_BYTES = 800 * 1024;
 
@@ -24,13 +25,15 @@ function detectImage(bytes: Buffer): 'image/png' | 'image/jpeg' | null {
 export async function GET(req: Request) {
   try {
     const user = await verifyAuth(req);
-    const userRuc = await getUserRuc(user, req);
+    const consultaPorEmpresa = esSuscripcionAti(user.planCodigo);
+    const identificador = consultaPorEmpresa ? user.tenantId : await getUserRuc(user, req);
 
     const emisor = await db.queryOne<any>(
       `SELECT id, ruc, razon_social, nombre_comercial, ambiente, tipo_contribuyente,
               cert_valido_hasta, certificado_valido_hasta, clave_sri_encrypted
-       FROM emisores WHERE ruc = ? AND activo = true`,
-      [userRuc]
+       FROM emisores WHERE ${consultaPorEmpresa ? "tenant_id" : "ruc"} = $1 AND activo = true
+       ORDER BY created_at, id LIMIT 1`,
+      [identificador]
     );
 
     if (!emisor) {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import { generateRidePdf } from '@/services/sri-api/ride-pdf';
+import { esSuscripcionAti } from '@/lib/plan-unico';
 import fs from 'fs';
 import path from 'path';
 
@@ -24,8 +25,17 @@ export async function GET(
   { params }: { params: Promise<{ claveAcceso: string }> }
 ) {
   try {
-    await verifyAuth(req);
+    const user = await verifyAuth(req);
     const { claveAcceso } = await params;
+    if (!/^\d{49}$/.test(claveAcceso)) {
+      return NextResponse.json({ message: 'La clave de acceso debe tener 49 dígitos' }, { status: 400 });
+    }
+    if (esSuscripcionAti(user.planCodigo) && !await db.queryOne(
+      'SELECT id FROM comprobantes WHERE clave_acceso = $1 AND tenant_id = $2',
+      [claveAcceso, user.tenantId],
+    )) {
+      return NextResponse.json({ message: 'Comprobante no encontrado' }, { status: 404 });
+    }
 
     // Servir PDF real descargado por el worker si existe
     const localPdfPath = path.join(process.cwd(), 'downloads', 'RIDE', `${claveAcceso}.pdf`);

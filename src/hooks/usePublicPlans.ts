@@ -1,33 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FALLBACK_PLANS, SYSTEM_PLAN_CODES } from "@/lib/plans";
-
-export interface PublicPlan {
-  codigo: string;
-  nombre: string;
-  descripcion: string;
-  maxEmpresas: number;
-  precioMensual: number;
-  precioAnual: number | null;
-  moneda: string;
-  modulosCount: number;
-}
+import { CODIGOS_PLANES_ATI } from "@/lib/plan-unico";
+import { getPlan } from "@/lib/plans";
+import { toPublicPlan, type PublicPlan } from "@/lib/public-plans";
 
 function fallbackPlans(): PublicPlan[] {
-  return SYSTEM_PLAN_CODES.map((codigo) => {
-    const p = FALLBACK_PLANS[codigo];
-    return {
-      codigo: p.codigo,
-      nombre: p.nombre,
-      descripcion: p.descripcion,
-      maxEmpresas: p.maxEmpresas,
-      precioMensual: p.precioMensual,
-      precioAnual: p.precioAnual,
-      moneda: p.moneda,
-      modulosCount: p.modulos.length,
-    };
-  });
+  return CODIGOS_PLANES_ATI.map((codigo) => toPublicPlan(getPlan(codigo)));
 }
 
 /**
@@ -50,7 +29,7 @@ export function usePublicPlans() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
-        if (Array.isArray(data.plans) && data.plans.length > 0) {
+        if (Array.isArray(data.plans)) {
           setPlans(data.plans);
         }
         setPayphoneConfigured(Boolean(data.configured));

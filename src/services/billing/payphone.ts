@@ -1,6 +1,5 @@
 /**
- * Cliente PayPhone — Payment Links (flujo activo, portado de exacontable)
- * + Botón de Pago Prepare/Confirm (legado / fallback).
+ * Cliente PayPhone para Payment Links y Botón de Pago.
  *
  * Links: https://docs.payphone.app (POST /api/Links)
  * Botón: https://docs.payphone.app/boton-de-pago
@@ -24,7 +23,6 @@ export interface PayphoneConfig {
 /** Agent HTTP/1.1 — PayPhone a veces falla con HTTP/2 en Node (exacontable). */
 const payphoneH1Agent = new https.Agent({
   ALPNProtocols: ["http/1.1"],
-  servername: "pay.payphonetodoesposible.com",
 });
 
 export function getPayphoneConfig(): PayphoneConfig | null {
@@ -169,6 +167,7 @@ function payphoneHttpsPost(
       }
     );
     req.on("error", reject);
+    req.setTimeout(15_000, () => req.destroy(new Error("PayPhone no respondió a tiempo.")));
     req.write(body);
     req.end();
   });

@@ -23,7 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
-import { X, Download, FileText, ChevronDown } from "lucide-react";
+import { Download, FileText, ChevronDown } from "lucide-react";
 import DocumentosFilters, {
   type DocumentosViewFilter,
 } from "@/components/documentos/DocumentosFilters";
@@ -48,9 +48,12 @@ const SyncProgressDialog = dynamic(
 );
 
 import type { SyncResultSummary } from "@/components/modals/SyncProgressDialog";
+import { PLAN_UNICO } from "@/lib/plan-unico";
 
 function Documentos() {
-  const { hasSriLinked, activeRuc, refreshSriStatus, isLoading: authLoading } = useAuth();
+  const { user, hasSriLinked, activeRuc, refreshSriStatus, isLoading: authLoading } = useAuth();
+  const puedeEditar = user?.rol !== "CONTADOR_EXA_ATI";
+  const puedeSincronizar = puedeEditar && user?.planCodigo !== PLAN_UNICO.codigo;
   const [search, setSearch] = useState("");
   const [viewFilter, setViewFilter] = useState<DocumentosViewFilter>("todos");
   const [displayMode, setDisplayMode] = useViewMode("documentos");
@@ -241,7 +244,7 @@ function Documentos() {
           try { const j = JSON.parse(errBody); if (j.message) msg = j.message; } catch {}
         }
         const missingXml = /XML no disponible|No se encontró el XML/i.test(msg);
-        if (missingXml) {
+        if (missingXml && puedeSincronizar) {
           const jobId = await enqueueScrapeForXml(doc);
           toast.info(
             `XML no local. Se encoló la descarga del SRI${jobId ? ` (job ${jobId})` : ""}. Cuando termine, vuelve a descargar.`
@@ -307,7 +310,7 @@ function Documentos() {
       } catch (firstErr: unknown) {
         const msg = firstErr instanceof Error ? firstErr.message : "";
         const missingXml = /No se encontró el XML|XML no disponible/i.test(msg);
-        if (!missingXml) throw firstErr;
+        if (!missingXml || !puedeSincronizar) throw firstErr;
 
         const jobId = await enqueueScrapeForXml(doc);
         toast.info(
@@ -448,14 +451,6 @@ function Documentos() {
     }
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedDoc(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
   // Lista lo ya guardado y, si hay fechas, sincroniza con el portal lo que falte.
   useEffect(() => {
     if (isClient && hasSriLinked && activeRuc) {
@@ -465,7 +460,7 @@ function Documentos() {
   }, [dateRange, hasSriLinked, activeRuc, isClient]);
 
   useEffect(() => {
-    if (!isClient || !hasSriLinked || !activeRuc) return;
+    if (!puedeSincronizar || !isClient || !hasSriLinked || !activeRuc) return;
     if (!shouldSyncDocumentosFilter(dateRange.from, dateRange.to)) return;
 
     const ruc = activeRuc;
@@ -532,10 +527,10 @@ function Documentos() {
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [isClient, hasSriLinked, activeRuc, dateRange.from, dateRange.to, viewFilter]);
+  }, [puedeSincronizar, isClient, hasSriLinked, activeRuc, dateRange.from, dateRange.to, viewFilter]);
 
   useEffect(() => {
-    if (!isClient || !hasSriLinked) return;
+    if (!puedeSincronizar || !isClient || !hasSriLinked) return;
 
     const pollJobs = async () => {
       try {
@@ -584,7 +579,7 @@ function Documentos() {
     const interval = setInterval(pollJobs, 5000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isClient, hasSriLinked, dateRange.from, dateRange.to]);
+  }, [puedeSincronizar, isClient, hasSriLinked, dateRange.from, dateRange.to]);
 
   const cancelScrapingJob = async (jobId: string) => {
     try {
@@ -746,7 +741,7 @@ function Documentos() {
           displayMode={displayMode}
           onDisplayModeChange={setDisplayMode}
           primaryActions={
-            hasSriLinked && isApiConnected ? null : (
+            !puedeEditar || (hasSriLinked && isApiConnected) ? null : (
               <Link
                 href="/configuracion?vincular=true"
                 className={buttonVariants({
@@ -784,7 +779,7 @@ function Documentos() {
                   >
                     Exportar Excel (CSV)
                   </Button>
-                  <Button
+                  {puedeEditar && <Button
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -792,8 +787,8 @@ function Documentos() {
                     onClick={() => setShowImportModal(true)}
                   >
                     Importar XMLs
-                  </Button>
-                  <Button
+                  </Button>}
+                  {puedeSincronizar && <Button
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -801,8 +796,8 @@ function Documentos() {
                     onClick={() => setShowConnectorGuide(true)}
                   >
                     Cómo conectar el SRI
-                  </Button>
-                  {realDocs.some((d) => d.estado === "PENDIENTE") && (
+                  </Button>}
+                  {puedeEditar && realDocs.some((d) => d.estado === "PENDIENTE") && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -921,7 +916,15 @@ function Documentos() {
                         ]}
                         actions={
                           <>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setSelectedDoc(doc)}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={(event) => {
+                                event.currentTarget.focus();
+                                setSelectedDoc(doc);
+                              }}
+                            >
                               Ver
                             </Button>
                             <Button
@@ -969,12 +972,26 @@ function Documentos() {
                       <TableRow
                         key={doc.claveAcceso || idx}
                         className="cursor-pointer align-middle"
-                        onClick={() => setSelectedDoc(doc)}
+                        onClick={(event) => {
+                          event.currentTarget.querySelector<HTMLButtonElement>("[data-document-detail]")?.focus();
+                          setSelectedDoc(doc);
+                        }}
                       >
                         <TableCell className="pl-5 max-w-[280px]">
-                          <div className="font-semibold text-brand-gray-800 truncate" title={emisorName}>
+                          <button
+                            type="button"
+                            data-document-detail
+                            className="block max-w-full truncate text-left font-semibold text-brand-gray-800"
+                            title={emisorName}
+                            aria-label={`Ver detalle de ${emisorName}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              event.currentTarget.focus();
+                              setSelectedDoc(doc);
+                            }}
+                          >
                             {emisorName}
-                          </div>
+                          </button>
                           <div className="text-[10px] text-brand-gray-400 mt-0.5">
                             RUC: {emisorRuc || "—"}
                           </div>
@@ -1086,50 +1103,25 @@ function Documentos() {
       </div>
       )}
 
-      {/* DETAIL PANEL OVERLAY */}
-      {selectedDoc && (
-        <div
-          onClick={() => setSelectedDoc(null)}
-          className="fixed inset-0 bg-brand-red/30 backdrop-blur-xs transition-opacity z-50 animate-fade-in"
-        />
-      )}
-
-      {/* DETAIL PANEL */}
-      <aside
-        className={`fixed top-0 right-0 h-screen w-full sm:w-[420px] bg-white shadow-2xl z-55 flex flex-col transform transition-transform duration-300 ${
-          selectedDoc ? "translate-x-0" : "translate-x-full"
-        }`}
+      <Dialog
+        open={selectedDoc !== null}
+        onClose={() => setSelectedDoc(null)}
+        title={selectedDoc?.emisor?.razonSocial || selectedDoc?.receptorRazonSocial || "Comprobante"}
+        size="lg"
+        panelClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain wrap-break-word"
       >
         {selectedDoc && (
-          <>
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between p-5 border-b border-brand-gray-100">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-[10px] font-bold rounded px-2 py-0.5 ${getTypePill(selectedDoc.tipoComprobante || '01')}`}>
-                    {TIPO_DESC[selectedDoc.tipoComprobante || '01']}
-                  </span>
-                  <StatusBadge estado={selectedDoc.estado || 'PENDIENTE'} className="font-semibold" />
-                </div>
-                <div className="text-sm font-extrabold text-brand-red mt-1">
-                  {selectedDoc.emisor?.razonSocial || selectedDoc.receptorRazonSocial || "Comprobante"}
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Cerrar detalle"
-                onClick={() => setSelectedDoc(null)}
-              >
-                <X className="w-4 h-4" />
-              </Button>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`text-[10px] font-bold rounded px-2 py-0.5 ${getTypePill(selectedDoc.tipoComprobante || '01')}`}>
+                {TIPO_DESC[selectedDoc.tipoComprobante || '01']}
+              </span>
+              <StatusBadge estado={selectedDoc.estado || 'PENDIENTE'} className="font-semibold" />
             </div>
 
-            {/* Drawer Body */}
-            <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
               {/* Info grid */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {[
                   { label: "Clave de Acceso", value: selectedDoc.claveAcceso, mono: true },
                   { label: "Serie", value: selectedDoc.serie || "—" },
@@ -1151,12 +1143,13 @@ function Documentos() {
 
               {/* Category selector for purchases */}
               {selectedDoc.emisor?.ruc !== activeRuc && (
-                <div className="bg-brand-gray-50 rounded-lg p-3">
-                  <div className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Categoría Tributaria</div>
+                <label className="block bg-brand-gray-50 rounded-lg p-3">
+                  <span className="block text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Categoría Tributaria</span>
                   <select
-                     className="w-full mt-1.5 p-2 bg-white border border-brand-gray-200 rounded-lg text-xs font-semibold text-brand-gray-800 outline-none cursor-pointer"
+                    className="w-full mt-1.5 p-2 bg-white border border-brand-gray-200 rounded-lg text-xs font-semibold text-brand-gray-800 cursor-pointer"
                     value={(selectedDoc as any).categoria || 'Otros'}
                     onChange={(e) => handleCategorize(selectedDoc.claveAcceso, e.target.value)}
+                    disabled={!puedeEditar}
                   >
                     <option value="Alimentación">Alimentación</option>
                     <option value="Salud">Salud</option>
@@ -1166,7 +1159,7 @@ function Documentos() {
                     <option value="Negocio/Servicios">Negocio/Servicios</option>
                     <option value="Otros">Otros</option>
                   </select>
-                </div>
+                </label>
               )}
 
               {/* Related Documents */}
@@ -1196,9 +1189,8 @@ function Documentos() {
               </div>
             </div>
 
-            {/* Drawer Footer */}
-            <div className="flex flex-col gap-3.5 p-5 border-t border-brand-gray-100 bg-white">
-              <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-3.5 border-t border-brand-gray-100 pt-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -1239,9 +1231,9 @@ function Documentos() {
                 Cerrar
               </Button>
             </div>
-          </>
+          </div>
         )}
-      </aside>
+      </Dialog>
 
       <SyncProgressDialog
         open={showSyncResult}

@@ -1,3 +1,4 @@
+import { CupoAtiAgotado } from "@/services/billing/consumos-ati";
 import { NextResponse } from 'next/server';
 import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
@@ -95,6 +96,7 @@ export async function POST(req: Request) {
       error: result.error,
     }, { status: result.success ? 201 : 500 });
   } catch (error: any) {
+    if (error instanceof CupoAtiAgotado) return NextResponse.json({ message: error.message }, { status: 409 });
     console.error('[Post Guia Remision Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error interno del servidor' },

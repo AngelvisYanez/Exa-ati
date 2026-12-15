@@ -4,12 +4,15 @@ import jwt from 'jsonwebtoken';
 import { config } from './config';
 import { db } from './db';
 import { AUTH_COOKIE } from '@/lib/auth-cookies';
+import { PLAN_UNICO, esSuscripcionAti } from '@/lib/plan-unico';
+import { moduleFromApiPath } from '@/lib/modules-catalog';
 
 export interface JwtPayload {
   sub: string;
   email: string;
   rol: string;
   tenantId: string | null;
+  planCodigo?: string;
   type?: string;
 }
 
@@ -24,6 +27,20 @@ export function requireTenantId(user: JwtPayload): string {
     throw new Error('Acceso denegado: El usuario no tiene tenant asignado');
   }
   return user.tenantId;
+}
+
+export async function resolveTenantSessionRole(usuarioId: string, tenantId: string | null, rol: string) {
+  if (!tenantId || rol === "SUPERADMIN") return rol;
+  const membership = await db.queryOne<{ rol: string; activo: boolean }>(
+    "SELECT rol, activo FROM tenant_usuarios WHERE usuario_id = $1 AND tenant_id = $2 AND rol IN ('CONTADOR_EXA_ATI', 'COLABORADOR_EXA_ATI')",
+    [usuarioId, tenantId],
+  ).catch((error) => {
+    if (["42P01", "ER_NO_SUCH_TABLE"].includes(error?.code)) return null;
+    throw error;
+  });
+  if (!membership) return rol;
+  if (!membership.activo) throw new Error("Acceso denegado: La membresía no está activa");
+  return membership.rol === "COLABORADOR_EXA_ATI" ? "USER" : membership.rol;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -136,7 +153,7 @@ export async function verifyAuth(req: Request | NextRequest): Promise<JwtPayload
   // Machine-to-machine (Clientry → Exa): X-Exa-Api-Key (+ optional X-Exa-Tenant-Id)
   if (req.headers.get('x-exa-api-key')) {
     const integration = verifyIntegrationApiKey(req);
-    if (integration) return integration;
+    if (integration) return requireSubscriptionAccess(req, integration);
   }
 
   const token = extractToken(req);
@@ -156,8 +173,8 @@ export async function verifyAuth(req: Request | NextRequest): Promise<JwtPayload
     throw new Error('No autorizado: Token de refresco no permitido para acceder a recursos');
   }
 
-  const user = await db.queryOne<{ id: string; activo: boolean }>(
-    'SELECT id, activo FROM usuarios WHERE id = $1',
+  const user = await db.queryOne<{ id: string; activo: boolean; rol: string }>(
+    'SELECT id, activo, rol FROM usuarios WHERE id = $1',
     [payload.sub]
   );
 
@@ -169,9 +186,41 @@ export async function verifyAuth(req: Request | NextRequest): Promise<JwtPayload
     throw new Error('No autorizado: Usuario inactivo');
   }
 
-  return payload;
+  const rol = await resolveTenantSessionRole(payload.sub, payload.tenantId, user.rol || payload.rol);
+  return requireSubscriptionAccess(req, { ...payload, rol });
 }
 
+async function requireSubscriptionAccess(req: Request, user: JwtPayload): Promise<JwtPayload> {
+  if (!user.tenantId || user.rol === "SUPERADMIN") return user;
+  const { getBillingStatusForTenant, isPathAllowedWhenVencido } = await import("@/services/billing/subscription-lifecycle");
+  const pathname = new URL(req.url).pathname;
+  if (user.rol === "CONTADOR_EXA_ATI" && pathname.startsWith("/api/") && !(
+    pathname.startsWith("/api/auth/") ||
+    (req.method === "GET" && (pathname === "/api/sri/emisor" || pathname === "/api/sri/emisores" ||
+      pathname === "/api/sri/comprobantes" || /^\/api\/sri\/comprobantes\/[^/]+\/(xml|pdf)$/.test(pathname)))
+  )) {
+    throw new Error("Acceso denegado: El acceso del contador es de consulta de documentos");
+  }
+  if (isPathAllowedWhenVencido(pathname)) return user;
+  const { getPlanForTenant, requireModule } = await import("@/services/sri-api/rbac");
+  const planCodigo = await getPlanForTenant(user.tenantId);
+  if (!esSuscripcionAti(planCodigo)) return user;
+  const billing = await getBillingStatusForTenant(user.tenantId, true);
+  if (!billing) throw new Error("Acceso denegado: Suscripción no disponible");
+  if (["vencido", "pendiente", "cancelado"].includes(billing.planEstado)) {
+    throw new Error("Acceso denegado: la suscripción ya no está vigente");
+  }
+  const sincronizacionSri = [
+    "/api/sri/comprobantes/sync", "/api/sri/scraping", "/api/sri/local-connector",
+    "/api/sri/sync", "/api/sri/declaraciones",
+  ];
+  if (planCodigo === PLAN_UNICO.codigo && sincronizacionSri.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    throw new Error("Acceso denegado: La sincronización con el SRI no está incluida en el plan");
+  }
+  const modulo = moduleFromApiPath(pathname);
+  if (modulo) await requireModule(user, modulo);
+  return { ...user, planCodigo };
+}
 /** Consistent 401 JSON for unauthorized access. */
 export function unauthorizedResponse(message = 'No autorizado') {
   return Response.json({ message }, { status: 401 });

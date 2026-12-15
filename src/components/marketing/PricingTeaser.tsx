@@ -4,9 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowUpRight, Check } from "lucide-react";
-import { usePublicPlans, type PublicPlan } from "@/hooks/usePublicPlans";
+import { usePublicPlans } from "@/hooks/usePublicPlans";
+import type { PublicPlan } from "@/lib/public-plans";
 import { Reveal, Stagger, StaggerItem } from "./Reveal";
 import { cn } from "@/lib/utils";
+import { PLAN_UNICO } from "@/lib/plan-unico";
 
 const HIGHLIGHTS: Record<string, string[]> = {
   emprendedor: ["1 empresa (RUC)", "Emitir y documentos", "CxC / CxP e inventario", "Asistente IA"],
@@ -139,7 +141,7 @@ export default function PricingTeaser() {
                   ))}
                 </ul>
                 <Link
-                  href={`/registro?plan=${encodeURIComponent(p.codigo)}&periodo=${periodo}`}
+                  href={`/comprar?plan=${encodeURIComponent(p.codigo)}&periodo=${periodo}`}
                   aria-label={`Comprar plan ${p.nombre} ${periodo}`}
                   className={cn(
                     "group mt-8 inline-flex h-11 items-center justify-between rounded-full pl-5 pr-1.5 text-sm font-bold transition-colors",
@@ -163,7 +165,7 @@ export default function PricingTeaser() {
             Comparar todos los planes y módulos →
           </Link>
           <Link href="/registro" className="text-sm font-semibold text-brand-gray-500 underline-offset-4 hover:text-brand-gray-900 hover:underline">
-            Crear cuenta sin elegir plan
+            Probar gratis {PLAN_UNICO.pruebaDias} días, sin tarjeta
           </Link>
         </Reveal>
       </div>

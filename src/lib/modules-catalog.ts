@@ -94,6 +94,7 @@ const API_PREFIX_TO_MODULE: { prefix: string; modulo: ModuleCode }[] = [
   { prefix: "/api/admin", modulo: "admin" },
   { prefix: "/api/sri/emitir", modulo: "emitir" },
   { prefix: "/api/sri/pos", modulo: "pos" },
+  { prefix: "/api/sri/auditoria", modulo: "auditoria-ia" },
   { prefix: "/api/comercio", modulo: "ecommerce" },
   { prefix: "/api/inventario", modulo: "inventario" },
   { prefix: "/api/guias-remision", modulo: "guias-remision" },
