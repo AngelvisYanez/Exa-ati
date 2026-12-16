@@ -48,7 +48,7 @@ export async function iniciarPagoPlanUnico(input: {
   const transferencia = Boolean(input.referenciaBancaria);
   const bendo = !transferencia && input.metodo === "bendo";
   if (input.metodo === "transferencia" && !transferencia) throw new Error("Ingresa la referencia bancaria.");
-  const bendoConfig = bendo ? await getBendoConfig() : null;
+  const bendoConfig = bendo ? getBendoConfig() : null;
   if (bendo && !bendoConfig) throw new Error("El pago con tarjeta BENDO no está disponible.");
   if (!transferencia && !bendo && !config?.appUrl) throw new Error("El pago con tarjeta no está disponible.");
   const metodoCodigo = transferencia ? "TRANSFERENCIA" : bendo ? "BENDO" : "PAYPHONE";
@@ -207,8 +207,7 @@ export async function verificarPagoBendo(pagoId: string, datos: { transaccion?: 
   if (pago.estado === "aprobado" || !["pendiente", "preparado"].includes(pago.estado) || !pago.bendo_payment_link_id) {
     return { estado: pago.estado };
   }
-  // Un pago iniciado se confirma aunque luego desactiven el método.
-  const link = await getBendoPaymentLink(pago.bendo_payment_link_id, await getBendoConfig({ requireActive: false }));
+  const link = await getBendoPaymentLink(pago.bendo_payment_link_id);
   const confirmacion = bendoLinkConfirmsPaid(link);
   if (!confirmacion.pagado) return { estado: pago.estado };
   const resultado = await aprobarPagoPlanUnico(pagoId, {

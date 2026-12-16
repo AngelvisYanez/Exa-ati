@@ -4,7 +4,7 @@ import { bendoWebhookProofValid, getBendoConfig, parseBendoWebhook } from "@/ser
 import { verificarPagoBendo } from "@/services/billing/plan-unico";
 
 /**
- * Webhook BENDO / Geopagos (webhook_version V4), igual que exacontable:
+ * Webhook BENDO / Geopagos (webhook_version V4), igual que Business Bot Center:
  * - La URL lleva `pago` (id local) y `proof` = HMAC(BENDO_WEBHOOK_SECRET, pago), como Business Bot Center.
  * - El payload no trae firma: antes de aprobar se consulta GET /api/v4/payments/links/{id}.
  * - 200 cuando el evento quedó procesado o se ignora; otro código hace que Geopagos reintente.
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const proof = url.searchParams.get("proof") ?? "";
 
   try {
-    const cfg = await getBendoConfig({ requireActive: false });
+    const cfg = getBendoConfig();
     if (!cfg || !bendoWebhookProofValid(cfg.webhookSecret, pagoId, proof)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }

@@ -1,45 +1,16 @@
 /**
  * Cliente BENDO (Geopagos) — cobro con tarjeta mediante payment links.
- * Mismo modelo que exacontable (lib/bendo.ts):
- * - La configuración vive en metodos_pago (codigo BENDO): columna `config` (JSON), `es_sandbox` y `activo`.
- *   Se edita en Administración → Métodos de pago. BENDO_CLIENT_ID / BENDO_CLIENT_SECRET /
- *   BENDO_CHECKOUT_BASE_URL del entorno solo son respaldo.
+ * Igual que Business Bot Center: la configuración vive solo en variables de entorno del servidor.
+ *   BENDO_ENV=production|staging, BENDO_CLIENT_ID, BENDO_CLIENT_SECRET, BENDO_WEBHOOK_SECRET (propio de EXA ATI),
+ *   BENDO_CHECKOUT_BASE_URL (respaldo; obligatoria en production), BENDO_POINT_OF_SALE (opcional).
  * - token client_credentials → punto de venta → POST /api/v4/payments/links → checkout_url.
- * - El webhook V4 no trae firma: su URL lleva el id del pago y una prueba HMAC con BENDO_WEBHOOK_SECRET
- *   (propio de EXA ATI), y el pago siempre se confirma con GET del link.
+ * - El webhook V4 no trae firma: su URL lleva el id del pago y una prueba HMAC con BENDO_WEBHOOK_SECRET,
+ *   y el pago siempre se confirma con GET del link.
  */
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { db } from "@/services/sri-api/db";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const BENDO_CODIGO = "BENDO";
-export const SECRET_MASK = "********";
 const TIMEOUT_MS = 20_000;
-
-const ENV_DEFAULTS = {
-  sandbox: {
-    authUrl:
-      "https://idp.stg.geopagos.io/auth/realms/stg_c6c40b3b-9cb7-5adc-82a8-28cae4c2cfd4/protocol/openid-connect/token",
-    apiBase: "https://api.stg.geopagos.io",
-    checkoutBase: "https://bendo-checkout.preprod.geopagos.com/orders",
-  },
-  production: {
-    authUrl:
-      "https://idp.prd.geopagos.io/auth/realms/c6c40b3b-9cb7-5adc-82a8-28cae4c2cfd4/protocol/openid-connect/token",
-    apiBase: "https://api.geopagos.io",
-    checkoutBase: "",
-  },
-} as const;
-
-/** Lo que se guarda en metodos_pago.config para BENDO. */
-export interface BendoStoredConfig {
-  clientId?: string;
-  clientSecret?: string;
-  pointOfSale?: string;
-  authUrl?: string;
-  apiBaseUrl?: string;
-  checkoutBaseUrl?: string;
-  webhookSecret?: string;
-}
+const REALM = "c6c40b3b-9cb7-5adc-82a8-28cae4c2cfd4";
 
 export interface BendoConfig {
   isSandbox: boolean;
@@ -68,109 +39,36 @@ function trimSlash(v: string) {
   return v.replace(/\/+$/, "");
 }
 
-export function parseStoredConfig(raw: unknown): BendoStoredConfig {
-  if (!raw) return {};
-  if (typeof raw === "object") return raw as BendoStoredConfig;
-  try {
-    const parsed = JSON.parse(String(raw));
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-export function resolveBendoConfig(raw: unknown, isSandbox: boolean): BendoConfig {
-  const stored = parseStoredConfig(raw);
-  const defaults = isSandbox ? ENV_DEFAULTS.sandbox : ENV_DEFAULTS.production;
+/** Configuración desde el entorno. Sin credenciales o sin un secreto de webhook de 24+ caracteres: null. */
+export function getBendoConfig(): BendoConfig | null {
+  const clientId = clean(process.env.BENDO_CLIENT_ID);
+  const clientSecret = clean(process.env.BENDO_CLIENT_SECRET);
+  const webhookSecret = clean(process.env.BENDO_WEBHOOK_SECRET);
+  if (!clientId || !clientSecret || webhookSecret.length < 24) return null;
+  const production = clean(process.env.BENDO_ENV).toLowerCase() === "production";
   return {
-    isSandbox,
-    clientId: clean(stored.clientId) || clean(process.env.BENDO_CLIENT_ID),
-    clientSecret: clean(stored.clientSecret) || clean(process.env.BENDO_CLIENT_SECRET),
-    pointOfSale: clean(stored.pointOfSale),
-    authUrl: clean(stored.authUrl) || defaults.authUrl,
-    apiBase: trimSlash(clean(stored.apiBaseUrl) || defaults.apiBase),
-    checkoutBase: trimSlash(
-      clean(stored.checkoutBaseUrl) || clean(process.env.BENDO_CHECKOUT_BASE_URL) || defaults.checkoutBase,
-    ),
-    webhookSecret: clean(stored.webhookSecret),
+    isSandbox: !production,
+    clientId,
+    clientSecret,
+    webhookSecret,
+    pointOfSale: clean(process.env.BENDO_POINT_OF_SALE),
+    authUrl: production
+      ? `https://idp.prd.geopagos.io/auth/realms/${REALM}/protocol/openid-connect/token`
+      : `https://idp.stg.geopagos.io/auth/realms/stg_${REALM}/protocol/openid-connect/token`,
+    apiBase: production ? "https://api.geopagos.io" : "https://api.stg.geopagos.io",
+    checkoutBase: trimSlash(clean(process.env.BENDO_CHECKOUT_BASE_URL)
+      || (production ? "" : "https://bendo-checkout.preprod.geopagos.com/orders")),
   };
 }
 
-interface BendoRow { activo: boolean; es_sandbox: boolean; config: unknown }
-
-async function loadRow(): Promise<BendoRow | null> {
-  return db.queryOne<BendoRow>(
-    "SELECT activo, es_sandbox, config FROM metodos_pago WHERE codigo = $1",
-    [BENDO_CODIGO],
-  );
+export function isBendoConfigured(): boolean {
+  return getBendoConfig() !== null;
 }
 
-/** Secreto del webhook derivado del Client Secret (solo servidor) cuando no hay uno guardado. */
-export function deriveWebhookSecret(clientSecret: string) {
-  return createHash("sha256").update(`exa-ati:bendo-webhook:${clientSecret}`).digest("hex").slice(0, 48);
-}
-
-/** Credenciales completas del entorno: BENDO_CLIENT_ID, BENDO_CLIENT_SECRET y BENDO_ENV. */
-export function bendoFromEnv(): BendoConfig | null {
-  if (!clean(process.env.BENDO_CLIENT_ID) || !clean(process.env.BENDO_CLIENT_SECRET)) return null;
-  const sandbox = clean(process.env.BENDO_ENV).toLowerCase() !== "production";
-  const cfg = resolveBendoConfig({ pointOfSale: clean(process.env.BENDO_POINT_OF_SALE) }, sandbox);
-  return { ...cfg, webhookSecret: clean(process.env.BENDO_WEBHOOK_SECRET) || deriveWebhookSecret(cfg.clientSecret) };
-}
-
-/**
- * Configuración vigente:
- * - Si Administración guardó credenciales, manda la base (activo, sandbox y config).
- * - Si no, se usan las variables de entorno y el método queda disponible con ellas
- *   (BENDO_ENABLED=false lo apaga).
- * Con `requireActive` (por defecto) devuelve null si está desactivado o incompleto.
- */
-export async function getBendoConfig(options: { requireActive?: boolean } = {}): Promise<BendoConfig | null> {
-  const { requireActive = true } = options;
-  const row = await loadRow().catch(() => null);
-  const stored = parseStoredConfig(row?.config);
-  if (row && clean(stored.clientId) && clean(stored.clientSecret)) {
-    if (requireActive && !row.activo) return null;
-    const cfg = resolveBendoConfig(stored, row.es_sandbox !== false);
-    return { ...cfg, webhookSecret: cfg.webhookSecret || deriveWebhookSecret(cfg.clientSecret) };
-  }
-  if (requireActive && clean(process.env.BENDO_ENABLED).toLowerCase() === "false") return null;
-  return bendoFromEnv();
-}
-
-export async function isBendoConfigured(): Promise<boolean> {
-  return (await getBendoConfig()) !== null;
-}
-
-async function requireConfig(cfg?: BendoConfig | null): Promise<BendoConfig> {
-  const resolved = cfg ?? (await getBendoConfig());
+function requireConfig(cfg?: BendoConfig | null): BendoConfig {
+  const resolved = cfg ?? getBendoConfig();
   if (!resolved) throw new BendoError("El pago con tarjeta BENDO no está disponible.", 400);
   return resolved;
-}
-
-/** Oculta secretos antes de enviar la configuración al navegador. */
-export function maskBendoConfig(raw: unknown) {
-  const { webhookSecret: _omit, ...rest } = parseStoredConfig(raw);
-  void _omit;
-  return { ...rest, clientSecret: rest.clientSecret ? SECRET_MASK : "" };
-}
-
-/**
- * Combina lo que llega del panel con lo guardado: conserva clientSecret si llega vacío o
- * enmascarado y nunca permite que el cliente fije webhookSecret.
- */
-export function mergeBendoConfig(existingRaw: unknown, incoming: BendoStoredConfig): BendoStoredConfig {
-  const existing = parseStoredConfig(existingRaw);
-  const secret = clean(incoming.clientSecret);
-  return {
-    clientId: clean(incoming.clientId),
-    clientSecret: !secret || secret === SECRET_MASK ? existing.clientSecret : secret,
-    pointOfSale: clean(incoming.pointOfSale),
-    checkoutBaseUrl: trimSlash(clean(incoming.checkoutBaseUrl)),
-    authUrl: clean(incoming.authUrl) || undefined,
-    apiBaseUrl: clean(incoming.apiBaseUrl) || undefined,
-    webhookSecret: existing.webhookSecret || randomBytes(24).toString("hex"),
-  };
 }
 
 async function http(url: string, init: RequestInit): Promise<{ status: number; body: Json | Json[] | null }> {
@@ -305,7 +203,7 @@ export function bendoLinkPayload(input: {
 export async function createBendoPaymentLink(input: {
   pagoId: string; appUrl: string; subtotalCentavos: number; ivaCentavos: number; descripcion: string;
 }, config?: BendoConfig | null): Promise<{ paymentLinkId: string; checkoutUrl: string }> {
-  const cfg = await requireConfig(config);
+  const cfg = requireConfig(config);
   if (!input.appUrl.startsWith("https://")) {
     throw new BendoError("La URL pública de la app debe usar HTTPS para recibir el webhook de BENDO.", 400);
   }
@@ -330,7 +228,7 @@ export async function createBendoPaymentLink(input: {
 
 /** GET /api/v4/payments/links/{id} */
 export async function getBendoPaymentLink(linkId: string, config?: BendoConfig | null): Promise<Json> {
-  const cfg = await requireConfig(config);
+  const cfg = requireConfig(config);
   const token = await getBendoAccessToken(cfg);
   const { status, body } = await http(`${cfg.apiBase}/api/v4/payments/links/${encodeURIComponent(linkId)}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
