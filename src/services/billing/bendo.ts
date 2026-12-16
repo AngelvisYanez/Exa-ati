@@ -5,10 +5,10 @@
  *   Se edita en Administración → Métodos de pago. BENDO_CLIENT_ID / BENDO_CLIENT_SECRET /
  *   BENDO_CHECKOUT_BASE_URL del entorno solo son respaldo.
  * - token client_credentials → punto de venta → POST /api/v4/payments/links → checkout_url.
- * - El webhook V4 no trae firma: su URL lleva el id del pago y un secreto generado por el servidor,
- *   y el pago siempre se confirma con GET del link.
+ * - El webhook V4 no trae firma: su URL lleva el id del pago y una prueba HMAC con BENDO_WEBHOOK_SECRET
+ *   (propio de EXA ATI), y el pago siempre se confirma con GET del link.
  */
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "@/services/sri-api/db";
 
 export const BENDO_CODIGO = "BENDO";
@@ -267,8 +267,21 @@ export function extractCheckoutUrl(body: Json, linkId: string, checkoutBase: str
   return template.test(checkoutBase) ? checkoutBase.replace(template, `/${id}`) : `${checkoutBase}/${id}`;
 }
 
+/** Prueba por pago (HMAC), como Business Bot Center: el secreto nunca viaja en la URL. */
+export function bendoWebhookProof(secret: string, pagoId: string) {
+  return createHmac("sha256", secret).update(pagoId).digest("hex");
+}
+
+export function bendoWebhookProofValid(secret: string, pagoId: string, proof: string) {
+  if (!secret || !pagoId || !proof) return false;
+  const expected = Buffer.from(bendoWebhookProof(secret, pagoId));
+  const received = Buffer.from(proof);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
 export function bendoWebhookUrl(appUrl: string, pagoId: string, cfg: BendoConfig) {
-  return `${trimSlash(appUrl)}/api/billing/bendo/webhook?pago=${encodeURIComponent(pagoId)}&secret=${encodeURIComponent(cfg.webhookSecret)}`;
+  const query = new URLSearchParams({ pago: pagoId, proof: bendoWebhookProof(cfg.webhookSecret, pagoId) });
+  return `${trimSlash(appUrl)}/api/billing/bendo/webhook?${query}`;
 }
 
 /** Cuerpo del link: IVA desglosado en `taxes` para que BENDO cobre exactamente el total. */

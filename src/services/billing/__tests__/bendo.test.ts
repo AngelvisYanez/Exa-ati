@@ -5,7 +5,7 @@ vi.mock("@/services/sri-api/db", () => ({ db: { queryOne: vi.fn(), query: vi.fn(
 import { db } from "@/services/sri-api/db";
 import {
   SECRET_MASK, bendoLinkConfirmsPaid, bendoLinkPayload, bendoWebhookUrl, extractCheckoutUrl, extractPaymentLinkId,
-  deriveWebhookSecret, getBendoConfig, maskBendoConfig, mergeBendoConfig, parseBendoWebhook, resolveBendoConfig,
+  bendoWebhookProof, bendoWebhookProofValid, deriveWebhookSecret, getBendoConfig, maskBendoConfig, mergeBendoConfig, parseBendoWebhook, resolveBendoConfig,
 } from "../bendo";
 
 afterEach(() => {
@@ -75,7 +75,11 @@ describe("link de pago", () => {
   it("desglosa el IVA en taxes y arma el webhook con pago y secreto", () => {
     const cfg = resolveBendoConfig({ clientId: "id", clientSecret: "s", webhookSecret: "abc" }, true);
     const webhookUrl = bendoWebhookUrl("https://ati.example.com/", "p-1", cfg);
-    expect(webhookUrl).toBe("https://ati.example.com/api/billing/bendo/webhook?pago=p-1&secret=abc");
+    expect(webhookUrl).toBe(`https://ati.example.com/api/billing/bendo/webhook?pago=p-1&proof=${bendoWebhookProof("abc", "p-1")}`);
+    expect(webhookUrl).not.toContain("abc&");
+    expect(bendoWebhookProofValid("abc", "p-1", bendoWebhookProof("abc", "p-1"))).toBe(true);
+    expect(bendoWebhookProofValid("abc", "p-2", bendoWebhookProof("abc", "p-1"))).toBe(false);
+    expect(bendoWebhookProofValid("otro", "p-1", bendoWebhookProof("abc", "p-1"))).toBe(false);
     expect(bendoLinkPayload({ subtotalCentavos: 990, ivaCentavos: 149, descripcion: "ATI", pointOfSale: "pos", webhookUrl }))
       .toMatchObject({
         items: [{ unit_price: 9.9, quantity: 1, description: "ATI" }],

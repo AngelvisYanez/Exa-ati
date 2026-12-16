@@ -1,12 +1,11 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/services/sri-api/db";
-import { getBendoConfig, parseBendoWebhook } from "@/services/billing/bendo";
+import { bendoWebhookProofValid, getBendoConfig, parseBendoWebhook } from "@/services/billing/bendo";
 import { verificarPagoBendo } from "@/services/billing/plan-unico";
 
 /**
  * Webhook BENDO / Geopagos (webhook_version V4), igual que exacontable:
- * - La URL lleva `pago` (id local) y `secret` (generado al guardar la configuración).
+ * - La URL lleva `pago` (id local) y `proof` = HMAC(BENDO_WEBHOOK_SECRET, pago), como Business Bot Center.
  * - El payload no trae firma: antes de aprobar se consulta GET /api/v4/payments/links/{id}.
  * - 200 cuando el evento quedó procesado o se ignora; otro código hace que Geopagos reintente.
  * - Idempotente: la aprobación no repite y los eventos se registran por transaction_id.
@@ -15,20 +14,14 @@ function ok(detail: string) {
   return NextResponse.json({ received: true, detail });
 }
 
-function safeEqual(a: string, b: string) {
-  const ba = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ba.length === bb.length && timingSafeEqual(ba, bb);
-}
-
 export async function POST(req: Request) {
   const url = new URL(req.url);
   const pagoId = url.searchParams.get("pago") ?? "";
-  const secret = url.searchParams.get("secret") ?? "";
+  const proof = url.searchParams.get("proof") ?? "";
 
   try {
     const cfg = await getBendoConfig({ requireActive: false });
-    if (!cfg || !secret || !safeEqual(secret, cfg.webhookSecret)) {
+    if (!cfg || !bendoWebhookProofValid(cfg.webhookSecret, pagoId, proof)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
