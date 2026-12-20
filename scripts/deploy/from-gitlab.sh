@@ -120,9 +120,13 @@ backup_current() {
 }
 
 set_release_sha_env() {
-  local envf="$ROOT/env/production.env"
+  local envf="$ROOT/env/production.env" active_env
   if [[ ! -f "$envf" ]]; then
     echo "Falta production.env." >&2
+    exit 1
+  fi
+  if ! active_env="$(readlink -e "$ROOT/env/active.env")" || [[ "$active_env" -ef "$envf" ]]; then
+    echo "El servicio requiere un snapshot activo separado de production.env." >&2
     exit 1
   fi
   if ! grep -q '^EXA_ATI_RELEASE_SHA=' "$envf"; then
@@ -170,22 +174,11 @@ EOF
   chmod 600 "$APPROVAL"
 }
 
-drop_caches_if_needed() {
-  local free_bytes
-  free_bytes="$("$NODE" -e 'console.log(require("node:os").freemem())')"
-  if [[ "$free_bytes" -lt $((3 * 1024 * 1024 * 1024)) ]]; then
-    sync
-    echo 3 >/proc/sys/vm/drop_caches || true
-  fi
-}
-
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 prepare_release
 bootstrap_deploy_js
-backup_current
 set_release_sha_env
-drop_caches_if_needed
 
 echo "$(ts) validate"
 "$NODE" "$DEPLOY_JS" validate --mode "$MODE" --sha "$SHA"
@@ -199,6 +192,7 @@ DEPLOY_JS="$RELEASE/scripts/deploy/deploy.mjs"
 install -m 0755 "$RELEASE/scripts/deploy/from-gitlab.sh" "$BIN_DIR/from-gitlab.sh"
 install -m 0644 "$RELEASE/scripts/deploy/deploy.mjs" "$BIN_DIR/deploy.mjs"
 
+backup_current
 write_approval
 echo "$(ts) activate"
 "$NODE" "$DEPLOY_JS" activate --mode "$MODE" --sha "$SHA" --approval "$APPROVAL"

@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
     qualities: [100, 70, 75],
   },
   turbopack: {},
+  ...(process.env.EXA_ATI_PLESK_BUILD === "1" && {
+    experimental: {
+      cpus: 1,
+      webpackBuildWorker: true,
+      webpackMemoryOptimizations: true,
+    },
+  }),
   // PayPhone Botón de Pago valida el dominio vía Referer
   async headers() {
     return [

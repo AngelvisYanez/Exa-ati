@@ -74,7 +74,9 @@ Si ya existe producción, conservar su base y datos. Una actualización ordinari
 
 Clonar el repositorio autorizado en /opt/exa-ati/releases/<sha> y hacer checkout separado del SHA. Comprobar clon limpio antes de introducir artefactos y enlaces. Nunca compilar sobre la release activa.
 
-Construir una vez por SHA con npm ci y npm run build, versión Node soportada y variables públicas correctas para producción: Next.js puede incrustarlas en el build. No promover un build con configuración pública de pruebas. No imprimir secretos en logs. Con menos de 3 GiB disponibles, no compilar en el servidor compartido; preparar un artefacto compatible y verificar procedencia, SHA y checksum.
+Construir una vez por SHA con `npm ci` y `npm run build`, versión Node soportada y variables públicas correctas para producción. Next.js puede incrustarlas en el build. No promover un build con configuración pública de pruebas. No imprimir secretos en logs.
+
+En Plesk se requieren al menos 2560 MiB disponibles al iniciar el build. El script limita cada fase de preparación y compilación a 2304 MiB de RAM mediante un scope de systemd, con swap deshabilitado para ese scope y un límite de 1792 MiB para el heap antiguo de V8. Next.js usa un solo worker para generar páginas y activa las optimizaciones de memoria de Webpack. Si falta memoria o el build alcanza su límite y falla, preparar un artefacto compatible en otro entorno y verificar procedencia, SHA y checksum.
 
 Exigir salida de build cero, .next/BUILD_ID y manifiesto con SHA, Node, checksum y resultado. node_modules/next no demuestra un build terminado. Un archivo de salida de un intento anterior no demuestra éxito del actual. El checksum del manifiesto (`artifactHash`) cubre el artefacto de runtime: `BUILD_ID`, `package-lock.json`, `.next/standalone` y `.next/static`; no incluye intermediarios de webpack (cache, diagnostics, trace, types). Si el `package-lock.json` coincide con la release activa, el build puede reutilizar su `node_modules` y registrar `deps=reuse` en el log/manifiesto.
 
@@ -97,6 +99,12 @@ node scripts/deploy/deploy.mjs status --mode production --sha <sha>
 
 build es síncrono: para ejecutarlo en segundo plano usar una sesión del operador con log protegido y conservar el código real. No anuncia éxito antes de terminar. Rechaza una release activa, artefactos previos o un manifiesto existente; un fallo requiere investigar y preparar una release limpia durante una intervención controlada, no recompilar a ciegas. El manifiesto protegido guarda SHA, modo, huellas de configuración y artefacto (runtime), modo de deps (`reuse`|`npm-ci`) y versión Node. Emite marcas de tiempo de progreso (deps, next-build, artifact-hash) hacia la salida del proceso para seguimiento en CI. No editarlo para superar una validación. Cambiar configuración después del build invalida su evidencia.
 
+### Retención de despliegue
+
+- Al terminar cada intento de compilación, retirar `.next/cache/webpack`, `.next/cache/swc` y `/opt/exa-ati/shared/npm-cache`. Conservar las cachés del servidor standalone, los artefactos de ejecución y los logs de compilación. Si la limpieza queda incompleta, revisar el aviso en la salida del despliegue.
+- Después de una activación técnicamente verificada, aplicar la retención bajo el mismo bloqueo. Conservar la release activa, sus dos predecesoras verificadas y las releases reemplazadas hace menos de siete días. Retirar solo releases anteriores de esa cadena comprobada y los respaldos de CI asociados que consten en su registro de activación. Las releases pendientes, los respaldos sin asociación comprobada y los intentos que aún requieren recuperación se revisan por separado. Conservar los manifiestos, los registros y los snapshots de entorno.
+- En una actualización ordinaria, CI guarda únicamente el estado necesario para rollback después de compilar y antes de activar. La retención se limita a EXA-ATI y excluye los respaldos de Plesk, las bases de datos y los datos persistentes. Los respaldos de un primer corte o una migración siguen su propio procedimiento.
+
 Para activate, el JSON de aprobación debe incluir sha, mode, previousSha, backupReference, backupVerified=true, rollbackCompatible=true, productionGateVerified=true y expiresAt como fecha ISO futura a menos de 24 horas. El operador crea esa evidencia solo tras comprobar respaldo, compatibilidad y compuerta; el script valida la declaración, no demuestra por sí mismo la existencia o restaurabilidad del respaldo. Ver scripts/deploy/approval.example.json. En CI, `scripts/deploy/from-gitlab.sh` genera esa evidencia solo después de crear un respaldo real bajo `/opt/exa-ati/private/ci-backup-*`.
 
 El script conserva snapshots de entorno con permisos y propietario, reemplaza los enlaces individualmente de forma atómica y restaura ambos si falla la activación o la verificación técnica. No existe una transacción atómica conjunta de los dos enlaces: el bloqueo serializa despliegues y el reinicio se hace después de ambos reemplazos. Los registros protegidos quedan en shared/logs. No eliminar snapshots mientras una release pueda necesitarlos.
@@ -107,7 +115,7 @@ El resultado TECHNICAL_CHECKS_OK deja pendientes la sesión legítima, las integ
 
 Cada push a `main` en https://gitlab.com/exacontable1/exa-ati.git dispara `.gitlab-ci.yml` → job `deploy_production`, que por SSH ejecuta `/opt/exa-ati/bin/from-gitlab.sh <CI_COMMIT_SHA>` en Plesk.
 
-Flujo remoto: respaldo de enlaces/estado → clone limpio del SHA desde GitLab → fija `EXA_ATI_RELEASE_SHA` → `deploy.mjs validate` → `build` → approval con respaldo real → `activate` → `status`. No ejecuta migraciones ni toca otros servicios.
+Flujo remoto: clone limpio del SHA desde GitLab → confirma que `active.env` apunta a un snapshot independiente → fija `EXA_ATI_RELEASE_SHA` → `deploy.mjs validate` → `build` y limpieza de cachés → respaldo de enlaces y estado → approval → `activate` y retención → `status`. No ejecuta migraciones ni toca otros servicios.
 
 Variables CI protegidas y enmascaradas (rama `main` protected):
 

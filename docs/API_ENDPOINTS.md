@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**161 rutas; 255 operaciones HTTP declaradas.**
+**166 rutas; 262 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -19,6 +19,7 @@
 | GET, PUT, DELETE | `/api/admin/metodos-pago/:codigo` | [route.ts](../src/app/api/admin/metodos-pago/%5Bcodigo%5D/route.ts) |
 | GET, POST | `/api/admin/metodos-pago/cuentas` | [route.ts](../src/app/api/admin/metodos-pago/cuentas/route.ts) |
 | PUT, DELETE | `/api/admin/metodos-pago/cuentas/:id` | [route.ts](../src/app/api/admin/metodos-pago/cuentas/%5Bid%5D/route.ts) |
+| GET, POST | `/api/admin/metodos-pago/transferencias` | [route.ts](../src/app/api/admin/metodos-pago/transferencias/route.ts) |
 | GET | `/api/admin/modulos` | [route.ts](../src/app/api/admin/modulos/route.ts) |
 | GET, POST | `/api/admin/planes` | [route.ts](../src/app/api/admin/planes/route.ts) |
 | GET, PUT, DELETE | `/api/admin/planes/:codigo` | [route.ts](../src/app/api/admin/planes/%5Bcodigo%5D/route.ts) |
@@ -53,7 +54,11 @@
 
 | Métodos | Ruta | Implementación |
 |---|---|---|
+| GET | `/api/billing/bendo/status` | [route.ts](../src/app/api/billing/bendo/status/route.ts) |
+| POST | `/api/billing/bendo/webhook` | [route.ts](../src/app/api/billing/bendo/webhook/route.ts) |
 | GET | `/api/billing/cuentas-bancarias` | [route.ts](../src/app/api/billing/cuentas-bancarias/route.ts) |
+| GET, POST | `/api/billing/empresas` | [route.ts](../src/app/api/billing/empresas/route.ts) |
+| POST | `/api/billing/equipo` | [route.ts](../src/app/api/billing/equipo/route.ts) |
 | GET | `/api/billing/payphone/callback` | [route.ts](../src/app/api/billing/payphone/callback/route.ts) |
 | POST | `/api/billing/payphone/confirm` | [route.ts](../src/app/api/billing/payphone/confirm/route.ts) |
 | POST | `/api/billing/payphone/notify` | [route.ts](../src/app/api/billing/payphone/notify/route.ts) |

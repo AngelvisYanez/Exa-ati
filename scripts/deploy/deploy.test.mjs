@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseEnv, validateEnv, healthy, healthyHttp, withLock, activationTransaction, createDeployer, main, isAuthorizedRepo, AUTHORIZED_REPOS, artifactHash } from './deploy.mjs';
+import { parseEnv, validateEnv, healthy, healthyHttp, withLock, activationTransaction, createDeployer, main, isAuthorizedRepo, AUTHORIZED_REPOS, artifactHash, validateBuildMemory, cleanBuildCaches, retainProductionHistory } from './deploy.mjs';
 const sha = 'a'.repeat(40);
 const testDB = { DATABASE_URL: 'postgresql://user:pass@test-pooler.neon.tech/db', DIRECT_DATABASE_URL: 'postgresql://user:pass@test.neon.tech/db' };
 function production() {
@@ -41,6 +41,13 @@ test('parser rejects ambiguous input without disclosing values', () => {
   for (const raw of ['TOKEN=private-value\nTOKEN=other', 'TOKEN="private-value', 'TOKEN=private value'])
     assert.throws(() => parseEnv(raw), error => !error.message.includes('private-value'));
   assert.equal(parseEnv("# comment\nTOKEN='literal$dollar'\n").TOKEN, 'literal$dollar');
+});
+test('build memory gate accepts the Plesk budget and rejects values below it', () => {
+  const mib = 1024 ** 2;
+  assert.equal(validateBuildMemory(2695 * mib), 2695);
+  assert.equal(validateBuildMemory(2560 * mib), 2560);
+  assert.throws(() => validateBuildMemory(2560 * mib - 1), /2559 MiB disponibles/);
+  assert.throws(() => validateBuildMemory(NaN), /medir la memoria/);
 });
 test('health requires healthy JSON and database ok', () => {
   assert.equal(healthy('{"status":"healthy","checks":{"database":"ok"}}'), true);
@@ -158,4 +165,65 @@ test('artifactHash rejects missing runtime trees', () => {
     fs.writeFileSync(path.join(dir, 'package-lock.json'), '{}');
     assert.throws(() => artifactHash(dir), /standalone|static/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('build cleanup only removes webpack, swc and the dedicated npm cache', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'exa-cache-')));
+  const npmCache = path.join(dir, 'shared', 'npm-cache');
+  const kept = ['.next/cache/images', '.next/standalone/.next/cache', '.next/static', 'shared/tmp', 'node_modules'];
+  const removed = ['.next/cache/webpack', '.next/cache/swc', 'shared/npm-cache'];
+  try {
+    for (const name of [...kept, ...removed]) fs.mkdirSync(path.join(dir, name), { recursive: true });
+    assert.equal(cleanBuildCaches(dir, npmCache), true);
+    for (const name of kept) assert.equal(fs.existsSync(path.join(dir, name)), true, name);
+    for (const name of removed) assert.equal(fs.existsSync(path.join(dir, name)), false, name);
+    fs.symlinkSync(path.join(dir, 'shared', 'tmp'), npmCache, 'junction');
+    assert.equal(cleanBuildCaches(dir, npmCache), false);
+    assert.equal(fs.existsSync(path.join(dir, 'shared', 'tmp')), true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('production retention keeps rollback, recent and unresolved releases and removes only linked older CI backups', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'exa-retention-')));
+  const logs = path.join(root, 'shared', 'logs');
+  const now = Date.parse('2026-12-19T16:00:00Z');
+  const shas = Array.from('abcdef123', value => value.repeat(40));
+  const releaseDir = sha => path.join(root, 'releases', sha);
+  const backupDir = sha => path.join(root, 'private', `ci-backup-20261201T000000Z-${sha.slice(0, 12)}`);
+  const [active, rollback, olderRollback, recent, retired, unresolved, legacy, , pending] = shas;
+  try {
+    fs.mkdirSync(logs, { recursive: true });
+    for (const sha of shas) {
+      const standalone = path.join(releaseDir(sha), '.next', 'standalone');
+      fs.mkdirSync(standalone, { recursive: true });
+      fs.writeFileSync(path.join(standalone, 'server.js'), 'fixture');
+      fs.mkdirSync(backupDir(sha), { recursive: true });
+    }
+    fs.symlinkSync(releaseDir(active), path.join(root, 'current'), 'junction');
+    for (const [i, age] of [0, 1, 2, 9, 10, 11, 12].entries()) {
+      const sha = shas[i];
+      const previousSha = shas[i + 1];
+      const backupReference = backupDir(sha);
+      if (sha !== legacy) fs.writeFileSync(path.join(backupReference, 'approval.json'), JSON.stringify({ sha, previousSha, backupReference }));
+      fs.writeFileSync(path.join(logs, `deploy-${i}.json`), JSON.stringify({
+        sha, previousSha, backupReference, mode: 'production', result: 'TECHNICAL_CHECKS_OK',
+        finished: new Date(now - age * 86_400_000).toISOString(),
+      }));
+    }
+    fs.writeFileSync(path.join(logs, 'deploy-a.json'), JSON.stringify({
+      mode: 'production', sha: pending, previousSha: unresolved, result: 'FAILED', rollback: 'FAILED_REQUIRES_OPERATOR',
+    }));
+
+    assert.throws(() => retainProductionHistory(root, retired, now), /activa cambió/);
+    assert.deepEqual(retainProductionHistory(root, active, now), { releases: 2, backups: 1 });
+    for (const sha of [active, rollback, olderRollback, recent, unresolved, pending]) {
+      assert.equal(fs.existsSync(releaseDir(sha)), true, sha);
+      assert.equal(fs.existsSync(backupDir(sha)), true, sha);
+    }
+    assert.equal(fs.existsSync(releaseDir(retired)), false);
+    assert.equal(fs.existsSync(releaseDir(legacy)), false);
+    assert.equal(fs.existsSync(backupDir(retired)), false);
+    assert.equal(fs.existsSync(backupDir(legacy)), true);
+    assert.deepEqual(retainProductionHistory(root, active, now), { releases: 0, backups: 0 });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

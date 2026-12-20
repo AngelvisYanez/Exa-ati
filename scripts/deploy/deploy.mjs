@@ -15,10 +15,23 @@ export const AUTHORIZED_REPOS = Object.freeze([
 const NODE = '/opt/plesk/node/26/bin/node';
 const APP = 'https://ati.exacontable.com';
 const SHA = /^[a-f0-9]{40}$/;
+const MIB = 1024 ** 2;
+const BUILD_MEMORY_MAX_MIB = 2304;
+const BUILD_MIN_AVAILABLE_MIB = BUILD_MEMORY_MAX_MIB + 256;
+const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const CI_BACKUP = /^ci-backup-\d{8}T\d{6}Z-[a-f0-9]{12}$/;
 const hash = data => createHash('sha256').update(data).digest('hex');
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
 const normalizeHost = host => host.toLowerCase().replace('-pooler.', '.');
 const progress = message => console.log(`${new Date().toISOString()} ${message}`);
+
+export function validateBuildMemory(availableBytes) {
+  assert(Number.isFinite(availableBytes) && availableBytes >= 0, 'No se pudo medir la memoria disponible.');
+  const availableMiB = Math.floor(availableBytes / MIB);
+  assert(availableMiB >= BUILD_MIN_AVAILABLE_MIB,
+    `Build bloqueado: ${availableMiB} MiB disponibles; se requieren ${BUILD_MIN_AVAILABLE_MIB} MiB.`);
+  return availableMiB;
+}
 
 function updateHashFromFile(digest, filePath) {
   const fd = fs.openSync(filePath, 'r');
@@ -150,6 +163,84 @@ export function withLock(root, action) {
   } finally { fs.rmSync(lock, { recursive: true }); }
 }
 
+function removeOwnedDirectory(dir) {
+  const entry = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!entry) return false;
+  assert(entry.isDirectory() && fs.realpathSync(dir) === dir, 'Limpieza omitida: directorio no canónico.');
+  if (process.platform === 'linux') {
+    const mounts = fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\n').map(line => line.split(' ')[4]);
+    assert(!mounts.some(mount => mount === dir || mount?.startsWith(dir + '/')), 'Limpieza omitida: directorio con montajes.');
+  }
+  fs.rmSync(dir, { recursive: true });
+  return true;
+}
+
+export function cleanBuildCaches(dir, npmCache) {
+  let complete = true;
+  for (const item of [path.join(dir, '.next', 'cache', 'webpack'), path.join(dir, '.next', 'cache', 'swc'), npmCache]) {
+    try { removeOwnedDirectory(item); }
+    catch { complete = false; }
+  }
+  return complete;
+}
+
+export function retainProductionHistory(root, activeSha, now = Date.now()) {
+  const releases = path.join(root, 'releases');
+  assert(SHA.test(activeSha) && fs.realpathSync(path.join(root, 'current')) === path.join(releases, activeSha),
+    'Retención omitida: la release activa cambió.');
+  const logs = path.join(root, 'shared', 'logs');
+  assert(fs.realpathSync(logs) === logs, 'Retención omitida: directorio de registros no canónico.');
+  const history = fs.readdirSync(logs, { withFileTypes: true })
+    .filter(entry => entry.isFile() && /^deploy-[a-f0-9-]+\.json$/.test(entry.name))
+    .map(entry => JSON.parse(fs.readFileSync(path.join(logs, entry.name), 'utf8')))
+    .filter(entry => entry.mode === 'production');
+  const protectedShas = new Set(history
+    .filter(entry => entry.result === 'ACTIVATING' || entry.rollback === 'FAILED_REQUIRES_OPERATOR')
+    .flatMap(entry => [entry.sha, entry.previousSha]));
+  const successes = history
+    .filter(entry => entry.result === 'TECHNICAL_CHECKS_OK' && SHA.test(entry.sha) && SHA.test(entry.previousSha))
+    .map(entry => ({ ...entry, time: Date.parse(entry.finished) }))
+    .filter(entry => entry.time <= now)
+    .sort((a, b) => b.time - a.time);
+
+  const chain = [];
+  const visited = new Set();
+  let sha = activeSha;
+  let before = now + 1;
+  for (;;) {
+    const entry = successes.find(item => item.sha === sha && item.time < before);
+    if (!entry || visited.has(sha)) break;
+    visited.add(sha);
+    chain.push(entry);
+    sha = entry.previousSha;
+    before = entry.time;
+  }
+
+  const removed = { releases: 0, backups: 0 };
+  if (chain.length < 4) return removed;
+  for (const entry of chain.slice(0, 3)) {
+    const dir = path.join(releases, entry.sha);
+    assert(fs.realpathSync(dir) === dir && fs.statSync(path.join(dir, '.next', 'standalone', 'server.js')).isFile(),
+      'Retención omitida: falta una release de recuperación.');
+  }
+  for (let i = 3; i < chain.length; i++) {
+    const { sha, backupReference } = chain[i];
+    if (protectedShas.has(sha) || successes.find(entry => entry.sha === sha).time !== chain[i].time ||
+        chain[i - 1].time > now - RETENTION_MS) continue;
+    if (removeOwnedDirectory(path.join(releases, sha))) removed.releases++;
+    if (typeof backupReference !== 'string' || !CI_BACKUP.test(path.basename(backupReference)) ||
+        backupReference !== path.join(root, 'private', path.basename(backupReference)) ||
+        !backupReference.endsWith('-' + sha.slice(0, 12))) continue;
+    const approvalPath = path.join(backupReference, 'approval.json');
+    if (!fs.lstatSync(approvalPath, { throwIfNoEntry: false })?.isFile() ||
+        fs.realpathSync(approvalPath) !== approvalPath) continue;
+    const approval = JSON.parse(fs.readFileSync(approvalPath, 'utf8'));
+    if (approval.sha === sha && approval.previousSha === chain[i].previousSha && approval.backupReference === backupReference &&
+        removeOwnedDirectory(backupReference)) removed.backups++;
+  }
+  return removed;
+}
+
 // A failed recovery must never be reported as a successful deployment.
 export function activationTransaction({ activate, verify, restore, verifyRestored, evidence }) {
   try {
@@ -237,19 +328,19 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
       assert(!fs.existsSync(path.join(dir, '.next')), 'La release ya tiene artefactos; no se reconstruye ni reutiliza un build incompleto.');
       assert(!fs.existsSync(manifestPath(args.sha)), 'Ya existe evidencia de un build para este SHA.');
       run('/usr/sbin/runuser', ['-u', 'exaati', '--', '/usr/bin/test', '-w', dir]);
-      const available = Number(run(NODE, ['-e', 'console.log(require("node:os").freemem())']));
-      assert(available >= 3 * 1024 ** 3, 'Menos de 3 GiB disponibles: build bloqueado.');
+      const available = validateBuildMemory(Number(run(NODE, ['-e', 'console.log(require("node:os").freemem())'])));
+      progress(`build memory available=${available}MiB max=${BUILD_MEMORY_MAX_MIB}MiB`);
       const nodeVersion = run(NODE, ['--version']);
       const npm = '/opt/plesk/node/26/bin/npm';
       const npmCache = file('shared', 'npm-cache');
-      fs.mkdirSync(npmCache, { recursive: true });
-      try { run('chown', ['-R', 'exaati:psacln', npmCache]); } catch { /* best-effort on non-Plesk fixtures */ }
       const buildEnv = {
         PATH: '/opt/plesk/node/26/bin:/usr/bin:/bin',
         HOME: file('shared', 'tmp'),
         XDG_CACHE_HOME: file('shared', 'tmp', '.cache'),
-        npm_config_cache: npmCache,
         ...values,
+        npm_config_cache: npmCache,
+        EXA_ATI_PLESK_BUILD: '1',
+        NODE_OPTIONS: [values.NODE_OPTIONS, '--max-old-space-size=1792'].filter(Boolean).join(' '),
         NEXT_TELEMETRY_DISABLED: '1',
         PUPPETEER_SKIP_DOWNLOAD: '1',
         PUPPETEER_EXECUTABLE_PATH: '/usr/bin/google-chrome',
@@ -258,15 +349,23 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
       fs.mkdirSync(file('shared', 'tmp'), { recursive: true });
       const log = fs.openSync(file('shared', 'logs', `build-${args.sha}.log`), 'wx', 0o600);
       try {
-        const options = { cwd: dir, env: buildEnv, stdio: ['ignore', log, log], timeout: 20 * 60 * 1000 };
+        fs.mkdirSync(npmCache, { recursive: true });
+        assert(fs.realpathSync(npmCache) === npmCache, 'La caché de npm debe ser un directorio real de EXA-ATI.');
+        run('chown', ['exaati:psacln', npmCache]);
+        const options = { cwd: dir, env: buildEnv, stdio: ['ignore', log, log], timeout: 21 * 60 * 1000 };
+        const buildStep = (command, args) => run('/usr/bin/systemd-run', [
+          '--scope', '--quiet', '--description=Build de EXA-ATI',
+          `--property=MemoryMax=${BUILD_MEMORY_MAX_MIB}M`, '--property=MemorySwapMax=0',
+          '--property=RuntimeMaxSec=20min', '/usr/sbin/runuser', '-u', 'exaati', '--', command, ...args,
+        ], options);
         let depsMode = 'npm-ci';
         const donor = findNodeModulesDonor(dir);
         if (donor) {
           progress(`build deps=reuse from ${path.basename(donor)}`);
           try {
-            run('/usr/sbin/runuser', ['-u', 'exaati', '--', 'cp', '-a', path.join(donor, 'node_modules'), dir], options);
+            buildStep('cp', ['-a', path.join(donor, 'node_modules'), dir]);
             // Refresh generated Prisma client when schema changed without lockfile churn.
-            run('/usr/sbin/runuser', ['-u', 'exaati', '--', npm, 'run', 'postinstall'], options);
+            buildStep(npm, ['run', 'postinstall']);
             depsMode = 'reuse';
             fs.writeSync(log, `\ndeps=reuse donor=${path.basename(donor)}\n`);
           } catch {
@@ -279,15 +378,15 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
           progress('build deps=npm-ci');
           fs.writeSync(log, '\ndeps=npm-ci\n');
           // production.env sets NODE_ENV=production; still need build-time devDependencies (e.g. @tailwindcss/postcss).
-          run('/usr/sbin/runuser', ['-u', 'exaati', '--', npm, 'ci', '--include=dev', '--prefer-offline'], options);
+          buildStep(npm, ['ci', '--include=dev', '--prefer-offline']);
         }
         progress('build next-build start');
-        run('/usr/sbin/runuser', ['-u', 'exaati', '--', npm, 'run', 'build'], options);
+        buildStep(npm, ['run', 'build']);
         progress('build next-build done');
         const standalone = path.join(dir, '.next', 'standalone');
         assert(fs.existsSync(path.join(standalone, 'server.js')), 'Falta server.js standalone tras el build.');
-        run('/usr/sbin/runuser', ['-u', 'exaati', '--', 'cp', '-a', path.join(dir, '.next', 'static'), path.join(standalone, '.next', 'static')], options);
-        run('/usr/sbin/runuser', ['-u', 'exaati', '--', 'cp', '-a', path.join(dir, 'public'), path.join(standalone, 'public')], options);
+        buildStep('cp', ['-a', path.join(dir, '.next', 'static'), path.join(standalone, '.next', 'static')]);
+        buildStep('cp', ['-a', path.join(dir, 'public'), path.join(standalone, 'public')]);
         release(args.sha);
         progress('build artifact-hash start');
         const artifactDigest = artifactHash(dir);
@@ -295,7 +394,10 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
         const manifest = { sha: args.sha, mode: args.mode, configHash: configHash(values), artifactHash: artifactDigest, nodeVersion, depsMode, completed: new Date().toISOString() };
         fs.writeFileSync(manifestPath(args.sha), JSON.stringify(manifest), { flag: 'wx', mode: 0o600 });
         return manifest;
-      } finally { fs.closeSync(log); }
+      } finally {
+        fs.closeSync(log);
+        if (!cleanBuildCaches(dir, npmCache)) progress('build cache cleanup incomplete');
+      }
     });
   }
   function runtime(dir, values) {
@@ -360,7 +462,7 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
       assert(envFiles.trim() === `${active} (ignore_errors=no)`, 'EnvironmentFile del servicio incorrecto o ambiguo.');
       release(args.sha); // main may have advanced during preparation.
       const journal = file('shared', 'logs', `deploy-${randomUUID()}.json`);
-      const evidence = { sha: args.sha, mode: args.mode, previousSha: path.basename(previousDir), previousEnv: previousCopy, snapshot, started: new Date().toISOString(), result: 'ACTIVATING' };
+      const evidence = { sha: args.sha, mode: args.mode, previousSha: path.basename(previousDir), previousEnv: previousCopy, snapshot, backupReference: approval.backupReference, started: new Date().toISOString(), result: 'ACTIVATING' };
       fs.writeFileSync(journal, JSON.stringify(evidence), { flag: 'wx', mode: 0o600 });
       try {
         activationTransaction({
@@ -392,11 +494,19 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
           },
           verifyRestored() { wait(previousDir, previousValues); },
         });
-        return { result: evidence.result, journal, pending: 'Sesión legítima, integraciones y evidencia externa completa según el procedimiento.' };
       } finally {
         evidence.finished = new Date().toISOString();
         fs.writeFileSync(journal, JSON.stringify(evidence), { mode: 0o600 });
       }
+      let retention;
+      if (args.mode === 'production') {
+        try { retention = retainProductionHistory(root, args.sha); }
+        catch {
+          retention = { incomplete: true };
+          progress('production retention incomplete');
+        }
+      }
+      return { result: evidence.result, journal, retention, pending: 'Sesión legítima, integraciones y evidencia externa completa según el procedimiento.' };
     });
   }
   function status(args) {

@@ -72,19 +72,30 @@ Relación entre módulos y flujo de datos: [MODULE_GRAPH.md](MODULE_GRAPH.md).
 - [x] `/api/test-env` protegido
 - [x] Inserts UUID con `randomUUID()` donde falte
 
-## Migración pendiente en DB
-Aplicar en PostgreSQL antes de usar en producción:
-- `prisma/migrations/003_asientos_inventario.sql` (asientos/kardex)
-- `prisma/migrations/004_roles_modulos.sql` (roles personalizados + módulos)
-- `prisma/migrations/005_notificaciones.sql` (notificaciones persistentes + `notif_email`)
-- `prisma/migrations/006_tenant_plan.sql` (plan de suscripción: emprendedor / contador / despacho)
-- `prisma/migrations/007_planes_suscripcion.sql` (tabla planes + precios + módulos + re-seed roles)
-- `prisma/migrations/008_payphone_suscripciones.sql` (pagos PayPhone + vigencia del plan)
-- `prisma/migrations/009_multi_empresa_cuentas.sql` (cuenta billing + tenant_usuarios; 1 empresa = 1 tenant)
-- `prisma/migrations/010_suscripcion_ciclo_vida.sql` (plan_estado, FKs, índices)
-- `prisma/migrations/011_email_plantillas_registro.sql` (plantillas email + plan_estado pendiente + admin.emails)
-- `prisma/migrations/012_metodos_pago_admin.sql` (catálogo métodos pago CxC/suscripción + FK en pagos_suscripcion + admin.metodos-pago)
-- `prisma/migrations/019_sri_connector_key.sql` (key auto-emitida del conector SRI por tenant tras login ATI)
+## Migraciones SQL (estado por confirmar en producción)
+Antes de activar una nueva release, confirmar en la base de datos de producción que estén aplicadas las migraciones de `prisma/migrations/` (todas aditivas e idempotentes vía `npm run db:migrate:neon` sobre la rama correspondiente):
+
+### Base e integraciones (`003`–`019`)
+- `003_asientos_inventario.sql` (asientos/kardex)
+- `004_roles_modulos.sql` (roles personalizados + módulos)
+- `005_notificaciones.sql` (notificaciones persistentes + `notif_email`)
+- `006_tenant_plan.sql` (plan de suscripción: emprendedor / contador / despacho)
+- `007_planes_suscripcion.sql` (tabla planes + precios + módulos + re-seed roles)
+- `008_payphone_suscripciones.sql` (pagos PayPhone + vigencia del plan)
+- `009_multi_empresa_cuentas.sql` (cuenta billing + tenant_usuarios; 1 empresa = 1 tenant)
+- `010_suscripcion_ciclo_vida.sql` (plan_estado, FKs, índices)
+- `011_email_plantillas_registro.sql` (plantillas email + plan_estado pendiente + admin.emails)
+- `012_metodos_pago_admin.sql` (aplicada en Neon según registro de Admin billing)
+- `013_emisor_logo.sql` – `018_scraping_proxy_mode.sql` (logo emisor, RIDE, cuentas bancarias, establecimientos, catálogo productos, modo proxy)
+- `019_sri_connector_key.sql` (key auto-emitida del conector SRI por tenant tras login ATI)
+
+### Nuevas (`020`–`025`, planes ATI / Asistente / BENDO)
+- `020_assistant_proposals.sql` (propuestas con confirmación del Asistente IA; PG + MySQL)
+- `021_demos.sql` (agenda de demos comerciales; PG + MySQL)
+- `022_plan_unico.sql` (RUC adicional y transferencias bancarias; PG)
+- `023_planes_ati.sql` (planes ATI básico/negocio/total y `cuenta_consumos_ati`; PG)
+- `024_bendo_pagos.sql` (campos BENDO en `pagos_suscripcion` y `bendo_webhook_eventos`; PG)
+- `025_bendo_config.sql` (columnas heredadas `config`, `es_sandbox`, `validado_at` sin uso tras pasar BENDO a variables de entorno; PG)
 
 ### Admin billing / planes
 - [x] CRUD planes de suscripción (`/administracion/planes`)
