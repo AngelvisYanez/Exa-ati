@@ -8,7 +8,7 @@ import { apiFetch } from "@/lib/apiFetch";
 const STORAGE_KEY = "exa_bendo_pago_pendiente";
 const INTERVALO_MS = 5_000;
 const MAX_INTENTOS = 360; // 30 min
-const FINALES = new Set(["aprobado", "cancelado", "expirado", "fallido"]);
+const FINALES = new Set(["aprobado", "cancelado", "expirado", "fallido", "en_revision"]);
 
 type Resultado = { estado: string; planCodigo: string; periodo: string; pagoId: string };
 
@@ -60,6 +60,8 @@ export default function BendoPagoButton({
       else window.location.assign(
         `/registro/gracias?status=aprobado&plan=${encodeURIComponent(resultado.planCodigo)}&periodo=${encodeURIComponent(resultado.periodo)}&pagoId=${encodeURIComponent(resultado.pagoId)}`,
       );
+    } else if (resultado.estado === "en_revision") {
+      toast.warning("Recibimos un pago con un monto distinto al esperado. Nuestro equipo lo revisará antes de activar el plan.");
     } else {
       toast.error(resultado.estado === "expirado" ? "El link de pago expiró. Genera uno nuevo." : "El pago no se completó.");
     }

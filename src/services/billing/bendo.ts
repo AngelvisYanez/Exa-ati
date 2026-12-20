@@ -148,6 +148,16 @@ export function extractPaymentLinkId(body: Json): string {
   return str(r.payment_link_id) || str(r.id) || str(r.uuid) || str(body.payment_link_id) || str(body.id);
 }
 
+function safeHttpsUrl(value: string): string {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
 /** BENDO entrega la URL real en transaction_data.checkout_url; la URL base es solo respaldo. */
 export function extractCheckoutUrl(body: Json, linkId: string, checkoutBase: string): string {
   const r = root(body);
@@ -157,12 +167,13 @@ export function extractCheckoutUrl(body: Json, linkId: string, checkoutBase: str
     str(r.url), str(r.checkout_url), str(r.payment_url), str(body.checkout_url),
   ];
   for (const value of candidates) {
-    if (value.startsWith("https://")) return value;
+    const safe = safeHttpsUrl(value);
+    if (safe) return safe;
   }
   if (!linkId || !checkoutBase) return "";
   const id = encodeURIComponent(linkId);
   const template = /\/(?:\{PAYMENT_LINK_ID\}|%7BPAYMENT_LINK_ID%7D)$/i;
-  return template.test(checkoutBase) ? checkoutBase.replace(template, `/${id}`) : `${checkoutBase}/${id}`;
+  return safeHttpsUrl(template.test(checkoutBase) ? checkoutBase.replace(template, `/${id}`) : `${checkoutBase}/${id}`);
 }
 
 /** Prueba por pago (HMAC), como Business Bot Center: el secreto nunca viaja en la URL. */
@@ -182,21 +193,33 @@ export function bendoWebhookUrl(appUrl: string, pagoId: string, cfg: BendoConfig
   return `${trimSlash(appUrl)}/api/billing/bendo/webhook?${query}`;
 }
 
-/** Cuerpo del link: IVA desglosado en `taxes` para que BENDO cobre exactamente el total. */
+/** Total del link en centavos (null si la respuesta no trae `total_amount` válido). */
+export function bendoLinkTotalCents(body: Json): number | null {
+  const total = root(body).total_amount;
+  const decimal = typeof total === "number" || typeof total === "string" ? String(total).trim() : "";
+  const match = /^(\d+)(?:\.(\d{1,2})0*)?$/.exec(decimal);
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+/**
+ * Cuerpo del link: envía el total con IVA incluido en `unit_price` (sin `taxes`),
+ * porque BENDO/Geopagos devolvió solo `unit_price` como total aunque recibiera `taxes` aparte.
+ */
 export function bendoLinkPayload(input: {
   subtotalCentavos: number; ivaCentavos: number; descripcion: string; pointOfSale: string; webhookUrl: string;
 }) {
-  const body: Json = {
+  const totalCentavos = input.subtotalCentavos + Math.max(0, input.ivaCentavos);
+  return {
     source: "ecommerce",
-    items: [{ unit_price: input.subtotalCentavos / 100, quantity: 1, description: input.descripcion }],
+    items: [{ unit_price: totalCentavos / 100, quantity: 1, description: input.descripcion }],
     expires_in_minutes: 1440,
     successful_payment_quantity_limit: 1,
     point_of_sale: input.pointOfSale,
     webhook_url: input.webhookUrl,
     webhook_version: "V4",
-  };
-  if (input.ivaCentavos > 0) body.taxes = [{ amount: input.ivaCentavos / 100, description: "IVA" }];
-  return body;
+  } satisfies Json;
 }
 
 /** Crea un payment link de un solo pago con vigencia de 24 horas. */
@@ -204,9 +227,10 @@ export async function createBendoPaymentLink(input: {
   pagoId: string; appUrl: string; subtotalCentavos: number; ivaCentavos: number; descripcion: string;
 }, config?: BendoConfig | null): Promise<{ paymentLinkId: string; checkoutUrl: string }> {
   const cfg = requireConfig(config);
-  if (!input.appUrl.startsWith("https://")) {
+  if (!safeHttpsUrl(input.appUrl)) {
     throw new BendoError("La URL pública de la app debe usar HTTPS para recibir el webhook de BENDO.", 400);
   }
+  const expectedTotalCents = input.subtotalCentavos + Math.max(0, input.ivaCentavos);
   const token = await getBendoAccessToken(cfg);
   const pointOfSale = await getBendoPointOfSale(cfg, token);
   const { status, body } = await http(`${cfg.apiBase}/api/v4/payments/links`, {
@@ -218,6 +242,10 @@ export async function createBendoPaymentLink(input: {
   });
   if (status < 200 || status >= 300 || !body || Array.isArray(body)) {
     throw new BendoError(`BENDO no pudo crear el link de pago: ${apiErrorMessage(body, status, "Crear link")}`);
+  }
+  const totalCents = bendoLinkTotalCents(body);
+  if (totalCents !== null && totalCents !== expectedTotalCents) {
+    throw new BendoError("BENDO devolvió un importe distinto al total del plan.");
   }
   const paymentLinkId = extractPaymentLinkId(body);
   if (!paymentLinkId) throw new BendoError("BENDO no devolvió el identificador del link de pago.");
@@ -247,16 +275,16 @@ export function bendoLinkConfirmsPaid(body: Json): { pagado: boolean; transactio
   const r = root(body);
   const payments = Array.isArray(r.payments) ? (r.payments as Json[]) : [];
   const vacio = { pagado: false, transactionId: "", authorizationCode: "" };
-  if (payments.length === 0) return vacio;
-  const estado = (p: Json) => str(p?.status) || str(p?.state);
+  const estado = (p: Json) => (str(p?.status) || str(p?.state)).trim();
+  const transaccion = (p: Json) => (str(p?.id) || str(p?.transaction_id)).trim();
   const conEstado = payments.filter((p) => estado(p));
   const aprobado = conEstado.length === 0
-    ? payments[0]
-    : conEstado.find((p) => /approved|success|paid|completed/i.test(estado(p)));
+    ? payments.find((p) => transaccion(p))
+    : conEstado.find((p) => /^(approved|success|paid|completed)$/i.test(estado(p)) && transaccion(p));
   if (!aprobado) return vacio;
   return {
     pagado: true,
-    transactionId: str(aprobado.id) || str(aprobado.transaction_id),
+    transactionId: transaccion(aprobado),
     authorizationCode: str(aprobado.authorization_code),
   };
 }

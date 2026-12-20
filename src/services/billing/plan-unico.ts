@@ -2,11 +2,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "@/services/sri-api/db";
 import { PLAN_UNICO, CODIGOS_SUSCRIPCION_ATI, desglosePlanUnico, esSuscripcionAti, planAti } from "@/lib/plan-unico";
 import { getPayphoneConfig, preparePayphonePayment, type PayphonePeriodo } from "./payphone";
-import { bendoLinkConfirmsPaid, createBendoPaymentLink, getBendoConfig, getBendoPaymentLink } from "./bendo";
+import { bendoLinkConfirmsPaid, bendoLinkTotalCents, createBendoPaymentLink, getBendoConfig, getBendoPaymentLink } from "./bendo";
 
-function publicAppUrl() {
-  return (process.env.PAYPHONE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "")
-    .trim().replace(/\/+$/, "");
+function publicAppUrl(metodo: "bendo" | "payphone") {
+  const url = metodo === "bendo"
+    ? (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "")
+    : (process.env.PAYPHONE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "");
+  return url.trim().replace(/\/+$/, "");
 }
 
 export async function cuentaDeSuscripcion(tenantId: string) {
@@ -96,7 +98,7 @@ export async function iniciarPagoPlanUnico(input: {
     try {
       const link = await createBendoPaymentLink({
         pagoId,
-        appUrl: publicAppUrl(),
+        appUrl: publicAppUrl("bendo"),
         subtotalCentavos: importe.amountWithTax,
         ivaCentavos: importe.tax,
         descripcion: reference,
@@ -198,8 +200,8 @@ export async function aprobarPagoPlanUnico(
  * Lo usan el webhook y la consulta de estado (respaldo si el webhook no llega).
  */
 export async function verificarPagoBendo(pagoId: string, datos: { transaccion?: string; autorizacion?: string } = {}) {
-  const pago = await db.queryOne<{ estado: string; bendo_payment_link_id: string | null }>(
-    `SELECT estado, bendo_payment_link_id FROM pagos_suscripcion
+  const pago = await db.queryOne<{ estado: string; bendo_payment_link_id: string | null; monto_centavos: number | string }>(
+    `SELECT estado, bendo_payment_link_id, monto_centavos FROM pagos_suscripcion
      WHERE id = $1 AND metodo_pago_codigo = 'BENDO'`,
     [pagoId],
   );
@@ -210,6 +212,24 @@ export async function verificarPagoBendo(pagoId: string, datos: { transaccion?: 
   const link = await getBendoPaymentLink(pago.bendo_payment_link_id);
   const confirmacion = bendoLinkConfirmsPaid(link);
   if (!confirmacion.pagado) return { estado: pago.estado };
+  const totalCents = bendoLinkTotalCents(link);
+  const expectedCents = Number(pago.monto_centavos);
+  if (totalCents !== null && totalCents !== expectedCents) {
+    await db.query(
+      `UPDATE pagos_suscripcion
+       SET estado = 'en_revision',
+           bendo_transaction_id = COALESCE($2, bendo_transaction_id),
+           decline_reason = $3,
+           updated_at = NOW()
+       WHERE id = $1 AND estado IN ('pendiente', 'preparado')`,
+      [
+        pagoId,
+        datos.transaccion || confirmacion.transactionId || null,
+        `Importe recibido (${(totalCents / 100).toFixed(2)}) distinto al esperado (${(expectedCents / 100).toFixed(2)})`,
+      ],
+    );
+    return { estado: "en_revision" as const };
+  }
   const resultado = await aprobarPagoPlanUnico(pagoId, {
     metodo: "BENDO",
     transaccion: datos.transaccion || confirmacion.transactionId || undefined,

@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLANES_ATI, PLAN_UNICO, desglosePlanUnico, purchaseHref, trialRegistrationHref } from "@/lib/plan-unico";
 import { getPlan } from "@/lib/plans";
-import { vigenciaPlanUnico } from "../plan-unico";
+import { db } from "@/services/sri-api/db";
+import * as bendo from "../bendo";
+import { verificarPagoBendo, vigenciaPlanUnico } from "../plan-unico";
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("Plan único EXA ATI", () => {
   it.each([
@@ -40,5 +44,50 @@ describe("Planes ATI publicados", () => {
     expect(desglosePlanUnico(plan.anualCentavos).amount).toBe(anual);
     expect(getPlan(plan.codigo).modulos).toEqual(expect.arrayContaining(["comprobantes", "control-tributario", "pos", "chat"]));
     expect(trialRegistrationHref("anual", plan.codigo)).toBe(`/registro?periodo=anual&plan=${plan.codigo}`);
+  });
+});
+
+describe("verificarPagoBendo", () => {
+  it("marca en_revision y no aprueba cuando el total_amount difiere del monto esperado", async () => {
+    vi.spyOn(db, "queryOne").mockResolvedValueOnce({
+      estado: "preparado",
+      bendo_payment_link_id: "link-1",
+      monto_centavos: 1139,
+    });
+    vi.spyOn(bendo, "getBendoPaymentLink").mockResolvedValueOnce({
+      data: { total_amount: 9.9, payments: [{ id: "tx-1", status: "APPROVED" }] },
+    });
+    const update = vi.spyOn(db, "query").mockResolvedValueOnce({ rows: [], rowCount: 1 } as never);
+    const tx = vi.spyOn(db, "transaction");
+
+    await expect(verificarPagoBendo("pago-1")).resolves.toEqual({ estado: "en_revision" });
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0][1]).toEqual([
+      "pago-1",
+      "tx-1",
+      "Importe recibido (9.90) distinto al esperado (11.39)",
+    ]);
+    expect(tx).not.toHaveBeenCalled();
+  });
+
+  it("aprueba cuando el total_amount coincide con monto_centavos", async () => {
+    vi.spyOn(db, "queryOne").mockResolvedValueOnce({
+      estado: "preparado",
+      bendo_payment_link_id: "link-2",
+      monto_centavos: 1139,
+    });
+    vi.spyOn(bendo, "getBendoPaymentLink").mockResolvedValueOnce({
+      data: { total_amount: 11.39, payments: [{ id: "tx-2", status: "APPROVED" }] },
+    });
+    const clientQuery = vi.fn()
+      .mockResolvedValueOnce({ rows: [{
+        cuenta_id: "cuenta-1", tenant_id: "tenant-1", plan_codigo: "ati-basico", periodo: "mensual",
+        estado: "preparado", monto_centavos: 1139, metodo_pago_codigo: "BENDO", ruc_adicional: false,
+      }] })
+      .mockResolvedValueOnce({ rows: [{ plan_codigo: "ati-basico", plan_vigente_hasta: null, plan_origen: "bendo" }] })
+      .mockResolvedValue({ rows: [] });
+    vi.spyOn(db, "transaction").mockImplementationOnce((fn) => fn({ query: clientQuery } as never));
+
+    await expect(verificarPagoBendo("pago-2")).resolves.toEqual({ estado: "aprobado" });
   });
 });

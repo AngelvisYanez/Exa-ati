@@ -53,6 +53,9 @@ export async function POST(req: Request) {
           transaccion: evento.transactionId,
           autorizacion: evento.authorizationCode,
         });
+        if (resultado.estado === "en_revision") {
+          return ok("amount_mismatch_review");
+        }
         if (resultado.estado !== "aprobado") {
           // Geopagos reintenta hasta que la API confirme el pago.
           return NextResponse.json({ error: "Pago aún no confirmado" }, { status: 503 });
