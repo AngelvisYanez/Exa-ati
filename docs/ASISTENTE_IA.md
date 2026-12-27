@@ -8,6 +8,16 @@ El panel **Acciones** permite buscar operaciones autorizadas y completarlas con 
 
 Las respuestas usan los datos originales del módulo para mostrar métricas, tablas y comparaciones. Por ejemplo, los vencimientos de cartera se desglosan por tramo y un ATS guardado ofrece su descarga XML. Los datos de seguimiento y los estados pendientes se distinguen de las operaciones completadas.
 
+## Inicio, pendientes y comparación
+
+Una conversación vacía muestra las cifras del día y hasta cinco pendientes, según los módulos permitidos. Los datos vienen de `GET /api/chat/resumen` y no requieren proveedor de IA. Una consulta que falla se omite y se informa; nunca se muestra como cero. Los días se calculan en hora de Ecuador.
+
+Las ventas suman facturas autorizadas con impuestos y restan notas de crédito. Si el emisor está en producción se excluyen los documentos de prueba. El Panel usa otro criterio (no filtra por estado ni resta notas de crédito), por lo que ambas cifras pueden diferir.
+
+`comparar_meses` compara dos meses. Si uno está en curso, ambos se cortan en el mismo día. No calcula ganancia porque los productos no registran costo.
+
+Las cuentas abiertas ofrecen **Registrar cobro total** o **Registrar pago total**, que preparan una propuesta y requieren confirmación.
+
 ## Cobertura operativa
 
 | Módulo | Desde la conversación | Continuación en el módulo |

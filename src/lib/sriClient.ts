@@ -614,6 +614,10 @@ export const sriClient = {
     return request('/chat/status', { signal });
   },
 
+  async getChatHome(signal?: AbortSignal) {
+    return request('/chat/resumen', { signal });
+  },
+
   async getSyncStatus() {
     return request('/sri/sync/status');
   },

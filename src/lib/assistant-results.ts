@@ -11,6 +11,14 @@ export type AssistantResult = {
 };
 export type AssistantResultAction = { name: string; label: string; args: Record<string, ResultCell> };
 
+export type AssistantNotice = { id: string; text: string; href: string; label: string };
+export type AssistantHome = {
+  date: string;
+  incomplete: boolean;
+  figures: { label: string; value: string; href: string }[];
+  notices: AssistantNotice[];
+};
+
 export type ActionInput = {
   type?: string;
   format?: string;
@@ -43,7 +51,7 @@ const labels: Record<string, string> = {
   unreadCount: 'Sin leer', updated: 'Actualizadas', label: 'Tramo', total: 'Total', totalLiquido: 'Total líquido',
   message: 'Detalle', currency: 'Moneda', clave_acceso: 'Clave de acceso', compras: 'Compras deducibles', ventas: 'Ventas',
   fecha_desde: 'Desde', fecha_hasta: 'Hasta', updated_at: 'Última actualización', saludTributariaPct: 'Salud tributaria (%)',
-  anio: 'Año', periodo: 'Período', fechaDesde: 'Desde', fechaHasta: 'Hasta', posItems: 'Productos', items: 'Artículos',
+  variacion: 'Variación', comparadoCon: 'Comparado con', anio: 'Año', periodo: 'Período', fechaDesde: 'Desde', fechaHasta: 'Hasta', posItems: 'Productos', items: 'Artículos',
 };
 
 export function resultLabel(key: string) {

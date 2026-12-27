@@ -75,6 +75,8 @@ export const assistantActions: Readonly<Record<string, Action>> = {
     api('GET', '/api/sri/comprobantes', async () => (await import('@/app/api/sri/comprobantes/route')).GET,
       ['data','comprobantes','id','fechaEmision','estado','tipoComprobante','importeTotal','claveAcceso','secuencial','receptorRazonSocial','serie'],
       ({ desde, hasta }) => ({ fechaDesde: desde, fechaHasta: hasta, limit: 15, soloEmpresaActiva: true }))),
+  comparar_meses: operation('documentos', 'Comparar las ventas y compras de dos meses', '/documentos', 'read',
+    z.strictObject({ periodo: period.optional(), comparadoCon: period.optional() }), { issuer: true }),
   extraer_documentos_sri: operation('documentos', 'Sincronizar comprobantes del SRI', '/documentos', 'write',
     z.strictObject({ fechaDesde: date, fechaHasta: date, tipoComprobante: z.enum(['1','2','3','4','6','todos']).optional(), direccion: z.enum(['recibidos','emitidos','ambos']).optional() }),
     { issuer: true, ...api('POST', '/api/sri/scraping', async () => (await import('@/app/api/sri/scraping/route')).POST, ['jobId','message'],

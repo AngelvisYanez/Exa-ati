@@ -4,9 +4,11 @@ import { rateLimit } from '@/lib/rate-limit';
 import { normalizeChatHtml } from '@/lib/chat-html';
 import { generateChatResponse, resolveLlmForTenant } from '@/services/sri-api/llm-client';
 import { AssistantError, getAssistantAccess } from '@/services/sri-api/assistant-access';
+import { assistantActions } from '@/services/sri-api/assistant-catalog';
 import { prepareAssistantAction, executeAssistantAction } from '@/services/sri-api/assistant-execution';
 import { auditAssistantAction, claimProposal, readProposal } from '@/services/sri-api/assistant-proposals';
 import { actionStep, engineTools, parseSequence, presentAction, proposeAction, runActionSequence } from '@/services/sri-api/assistant-engine';
+import { hoyEcuador } from '@/services/sri-api/assistant-insights';
 import type { AssistantResult } from '@/lib/assistant-results';
 
 const historyEntry = z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().max(4000) });
@@ -87,6 +89,8 @@ export async function POST(request: Request) {
     while (history[0]?.role === 'assistant') history.shift();
     const tools = engineTools(access);
     const systemPrompt = `Eres el asistente de EXA-ATI de la empresa activa. Responde en español claro.
+Hoy es ${hoyEcuador()} en Ecuador. Úsalo para interpretar «hoy», «este mes» o «el mes pasado».
+Para comparar meses usa comparar_meses si está disponible. No llames ganancia a la diferencia entre ventas y compras.
 La pantalla actual es ${body.pathname ?? '/panel'}. Para consultas operativas usa una herramienta disponible.
 Pide los campos indispensables si el usuario todavía no los indicó. No inventes referencias, fechas, IDs, importes ni resultados.
 Si buscas un registro, usa su herramienta de consulta y pide elegir cuando haya varias coincidencias.
@@ -109,7 +113,15 @@ Para descargar el SRI pide un rango o interpreta un mes que el usuario haya espe
         const output = await runActionSequence(request, access, parseSequence(access, args));
         return response(output.text, { ...output, results: [...results, ...output.results] });
       }
-      const prepared = await prepareAssistantAction(request, access, name, args);
+      let prepared;
+      try {
+        prepared = await prepareAssistantAction(request, access, name, args);
+      } catch (error) {
+        // Faltan datos o no son válidos: se explica en la conversación y se ofrece continuar en el módulo.
+        const href = Object.hasOwn(assistantActions, name) ? assistantActions[name].href : undefined;
+        if (error instanceof AssistantError && error.status === 422 && href) return response(error.message, { href, results });
+        throw error;
+      }
       if (prepared.action.kind === 'write') {
         return response('Revisa la operación antes de confirmarla.', {
           proposal: await proposeAction(access, name, prepared), results,

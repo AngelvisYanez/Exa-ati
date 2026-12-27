@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowDownLeft, ArrowUpRight, Bot, ListChecks, MessageSquarePlus, Send, X } from 'lucide-react';
 import { moduleFromPath } from '@/lib/modules-catalog';
-import { downloadLink, moduleLink } from '@/lib/assistant-results';
+import { downloadLink, moduleLink, type AssistantCapability } from '@/lib/assistant-results';
 import { useAssistant } from './AssistantProvider';
+import { AssistantHomePanel } from './AssistantHomePanel';
 import { AssistantActions } from './AssistantActions';
 import { AssistantResultCard } from './AssistantResultCard';
 
@@ -20,17 +21,22 @@ export function AssistantSurface({ onClose, initialQuestion }: { onClose?: () =>
 
 function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; initialQuestion?: string }) {
   const assistant = useAssistant();
-  const { mode, messages, busy, proposal, error, providerIssue, company, pathname, capabilities } = assistant;
+  const { mode, messages, busy, proposal, error, providerIssue, company, pathname, capabilities, home } = assistant;
   const [draft, setDraft] = useState(initialQuestion ?? '');
   const [showActions, setShowActions] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const inputId = useId();
   const headingId = useId();
   const currentModule = moduleFromPath(pathname);
-  const suggestions = mode === 'public' ? publicSuggestions : [...new Set([
-    ...capabilities.filter((item) => item.module === currentModule).map((item) => item.label),
-    ...capabilities.map((item) => item.label),
-  ])].slice(0, 4);
+  const relevant = [...new Set([...capabilities.filter((item) => item.module === currentModule), ...capabilities])].filter(({ name }) => name !== 'comparar_meses').slice(0, 3);
+  const canCompare = capabilities.some(({ name }) => name === 'comparar_meses');
+
+  /** Las consultas completas se ejecutan al pulsar. Las demás quedan escritas para añadir los datos. */
+  function pick({ name, kind, label, schema, preset }: AssistantCapability) {
+    const missing = (schema.required ?? []).some((field) => preset?.[field] === undefined);
+    if (kind === 'read' && !missing) void assistant.runAction(name, preset ?? {}, label);
+    else setDraft(label);
+  }
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages, proposal, busy, error, showActions]);
 
@@ -72,8 +78,11 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           {mode === 'loading' && <p className="text-sm text-muted-foreground">Cargando sesión…</p>}
           {(mode === 'operational' || mode === 'public') && messages.length === 0 && (
             <div className="space-y-3">
+              {mode === 'operational' && <AssistantHomePanel home={home} onNavigate={onClose} />}
               <p className="font-semibold">{mode === 'public' ? '¿En qué puedo orientarte?' : '¿Qué necesitas hacer hoy?'}</p>
-              {suggestions.map((suggestion) => <button type="button" key={suggestion} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => setDraft(suggestion)}>{suggestion}<ArrowDownLeft aria-hidden="true" className="size-3 shrink-0" /></button>)}
+              {mode === 'public' && publicSuggestions.map((suggestion) => <button type="button" key={suggestion} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => setDraft(suggestion)}>{suggestion}<ArrowDownLeft aria-hidden="true" className="size-3 shrink-0" /></button>)}
+              {mode === 'operational' && canCompare && <button type="button" disabled={busy} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => void assistant.runAction('comparar_meses', {}, 'Comparar este mes con el anterior')}>Comparar este mes con el anterior</button>}
+              {mode === 'operational' && relevant.map((item) => <button type="button" key={`${item.name}-${item.label}`} disabled={busy} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => pick(item)}>{item.label}</button>)}
             </div>
           )}
           {messages.map(({ role, content, href, results }, index) => (

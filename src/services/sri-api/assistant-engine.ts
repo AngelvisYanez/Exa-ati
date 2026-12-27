@@ -51,7 +51,7 @@ type Prepared = Awaited<ReturnType<typeof prepareAssistantAction>>;
 
 export function presentAction(access: AssistantAccess, name: string, prepared: Prepared, result: Execution): AssistantResult {
   return illustrateResult({
-    name, title: prepared.action.label, kind: prepared.action.kind, href: result.href,
+    name, args: prepared.args, title: prepared.action.label, kind: prepared.action.kind, href: result.href,
     data: 'data' in result ? result.data : undefined, jobId: 'jobId' in result ? result.jobId : undefined,
     allowedActions: availableAssistantActions(access).map(([key]) => key),
   });

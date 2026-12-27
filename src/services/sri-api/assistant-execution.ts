@@ -7,6 +7,7 @@ import { calcularEcommerceTotals } from './ecommerce';
 import { catalogoDisponible } from './catalogo-productos';
 import { fetchTenantComprobantes, runAudit } from './audit-engine';
 import { calculateTaxSummary } from './tax-calculator';
+import { compararMeses } from './assistant-insights';
 import { db } from './db';
 
 type Args = Record<string, unknown>;
@@ -183,6 +184,9 @@ export async function executeAssistantAction(request: Request, access: Assistant
     const document = await db.queryOne("SELECT id FROM comprobantes WHERE tenant_id = $1 AND id = $2 AND tipo = '06'", [access.tenantId, args.id]);
     if (!document) throw new AssistantError(404, 'La guía no se encontró en la empresa activa.');
     return { text: 'Puedes descargar el PDF de la guía seleccionada.', href: `/api/sri/guia-remision/${args.id}/ride` };
+  }
+  if (name === 'comparar_meses' && issuer) {
+    return { ...await compararMeses(access.tenantId, issuer, args), href };
   }
   const fiscalRange = { fechaDesde: args.desde as string | undefined, fechaHasta: args.hasta as string | undefined, soloEmpresaActiva: true };
   if (name === 'consultar_resumen_fiscal' && issuer) {

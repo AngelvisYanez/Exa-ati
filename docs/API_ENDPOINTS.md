@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**166 rutas; 262 operaciones HTTP declaradas.**
+**167 rutas; 263 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -76,6 +76,7 @@
 | Métodos | Ruta | Implementación |
 |---|---|---|
 | POST | `/api/chat` | [route.ts](../src/app/api/chat/route.ts) |
+| GET | `/api/chat/resumen` | [route.ts](../src/app/api/chat/resumen/route.ts) |
 | GET | `/api/chat/status` | [route.ts](../src/app/api/chat/status/route.ts) |
 
 ## clientes

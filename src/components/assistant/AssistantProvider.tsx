@@ -4,7 +4,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { sriClient } from '@/lib/sriClient';
-import type { AssistantCapability, AssistantResult } from '@/lib/assistant-results';
+import type { AssistantCapability, AssistantHome, AssistantResult } from '@/lib/assistant-results';
 
 export type Proposal = { id: string; title: string; company: string; ruc?: string; details: string[]; expiresAt: string; position?: number; total?: number };
 type Reply = { text: string; href?: string; proposal?: Proposal; results?: AssistantResult[] };
@@ -39,6 +39,7 @@ function useAssistantState() {
   const [stored, setStored] = useState<ScopedHistory | null>(null);
   const [pending, setPending] = useState<{ scope: string; proposal: Proposal } | null>(null);
   const [status, setStatus] = useState<{ scope: string; value: CapabilityStatus } | null>(null);
+  const [home, setHome] = useState<{ scope: string; value: AssistantHome | null } | null>(null);
   const [activity, setActivity] = useState<{ scope: string; busy?: boolean; error?: string }>({ scope });
   const [open, setOpen] = useState(false);
   const [lastScope, setLastScope] = useState(scope);
@@ -46,6 +47,7 @@ function useAssistantState() {
   const showStatus = open || pathname === '/asistente';
   const history = stored?.scope === scope ? stored.history : emptyHistory;
   const messages = history.threads.find(({ id }) => id === history.active)?.messages ?? [];
+  const showHome = showStatus && mode === 'operational' && messages.length === 0;
 
   if (lastScope !== scope) {
     setLastScope(scope);
@@ -81,6 +83,18 @@ function useAssistantState() {
     });
     return () => controller.abort();
   }, [mode, scope, showStatus, user?.modulos, user?.planCodigo]);
+
+  // Se consulta al abrir cada conversación vacía, así las cifras reflejan los cambios recién confirmados.
+  useEffect(() => {
+    if (!showHome) return;
+    const controller = new AbortController();
+    sriClient.getChatHome(controller.signal).then((value: AssistantHome) => {
+      if (!controller.signal.aborted) setHome({ scope, value });
+    }).catch(() => {
+      if (!controller.signal.aborted) setHome({ scope, value: null });
+    });
+    return () => controller.abort();
+  }, [showHome, scope, history.active, user?.modulos, user?.planCodigo]);
 
   function changeHistory(next: History) { setStored({ scope, history: next }); }
 
@@ -142,6 +156,7 @@ function useAssistantState() {
   }
 
   return { mode, scope, open, setOpen, send, runAction: (name: string, args: Record<string, unknown>, label: string) => send(label, undefined, { name, args }), selectConversation, history, messages, proposal: pending?.scope === scope ? pending.proposal : null,
+    home: home?.scope === scope ? home.value : undefined,
     capabilities: status?.scope === scope ? status.value.capabilities : [], providerIssue: status?.scope === scope && !status.value.available ? status.value.error ?? 'El chat de texto libre necesita un proveedor de IA. Puedes seguir operando desde Acciones.' : null,
     busy: activity.scope === scope && !!activity.busy, error: activity.scope === scope ? activity.error : undefined,
     company: user?.empresaActiva?.nombre ?? user?.nombre ?? 'Empresa activa', pathname };
