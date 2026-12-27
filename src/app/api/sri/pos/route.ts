@@ -45,6 +45,7 @@ export async function POST(req: Request) {
       propina: body.propina,
       descuentoGlobal: body.descuentoGlobal,
       observaciones: body.observaciones,
+      usuarioId: user.sub,
     });
 
     return NextResponse.json({

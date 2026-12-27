@@ -9,6 +9,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSidebar } from "@/contexts/SidebarContext";
 import BrandLogo from "@/components/brand/BrandLogo";
 import {
+  Banknote,
+  ClipboardList,
   LayoutGrid,
   FileText,
   ScrollText,
@@ -95,6 +97,14 @@ const navGroups: NavGroup[] = [
         module: "emitir",
         roles: ["SUPERADMIN", "ADMIN"],
         icon: <PlusCircle className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+      },
+      {
+        kind: "link",
+        href: "/cotizaciones",
+        label: "Cotizaciones",
+        module: "emitir",
+        roles: ["SUPERADMIN", "ADMIN"],
+        icon: <ClipboardList className="w-[17px] h-[17px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -210,6 +220,14 @@ const navGroups: NavGroup[] = [
         module: "cuentas-por-pagar",
         roles: ["SUPERADMIN", "ADMIN"],
         icon: <Wallet className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+      },
+      {
+        kind: "link",
+        href: "/gastos",
+        label: "Gastos",
+        module: "cuentas-por-pagar",
+        roles: ["SUPERADMIN", "ADMIN"],
+        icon: <Banknote className="w-[17px] h-[17px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",

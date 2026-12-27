@@ -16,6 +16,9 @@ import {
 import { pickEncryptedCertPassword } from '@/lib/emisor-cert';
 import { forbiddenResponse, requireModule } from '@/services/sri-api/rbac';
 import { configEstablecimiento, registrarSecuencialUsado, tomarSiguienteSecuencial } from '@/services/sri-api/series-store';
+import { respuestaCatalogo } from '@/app/api/inventario/_lib/respuesta';
+import { CatalogoInvalido, CatalogoSinMigrar } from '@/services/sri-api/catalogo-productos';
+import { enlazarFactura, exigirFacturable } from '@/services/sri-api/cotizaciones';
 import { normalizarCodigoSerie, separarSerie } from '@/lib/series-comprobante';
 
 const BUILDERS: Record<string, (data: any) => string> = {
@@ -112,6 +115,7 @@ export async function POST(req: Request) {
     if (destinoDireccion && typeof destinoDireccion === 'object' && !String(destinoDireccion.dirEstablecimiento ?? '').trim()) {
       if (configEstab.direccion) destinoDireccion.dirEstablecimiento = configEstab.direccion;
     }
+    const cotizacionId = tipo === '01' && body.cotizacionId ? await exigirFacturable(user.tenantId, body.cotizacionId) : null;
     const pedido = String(datos.secuencial ?? '').trim();
     const secuencial = pedido
       ? pedido.padStart(9, '0')
@@ -202,6 +206,8 @@ export async function POST(req: Request) {
       emisor_ruc: emisor.ruc,
       emisor_razon_social: emisor.razon_social,
     });
+
+    if (cotizacionId && user.tenantId) await enlazarFactura(user.tenantId, cotizacionId, comprobanteId?.id);
 
     const result = await sriSoapClient.enviarYAutorizar(xmlFirmado, claveAcceso);
 
@@ -300,6 +306,7 @@ export async function POST(req: Request) {
       comprobanteId: comprobanteId?.id,
     });
   } catch (error: any) {
+    if (error instanceof CatalogoInvalido || error instanceof CatalogoSinMigrar) return respuestaCatalogo(error, 'Emitir Error');
     console.error('[Emitir Error]', error);
     if (error?.message?.includes('Acceso denegado')) return forbiddenResponse(error.message);
     return NextResponse.json(

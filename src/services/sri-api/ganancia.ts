@@ -3,6 +3,8 @@ import { db } from './db';
 import { hoyEcuador, perfilEmisor, rangoMes, tramo, type IssuerProfile, type Range } from './assistant-insights';
 import { AssistantError } from './assistant-access';
 import { exigirCostos } from './compras';
+import { resumirGastos } from './gastos';
+import { operacionDisponible } from './operacion-diaria';
 import { leerLineasXml } from './comprobante-lineas';
 import { resolveComprobanteXml } from './comprobante-xml-resolver';
 
@@ -90,7 +92,7 @@ export async function calcularGanancia(tenantId: string, emisor: IssuerProfile, 
   };
 }
 
-export async function consultarGanancia(tenantId: string, issuer: { id: string; ruc: string }, { periodo }: { periodo?: string }, hoy = hoyEcuador()) {
+export async function consultarGanancia(tenantId: string, issuer: { id: string; ruc: string }, { periodo }: { periodo?: string }, hoy = hoyEcuador(), { conGastos = false } = {}) {
   const mes = periodo ?? hoy.slice(0, 7);
   if (mes > hoy.slice(0, 7)) throw new AssistantError(422, 'Elige un mes que ya haya empezado.');
   const rango = rangoMes(mes, mes === hoy.slice(0, 7) ? Number(hoy.slice(8)) : 31);
@@ -107,20 +109,25 @@ export async function consultarGanancia(tenantId: string, issuer: { id: string; 
   if (!r.productos.length) {
     return { text: `Todavía no puedo calcular la ganancia del ${tramo(rango)}: ninguna venta tiene un costo registrado a su fecha. ${comoCompletar}`, data: { advertencias: falta } };
   }
+  const gastos = conGastos && await operacionDisponible() ? await resumirGastos(tenantId, rango) : null;
+  const neta = gastos?.cantidad ? ganancia - gastos.base : null;
+  const textoNeto = neta === null ? '' : `Después de ${usd.format(gastos!.base)} en gastos registrados quedan ${usd.format(neta)} de ganancia neta estimada${falta.length ? ', sin contar las ventas que no tienen costo' : ''}.`;
   return {
-    text: [`Ganancia bruta estimada del ${tramo(rango)}: ${usd.format(ganancia)}, un ${porcentaje(ganancia, r.ventasConCosto)} de las ventas con costo conocido.`,
+    text: [`Ganancia bruta estimada del ${tramo(rango)}: ${usd.format(ganancia)}, un ${porcentaje(ganancia, r.ventasConCosto)} de las ventas con costo conocido.`, textoNeto,
       falta.length ? `${falta.join(' ')} ${comoCompletar}` : ''].filter(Boolean).join('\n'),
     data: {
       ventasSinImpuestos: usd.format(r.ventas),
-      ventasConCosto: usd.format(r.ventasConCosto),
+      ...(neta === null ? { ventasConCosto: usd.format(r.ventasConCosto) } : {}),
       costoVendido: usd.format(r.costo),
       gananciaBruta: usd.format(ganancia),
       margen: porcentaje(ganancia, r.ventasConCosto),
+      ...(neta === null ? {} : { gastosDelMes: usd.format(gastos!.base), gananciaNeta: usd.format(neta) }),
       data: r.productos.slice(0, MAX_PRODUCTOS).map((p) => ({
         producto: p.producto, cantidad: p.cantidad, ventas: usd.format(p.ventas), costoVendido: usd.format(p.costo ?? 0),
         ganancia: usd.format(p.ventas - (p.costo ?? 0)), margen: porcentaje(p.ventas - (p.costo ?? 0), p.ventas),
       })),
-      advertencias: [...falta, 'Valores sin IVA. Usa el costo de la última compra registrada hasta la fecha de cada venta.', 'No descuenta sueldos, arriendo ni otros gastos.'],
+      advertencias: [...falta, 'Valores sin IVA. Usa el costo de la última compra registrada hasta la fecha de cada venta.', neta !== null ? 'La ganancia neta resta solo los gastos registrados en Gastos, sin IVA. No incluye impuesto a la renta.'
+        : gastos ? 'No hay gastos registrados en este período, así que no se calcula la ganancia neta.' : 'No descuenta sueldos, arriendo ni otros gastos.'],
     },
   };
 }

@@ -30,11 +30,23 @@ El costo unitario es el valor de la línea con descuentos, sin IVA e incluido el
 
 Límites: las devoluciones a proveedores no ajustan stock ni costo, y no hay opción para que el IVA forme parte del costo (negocios sin crédito tributario).
 
+## Caja, gastos y cotizaciones
+
+Requiere la migración `027_caja_gastos_cotizaciones` (o su versión `_mysql`), posterior a la 026, aditiva y con rollback. Sin ella, vender y facturar funciona igual y estas pantallas avisan que falta.
+
+**Caja** (`/punto-de-venta/caja`, módulo Punto de Venta). Cada usuario tiene como máximo un turno abierto por empresa. Las ventas del punto de venta se anotan en el turno de quien cobra; si no hay turno, la venta se hace igual y no se anota. El efectivo esperado es el inicial más ventas en efectivo e ingresos, menos retiros y gastos. Una venta que el SRI rechaza deja de sumar mientras el turno sigue abierto; al cerrarlo, la cifra queda fija. Las facturas hechas en Emitir y los cobros de cartera no entran solos: se registran como ingreso.
+
+**Gastos** (`/gastos`, módulo Cuentas por Pagar). Una factura recibida cuenta como inventario o como gasto, nunca como ambos. Un gasto pagado con la caja abierta sale del turno y no se puede anular después de cerrarlo. La nómina y las cuentas por pagar no se suman solas.
+
+**Cotizaciones** (`/cotizaciones`, módulo Emitir). Se numeran por empresa y sus totales se calculan en el servidor con la misma fórmula que la factura. «Facturar» abre Emitir con los datos cargados y nunca emite sola. Una cotización facturada no se puede cambiar ni volver a facturar, salvo que el SRI rechace la factura.
+
+Con gastos registrados y el módulo Cuentas por Pagar, `consultar_ganancia` agrega la ganancia neta estimada: la bruta menos los gastos sin IVA, antes del impuesto a la renta. Sin gastos registrados lo dice y no calcula la neta.
+
 ## Cobertura operativa
 
 | Módulo | Desde la conversación | Continuación en el módulo |
 | --- | --- | --- |
-| Emisión y documentos | Emitir factura, nota de crédito y retención. Consultar, verificar, categorizar, descargar XML/RIDE, reenviar comprobantes y sincronizar, consultar o cancelar trabajos SRI. | Carga de XML, exportaciones por lote, liquidaciones de compra y notas de débito. |
+| Emisión y documentos | Emitir factura, nota de crédito y retención. Consultar y crear cotizaciones. Consultar, verificar, categorizar, descargar XML/RIDE, reenviar comprobantes y sincronizar, consultar o cancelar trabajos SRI. | Carga de XML, exportaciones por lote, liquidaciones de compra y notas de débito. |
 | Contactos e inventario | Consultar, crear y editar contactos y productos. Consultar y crear categorías, revisar kardex y registrar movimientos. Consultar compras por registrar y la ganancia bruta del mes. | Registro de compras y costos. Mantenimiento adicional del catálogo y fichas completas. |
 | POS y comercio electrónico | Consultar productos y ventas, registrar ventas, facturar pedidos y preparar el envío del RIDE al receptor registrado. | Configuración avanzada del ticket. |
 | Cartera | Consultar cuentas y vencimientos, crear y editar cuentas y registrar cobros y pagos. | Revisión del historial de pagos. |

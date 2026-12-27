@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**170 rutas; 268 operaciones HTTP declaradas.**
+**179 rutas; 282 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -64,6 +64,14 @@
 | POST | `/api/billing/payphone/notify` | [route.ts](../src/app/api/billing/payphone/notify/route.ts) |
 | GET, POST | `/api/billing/payphone/prepare` | [route.ts](../src/app/api/billing/payphone/prepare/route.ts) |
 | GET | `/api/billing/payphone/status` | [route.ts](../src/app/api/billing/payphone/status/route.ts) |
+
+## caja
+
+| Métodos | Ruta | Implementación |
+|---|---|---|
+| GET, POST | `/api/caja` | [route.ts](../src/app/api/caja/route.ts) |
+| POST | `/api/caja/cerrar` | [route.ts](../src/app/api/caja/cerrar/route.ts) |
+| POST | `/api/caja/movimientos` | [route.ts](../src/app/api/caja/movimientos/route.ts) |
 
 ## certificates
 
@@ -138,6 +146,14 @@
 | GET, POST | `/api/control-tributario/resumen-ir` | [route.ts](../src/app/api/control-tributario/resumen-ir/route.ts) |
 | POST | `/api/control-tributario/scrapear` | [route.ts](../src/app/api/control-tributario/scrapear/route.ts) |
 
+## cotizaciones
+
+| Métodos | Ruta | Implementación |
+|---|---|---|
+| GET, POST | `/api/cotizaciones` | [route.ts](../src/app/api/cotizaciones/route.ts) |
+| GET, PUT, PATCH | `/api/cotizaciones/:id` | [route.ts](../src/app/api/cotizaciones/%5Bid%5D/route.ts) |
+| GET | `/api/cotizaciones/:id/pdf` | [route.ts](../src/app/api/cotizaciones/%5Bid%5D/pdf/route.ts) |
+
 ## cron
 
 | Métodos | Ruta | Implementación |
@@ -181,6 +197,14 @@
 | POST | `/api/ecommerce/invoices/:id/send-email` | [route.ts](../src/app/api/ecommerce/invoices/%5Bid%5D/send-email/route.ts) |
 | GET, POST | `/api/ecommerce/productos` | [route.ts](../src/app/api/ecommerce/productos/route.ts) |
 | GET, PUT, DELETE | `/api/ecommerce/productos/:id` | [route.ts](../src/app/api/ecommerce/productos/%5Bid%5D/route.ts) |
+
+## gastos
+
+| Métodos | Ruta | Implementación |
+|---|---|---|
+| GET, POST | `/api/gastos` | [route.ts](../src/app/api/gastos/route.ts) |
+| DELETE | `/api/gastos/:id` | [route.ts](../src/app/api/gastos/%5Bid%5D/route.ts) |
+| GET | `/api/gastos/facturas` | [route.ts](../src/app/api/gastos/facturas/route.ts) |
 
 ## health
 

@@ -2,6 +2,8 @@ import { downloadLink, moduleLink, resultLabel, type AssistantResult, type Assis
 
 type Row = Record<string, unknown>;
 const moneyFields = /^(?:monto|precio|importe|saldo|haber|debe|subtotal|ventas$|compras$|iva_|iva[A-Z]|irAPagar|impuestoCausado|creditoPendiente|totalVentas|totalCompras)/;
+/** En el resto de consultas `total` es un conteo. */
+const totalEsDinero = new Set(['consultar_vencimientos', 'consultar_cotizaciones', 'crear_cotizacion', 'registrar_gasto']);
 const hiddenFields = new Set(['id', 'tenantId', 'tenant_id', 'claveAcceso', 'clave_acceso', 'key', 'href']);
 const fiscalTypes: Record<string, string> = { '01': 'Factura', '03': 'Liquidación de compra', '04': 'Nota de crédito', '05': 'Nota de débito', '06': 'Guía de remisión', '07': 'Retención' };
 const jobStates: Record<string, string> = { PENDING: 'En cola', PROCESSING: 'En proceso', COMPLETED: 'Completada', ERROR: 'Error', FAILED: 'Fallida', CANCELLED: 'Cancelada' };
@@ -45,6 +47,7 @@ function numeric(value: unknown) {
 export function illustrateResult({ title, name, kind, data, href, jobId, args = {}, allowedActions = [] }: {
   title: string; name: string; kind: 'read' | 'write' | 'guide'; data?: unknown; href?: string; jobId?: string; args?: Row; allowedActions?: string[];
 }): AssistantResult {
+  const campo = (key: string) => key === 'total' && totalEsDinero.has(name) ? 'monto' : key;
   const root = object(data);
   const detail = object(root?.data) ?? root;
   const rows = rowsIn(root) ?? rowsIn(detail);
@@ -66,14 +69,14 @@ export function illustrateResult({ title, name, kind, data, href, jobId, args = 
   const metrics = Object.entries(metricSource ?? {}).filter(([key, value]) => !hiddenFields.has(key) && key !== 'message' && isCell(value) && value !== null);
   if (rows?.length && total !== undefined && !metrics.some(([key]) => key === 'total') && name !== 'consultar_vencimientos') metrics.unshift(['registros', total]);
   if (jobId && !metrics.some(([key]) => key === 'jobId')) metrics.unshift(['jobId', jobId]);
-  if (metrics.length) result.metrics = metrics.slice(0, 6).map(([key, value]) => ({ label: resultLabel(key), value: format(name === 'consultar_vencimientos' && key === 'total' ? 'monto' : key, value as ResultCell) }));
+  if (metrics.length) result.metrics = metrics.slice(0, 6).map(([key, value]) => ({ label: resultLabel(key), value: format(campo(key), value as ResultCell) }));
 
   if (rows?.length) {
     const keys = [...new Set(rows.flatMap((row) => Object.keys(row).filter((key) => !hiddenFields.has(key) && isCell(row[key]))))].slice(0, 7);
     if (keys.length) {
       const displayed = rows.slice(0, 10);
       const rowActions = displayed.map((row) => rowAction(name, row, args, allowedActions));
-      result.table = { headers: keys.map(resultLabel), rows: displayed.map((row) => keys.map((key) => isCell(row[key]) ? format(key, row[key]) : '—')),
+      result.table = { headers: keys.map(resultLabel), rows: displayed.map((row) => keys.map((key) => isCell(row[key]) ? format(campo(key), row[key]) : '—')),
         ...(rowActions.some(Boolean) ? { rowActions } : {}), ...(name !== 'consultar_vencimientos' && total !== undefined ? { total } : {}), truncated: rows.length > displayed.length };
     }
     if (name === 'consultar_vencimientos') result.chart = rows.flatMap((row) => typeof row.label === 'string' && numeric(row.monto) !== undefined
@@ -90,6 +93,7 @@ export function illustrateResult({ title, name, kind, data, href, jobId, args = 
   if (name === 'guardar_ats' && numeric(detail?.id) !== undefined && allowedActions.includes('descargar_ats')) {
     result.actions = [{ name: 'descargar_ats', label: 'Obtener XML', args: { id: Number(detail?.id) } }];
   }
+  if (name === 'crear_cotizacion' && typeof detail?.id === 'string') result.links = [...(result.links ?? []), { href: `/api/cotizaciones/${detail.id}/pdf`, label: 'Descargar PDF' }];
   const following = followUp(name, args);
   if (following && kind === 'read' && allowedActions.includes(following.name)) result.actions = [...(result.actions ?? []), following];
   const key = detail?.claveAcceso ?? detail?.clave_acceso;
@@ -103,6 +107,7 @@ function followUp(name: string, { tipoCuenta }: Row): AssistantResultAction | nu
   if (typeof tipoCuenta === 'string' && name === 'consultar_vencimientos') return { name: 'consultar_cuentas', label: 'Ver las cuentas', args: { tipoCuenta } };
   if (typeof tipoCuenta === 'string' && name === 'consultar_cuentas') return { name: 'consultar_vencimientos', label: 'Ver vencimientos por tramo', args: { tipoCuenta } };
   if (name === 'comparar_meses') return { name: 'consultar_ganancia', label: 'Ver ganancia del mes', args: {} };
+  if (name === 'consultar_gastos') return { name: 'consultar_ganancia', label: 'Ver ganancia del mes', args: {} };
   if (name === 'consultar_ganancia') return { name: 'compras_por_registrar', label: 'Ver compras por registrar', args: {} };
   if (name === 'listar_ventas_pos' || name === 'consultar_resumen_fiscal') return { name: 'comparar_meses', label: 'Comparar este mes con el anterior', args: {} };
   return null;

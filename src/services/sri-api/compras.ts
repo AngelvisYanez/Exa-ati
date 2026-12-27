@@ -9,6 +9,7 @@ import { db } from './db';
 import { CatalogoInvalido, CatalogoSinMigrar } from './catalogo-productos';
 import { leerLineasXml, type LineaComprobante } from './comprobante-lineas';
 import { resolveComprobanteXml } from './comprobante-xml-resolver';
+import { ejecutar, esDuplicado, redondear } from './sql-tx';
 
 const REINTENTO_MS = 60_000;
 const DIAS_LISTADO = 90;
@@ -36,19 +37,11 @@ export async function exigirCostos(): Promise<void> {
   if (!await costosDisponibles()) throw new CatalogoSinMigrar('026_compras_costos');
 }
 
-/** El cliente de una transacción es el del driver: cambia el marcador y la forma de la respuesta. */
-async function ejecutar<T>(tx: { query: (sql: string, params: unknown[]) => Promise<unknown> }, sql: string, params: unknown[]): Promise<T[]> {
-  if (process.env.DATABASE_URL) return (await tx.query(sql, params) as { rows: T[] }).rows;
-  return (await tx.query(sql.replace(/\$\d+/g, '?'), params) as [T[]])[0];
-}
-
-const esDuplicado = (error: unknown) => /duplicate|unique/i.test(error instanceof Error ? error.message : String(error));
-const redondear = (value: number, decimales: number) => Number(value.toFixed(decimales));
-
 /** La clave de acceso empieza con la fecha de emisión (ddmmaaaa). */
 export const fechaDeClave = (clave: string) => `${clave.slice(4, 8)}-${clave.slice(2, 4)}-${clave.slice(0, 2)}`;
 
-const COMPRAS_RECIBIDAS = `c.tenant_id = $1 AND c.receptor_identificacion = $2 AND c.emisor_ruc <> $3
+/** Facturas de proveedor autorizadas. Parámetros $1 a $3: empresa, RUC y RUC. */
+export const COMPRAS_RECIBIDAS = `c.tenant_id = $1 AND c.receptor_identificacion = $2 AND c.emisor_ruc <> $3
   AND c.tipo = '01' AND c.estado IN ('AUTORIZADO', 'PROCESADO')
   AND (c.ambiente IS NULL OR c.ambiente <> '1' OR NOT EXISTS (
     SELECT 1 FROM emisores e WHERE e.tenant_id = c.tenant_id AND e.ruc = c.receptor_identificacion AND e.ambiente = '2'))`;
@@ -179,7 +172,7 @@ export async function registrarCompra(tenantId: string, ruc: string, usuarioId: 
   if (typeof body.sumarStock !== 'boolean') throw new CatalogoInvalido('Elige si la compra suma al stock o solo registra el costo.');
   const sumarStock = body.sumarStock;
   const fila = await cargarCompra(tenantId, ruc, String(body.claveAcceso ?? ''));
-  const yaRegistrada = () => new CatalogoInvalido('Esta compra ya está registrada en el inventario.', 409);
+  const yaRegistrada = () => new CatalogoInvalido('Esta compra ya está registrada en inventario o como gasto.', 409);
   if (fila.registro_id) throw yaRegistrada();
   const lineas = await lineasDeCompra(fila);
   const entradas = leerEntradas(body.lineas, lineas);

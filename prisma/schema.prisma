@@ -120,6 +120,10 @@ model Tenant {
   proveedorProductos ProveedorProducto[]
   productoCostos     ProductoCosto[]
   comprobanteLineas  ComprobanteLinea[]
+  cajaSesiones       CajaSesion[]
+  cajaMovimientos    CajaMovimiento[]
+  gastos             Gasto[]
+  cotizaciones       Cotizacion[]
   controlMensual     ControlTributarioMensual[]
   resumenIr          ResumenIR[]
   planillasIess      PlanillaIESS[]
@@ -448,6 +452,8 @@ model Comprobante {
 
   cuentasPorCobrar CuentaPorCobrar[]
   cuentasPorPagar  CuentaPorPagar[]
+  cajaMovimiento   CajaMovimiento?
+  cotizaciones     Cotizacion[]
 
   @@index([fechaEmision])
   @@index([tenantId, fechaEmision])
@@ -853,6 +859,120 @@ model ComprobanteLinea {
   @@id([comprobanteId, linea])
   @@index([tenantId, codigo])
   @@map("comprobante_lineas")
+}
+
+/// Caja, gastos y cotizaciones: 027_caja_gastos_cotizaciones.sql.
+model CajaSesion {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  usuarioId     String    @map("usuario_id") @db.VarChar(64)
+  usuarioNombre String    @map("usuario_nombre") @db.VarChar(255)
+  abiertaPor    String?   @map("abierta_por") @db.VarChar(64)
+  montoInicial  Decimal   @map("monto_inicial") @db.Decimal(14, 2)
+  abiertaEn     DateTime  @default(now()) @map("abierta_en")
+  cerradaEn     DateTime? @map("cerrada_en")
+  esperado      Decimal?  @db.Decimal(14, 2)
+  contado       Decimal?  @db.Decimal(14, 2)
+  notaCierre    String?   @map("nota_cierre") @db.VarChar(300)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  movimientos CajaMovimiento[]
+
+  @@unique([tenantId, abiertaPor])
+  @@index([tenantId, abiertaEn])
+  @@map("caja_sesiones")
+}
+
+model CajaMovimiento {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  sesionId      String   @map("sesion_id") @db.Uuid
+  tipo          String   @db.VarChar(10) // VENTA, INGRESO, RETIRO, GASTO
+  formaPago     String   @default("01") @map("forma_pago") @db.VarChar(2)
+  monto         Decimal  @db.Decimal(14, 2)
+  motivo        String   @db.VarChar(255)
+  comprobanteId String?  @unique @map("comprobante_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sesion      CajaSesion   @relation(fields: [sesionId], references: [id], onDelete: Cascade)
+  comprobante Comprobante? @relation(fields: [comprobanteId], references: [id], onDelete: SetNull)
+  gastos      Gasto[]
+
+  @@index([sesionId, createdAt])
+  @@map("caja_movimientos")
+}
+
+model Gasto {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  fecha            DateTime  @db.Date
+  categoria        String    @db.VarChar(30)
+  descripcion      String    @db.VarChar(255)
+  proveedor        String?   @db.VarChar(255)
+  documento        String?   @db.VarChar(30)
+  claveAcceso      String?   @map("clave_acceso") @db.VarChar(49)
+  base             Decimal   @db.Decimal(14, 2)
+  iva              Decimal   @default(0) @db.Decimal(14, 2)
+  total            Decimal   @db.Decimal(14, 2)
+  pagadoCon        String    @map("pagado_con") @db.VarChar(15)
+  cajaMovimientoId String?   @map("caja_movimiento_id") @db.Uuid
+  usuarioId        String?   @map("usuario_id") @db.VarChar(64)
+  anuladoEn        DateTime? @map("anulado_en")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cajaMovimiento CajaMovimiento? @relation(fields: [cajaMovimientoId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, claveAcceso])
+  @@index([tenantId, fecha])
+  @@map("gastos")
+}
+
+model Cotizacion {
+  id                    String   @id @default(uuid()) @db.Uuid
+  tenantId              String   @map("tenant_id") @db.Uuid
+  numero                Int
+  fecha                 DateTime @db.Date
+  validaHasta           DateTime @map("valida_hasta") @db.Date
+  clienteTipoId         String?  @map("cliente_tipo_id") @db.VarChar(5)
+  clienteIdentificacion String?  @map("cliente_identificacion") @db.VarChar(20)
+  clienteNombre         String   @map("cliente_nombre") @db.VarChar(300)
+  clienteEmail          String?  @map("cliente_email") @db.VarChar(255)
+  clienteDireccion      String?  @map("cliente_direccion") @db.VarChar(300)
+  notas                 String?  @db.VarChar(1000)
+  subtotal              Decimal  @db.Decimal(14, 2)
+  descuento             Decimal  @db.Decimal(14, 2)
+  iva                   Decimal  @db.Decimal(14, 2)
+  total                 Decimal  @db.Decimal(14, 2)
+  estado                String   @default("ABIERTA") @db.VarChar(12) // ABIERTA, ACEPTADA, RECHAZADA
+  comprobanteId         String?  @map("comprobante_id") @db.Uuid
+  usuarioId             String?  @map("usuario_id") @db.VarChar(64)
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  comprobante Comprobante?      @relation(fields: [comprobanteId], references: [id], onDelete: SetNull)
+  lineas      CotizacionLinea[]
+
+  @@unique([tenantId, numero])
+  @@map("cotizaciones")
+}
+
+model CotizacionLinea {
+  cotizacionId String  @map("cotizacion_id") @db.Uuid
+  linea        Int
+  codigo       String  @db.VarChar(50)
+  descripcion  String  @db.VarChar(300)
+  cantidad     Decimal @db.Decimal(18, 6)
+  precio       Decimal @db.Decimal(14, 6)
+  descuento    Decimal @default(0) @db.Decimal(14, 2)
+  iva          String  @db.VarChar(2)
+
+  cotizacion Cotizacion @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+
+  @@id([cotizacionId, linea])
+  @@map("cotizacion_lineas")
 }
 
 /// Unicidad del nombre por empresa sin distinguir mayúsculas: índice

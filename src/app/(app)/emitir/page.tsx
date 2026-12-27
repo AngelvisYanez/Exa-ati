@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import FacturaEmitirForm from "@/components/emitir/FacturaEmitirForm";
 import type { ProductoInventario as ProductoCatalogo } from "@/components/comprobantes/types";
+import type { CotizacionDetalle } from "@/services/sri-api/cotizaciones";
 import PuntoEmisionSelect from "@/components/comprobantes/PuntoEmisionSelect";
 import { COD_IVA, FORMA_PAGO, LINEA_VACIA, buildFacturaDatos, calcTotal, conFilaSiguiente, detallesAdicionalesDe, lineaEnBlanco, type DetalleItem } from "@/components/emitir/factura-calculos";
 
@@ -201,6 +202,32 @@ function EmitirPageContent() {
 
   function agregarRetencion() { setRetenciones([...retenciones, { codigo: '1', codigoRetencion: '332', baseImponible: 0, porcentajeRetener: 2, valorRetenido: 0, codDocSustento: '01', numDocSustento: '', fechaEmisionDocSustento: '' }]); }
   function eliminarRetencion(i: number) { if (retenciones.length > 1) setRetenciones(retenciones.filter((_, idx) => idx !== i)); }
+  // Factura desde una cotización: se cargan sus datos y el usuario la emite.
+  const [cotizacionId, setCotizacionId] = useState('');
+  const cotizacionPedida = searchParams.get('cotizacion');
+  useEffect(() => {
+    if (!cotizacionPedida) return;
+    let vigente = true;
+    apiFetch(`/api/cotizaciones/${encodeURIComponent(cotizacionPedida)}`)
+      .then(async (res) => {
+        const cuerpo = await res.json().catch(() => null) as { data?: CotizacionDetalle; message?: string } | null;
+        if (!res.ok || !cuerpo?.data) throw new Error(cuerpo?.message || 'No se pudo cargar la cotización');
+        if (!vigente) return;
+        const c = cuerpo.data;
+        if (c.estado === 'FACTURADA') throw new Error(`La cotización ${c.numero} ya se facturó.`);
+        setCotizacionId(c.id);
+        if (c.tipoIdentificacion) setTipoId(c.tipoIdentificacion);
+        setIdentificacion(c.identificacion ?? '');
+        setRazonSocial(c.cliente);
+        setDireccion(c.direccion ?? '');
+        setEmail(c.email ?? '');
+        setDetalles(conFilaSiguiente(c.lineas));
+        setObservaciones(`Cotización N.º ${c.numero}`);
+      })
+      .catch((err: unknown) => { if (vigente) toast.error(err instanceof Error ? err.message : 'No se pudo cargar la cotización'); });
+    return () => { vigente = false; };
+  }, [cotizacionPedida]);
+
   function agregarDetalle() { setDetalles([...detalles, { ...LINEA_VACIA }]); }
   function eliminarDetalle(i: number) { if (detalles.length > 1) setDetalles(detalles.filter((_, idx) => idx !== i)); }
 
@@ -499,6 +526,7 @@ function EmitirPageContent() {
         emisorRuc,
         ambiente,
         serie: serieEmision || undefined,
+        cotizacionId: t === '01' && cotizacionId ? cotizacionId : undefined,
         datos: buildDatos(),
       });
       setResultado(res);
@@ -564,6 +592,7 @@ function EmitirPageContent() {
           onEmitir={handleEmitir}
           onOtra={() => {
             setResultado(null);
+            setCotizacionId('');
             setTipoId('04');
             setIdentificacion('');
             setRazonSocial('');

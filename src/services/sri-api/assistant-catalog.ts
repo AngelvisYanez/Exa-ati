@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { CATEGORIAS_GASTO, PAGADO_CON } from '@/lib/gastos';
 import type { ModuleCode } from '@/lib/modules-catalog';
 import type { AssistantAccess } from './assistant-access';
 
@@ -79,7 +80,7 @@ export const assistantActions: Readonly<Record<string, Action>> = {
       ({ desde, hasta }) => ({ fechaDesde: desde, fechaHasta: hasta, limit: 15, soloEmpresaActiva: true }))),
   comparar_meses: operation('documentos', 'Comparar las ventas y compras de dos meses', '/documentos', 'read',
     z.strictObject({ periodo: period.optional(), comparadoCon: period.optional() }), { issuer: true }),
-  consultar_ganancia: operation('inventario', 'Ganancia bruta del mes y productos que más ganan', '/inventario', 'read',
+  consultar_ganancia: operation('inventario', 'Ganancia bruta y neta del mes y productos que más ganan', '/inventario', 'read',
     z.strictObject({ periodo: period.optional() }), { issuer: true, requires: ['documentos'] }),
   extraer_documentos_sri: operation('documentos', 'Sincronizar comprobantes del SRI', '/documentos', 'write',
     z.strictObject({ fechaDesde: date, fechaHasta: date, tipoComprobante: z.enum(['1','2','3','4','6','todos']).optional(), direccion: z.enum(['recibidos','emitidos','ambos']).optional() }),
@@ -106,6 +107,14 @@ export const assistantActions: Readonly<Record<string, Action>> = {
   emitir_retencion: operation('emitir', 'Emitir una retención electrónica', '/emitir', 'write',
     z.strictObject({ sujetoRetenido: customer, periodoFiscal: period, impuestos: z.array(z.strictObject({ codigo: z.enum(['1','2']), codigoRetencion: code, baseImponible: amount, porcentajeRetener: number.optional(), valorRetenido: number, numDocSustento: code, fechaEmisionDocSustento: date, codDocSustento: code.optional() })).min(1).max(30) }), { issuer: true }),
   reenviar_comprobante_sri: operation('emitir', 'Reenviar un comprobante al SRI', '/emitir', 'write', z.strictObject({ claveAcceso: key })),
+  consultar_cotizaciones: operation('emitir', 'Consultar cotizaciones hechas a clientes y su estado', '/cotizaciones', 'read', z.strictObject({ query: label.optional() }),
+    api('GET', '/api/cotizaciones', async () => (await import('@/app/api/cotizaciones/route')).GET, ['data','numero','fecha','validaHasta','cliente','total','estado','factura'], ({ query }) => ({ termino: query }))),
+  crear_cotizacion: operation('emitir', 'Crear una cotización para un cliente con productos del inventario', '/cotizaciones', 'write',
+    z.strictObject({ cliente: label, tipoIdentificacion: z.enum(['04','05','06','08']).optional(), identificacion: identification.optional(), email: z.email().optional(), validaHasta: date.optional(), notas: note.optional(),
+      items: z.array(z.strictObject({ productoId: z.uuid(), cantidad: amount, precio: amount.optional() })).min(1).max(30) }),
+    { requires: ['inventario'], ...api('POST', '/api/cotizaciones', async () => (await import('@/app/api/cotizaciones/route')).POST, ['data','id','numero','total'],
+      ({ items, ...args }) => ({ ...args, lineas: (items as { productoId: string; cantidad: number; precio?: number }[]).map(({ precio, ...linea }) => ({ ...linea, ...(precio ? { precioUnitario: precio } : {}) })) })) }),
+  facturar_cotizacion: guide('emitir', 'Editar, aceptar, descargar o facturar una cotización', '/cotizaciones'),
   emitir_otros_comprobantes: guide('emitir', 'Emitir liquidaciones de compra, notas de débito y otros comprobantes', '/emitir'),
   buscar_contactos: operation('contactos', 'Buscar contactos por nombre o identificación', '/contactos', 'read', z.strictObject({ query: label.optional() }),
     api('GET', '/api/contactos', async () => (await import('@/app/api/contactos/route')).GET, ['data','id','razonSocial','identificacion','tipoIdentificacion','esCliente','esProveedor','activo'], ({ query }) => ({ search: query, activo: true }))),
@@ -162,6 +171,14 @@ export const assistantActions: Readonly<Record<string, Action>> = {
   actualizar_cuenta: operation('cuentas-por-cobrar', 'Editar vencimiento, referencia o notas de una cuenta', '/cuentas-por-cobrar', 'write', accountEdit,
     { endpoint: { method: 'PUT', path: '/api/cuentas-por-cobrar', handler: async () => withId((await import('@/app/api/cuentas-por-cobrar/[id]/route')).PUT),
       payablesHandler: async () => withId((await import('@/app/api/cuentas-por-pagar/[id]/route')).PUT) } }),
+  consultar_gastos: operation('cuentas-por-pagar', 'Consultar los gastos registrados del mes por categoría', '/gastos', 'read', z.strictObject({ periodo: period.optional() })),
+  registrar_gasto: operation('cuentas-por-pagar', 'Registrar un gasto del negocio que no sea mercadería para vender', '/gastos', 'write',
+    z.strictObject({ descripcion: label, categoria: z.enum(CATEGORIAS_GASTO.map(({ codigo }) => codigo)), total: amount.describe('Total pagado, con IVA.'), iva: number.optional().describe('Solo si el usuario indica el IVA.'),
+      pagadoCon: z.enum(PAGADO_CON.map(({ codigo }) => codigo)).describe('CAJA descuenta el efectivo de la caja abierta del usuario.'), fecha: date.optional(), proveedor: label.optional() }),
+    api('POST', '/api/gastos', async () => (await import('@/app/api/gastos/route')).POST, ['data','total'])),
+  gestionar_gastos: guide('cuentas-por-pagar', 'Registrar un gasto desde una factura recibida o anular un gasto', '/gastos'),
+  consultar_caja: operation('pos', 'Consultar el efectivo que debería haber en mi caja abierta', '/punto-de-venta/caja', 'read', empty),
+  gestionar_caja: guide('pos', 'Abrir o cerrar mi caja y registrar ingresos o retiros de efectivo', '/punto-de-venta/caja'),
   listar_productos_pos: operation('pos', 'Buscar productos habilitados en punto de venta', '/punto-de-venta', 'read', z.strictObject({ query: label.optional() }),
     api('GET', '/api/ecommerce/productos', async () => (await import('@/app/api/ecommerce/productos/route')).GET, productFields, ({ query }) => ({ termino: query, activo: true, pos: true }))),
   listar_ventas_pos: operation('pos', 'Consultar ventas del punto de venta', '/punto-de-venta/ventas', 'read', range,

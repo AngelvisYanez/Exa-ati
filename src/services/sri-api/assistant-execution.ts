@@ -4,11 +4,16 @@ import { AssistantError, getAssistantIssuer, type AssistantAccess } from './assi
 import { calcularTotalesItems, handleAiTool, resolverClienteFactura, resolverItemsFactura } from './ai-tools';
 import { calcularPosTotals, type PosSaleItem } from './pos';
 import { calcularEcommerceTotals } from './ecommerce';
-import { catalogoDisponible, CatalogoSinMigrar } from './catalogo-productos';
+import { calcTotal } from '@/components/emitir/factura-calculos';
+import { nombreCategoria, nombrePago } from '@/lib/gastos';
+import { catalogoDisponible, CatalogoInvalido, CatalogoSinMigrar } from './catalogo-productos';
 import { fetchTenantComprobantes, runAudit } from './audit-engine';
 import { calculateTaxSummary } from './tax-calculator';
 import { compararMeses } from './assistant-insights';
+import { consultarCaja } from './caja';
+import { codigoIva } from './cotizaciones';
 import { consultarGanancia } from './ganancia';
+import { consultarGastos } from './gastos';
 import { db } from './db';
 
 type Args = Record<string, unknown>;
@@ -79,6 +84,17 @@ export async function prepareAssistantAction(request: Request, access: Assistant
       `Total con impuestos: $${totals.total.toFixed(2)}`,
       ...describeArgs(Object.fromEntries(Object.entries(args).filter(([field]) => field !== 'items')))];
   }
+  if (name === 'crear_cotizacion') {
+    const pedidos = args.items as { productoId: string; cantidad: number; precio?: number }[];
+    const items = (await resolveSaleItems(tenantId, pedidos, false)).map((item, i) => ({ ...item, precioUnitario: pedidos[i].precio ?? item.precioUnitario }));
+    const total = calcTotal(items.map((item) => ({ codigoPrincipal: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precioUnitario: item.precioUnitario, descuento: 0, iva: codigoIvaValido(item.ivaPorcentaje) }))).total;
+    details = [String(args.cliente), ...items.map((item) => `${item.cantidad} × ${item.descripcion} a $${item.precioUnitario.toFixed(2)}`), `Total con impuestos: $${total.toFixed(2)}`,
+      ...describeArgs(Object.fromEntries(Object.entries(args).filter(([field]) => !['cliente', 'items'].includes(field))))];
+  }
+  if (name === 'registrar_gasto') {
+    details = [String(args.descripcion), `Total: $${Number(args.total).toFixed(2)}${args.iva ? ` (IVA $${Number(args.iva).toFixed(2)})` : ''}`, `Categoría: ${nombreCategoria(String(args.categoria))}`, `Pago: ${nombrePago(String(args.pagadoCon))}`,
+      ...describeArgs(Object.fromEntries(Object.entries(args).filter(([field]) => ['fecha', 'proveedor'].includes(field))))];
+  }
   if (name === 'registrar_pago') {
     const table = args.tipoCuenta === 'PAGAR' ? 'cuentas_por_pagar' : 'cuentas_por_cobrar';
     const account = await db.queryOne<{ numero_documento: string; saldo_pendiente: number | string; estado: string }>(
@@ -115,6 +131,14 @@ export async function prepareAssistantAction(request: Request, access: Assistant
     if (!link) throw new AssistantError(422, 'Vincula las credenciales SRI de la empresa desde Configuración para sincronizar.');
   }
   return { ...validated, payload, issuer, details };
+}
+
+function codigoIvaValido(porcentaje: number) {
+  try {
+    return codigoIva(porcentaje);
+  } catch (error) {
+    throw error instanceof CatalogoInvalido ? new AssistantError(422, error.message) : error;
+  }
 }
 
 function describeArgs(args: Args) {
@@ -191,9 +215,17 @@ export async function executeAssistantAction(request: Request, access: Assistant
   }
   if (name === 'consultar_ganancia' && issuer) {
     try {
-      return { ...await consultarGanancia(access.tenantId, issuer, args), href };
+      return { ...await consultarGanancia(access.tenantId, issuer, args, undefined, { conGastos: access.modules.has('cuentas-por-pagar') }), href };
     } catch (error) {
       if (error instanceof CatalogoSinMigrar) throw new AssistantError(503, 'El registro de costos todavía no está habilitado en esta instalación.');
+      throw error;
+    }
+  }
+  if (name === 'consultar_caja' || name === 'consultar_gastos') {
+    try {
+      return { ...await (name === 'consultar_caja' ? consultarCaja(access.tenantId, access.userId) : consultarGastos(access.tenantId, args)), href };
+    } catch (error) {
+      if (error instanceof CatalogoSinMigrar) throw new AssistantError(503, 'Caja y gastos todavía no están habilitados en esta instalación.');
       throw error;
     }
   }

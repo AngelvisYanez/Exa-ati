@@ -76,6 +76,16 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    slug: "cotizaciones", group: sales, title: "Cotizaciones",
+    summary: "Ofrece precios a un cliente y conviértelos en factura cuando acepte.",
+    keywords: "cotización proforma presupuesto oferta precio cliente PDF",
+    links: [{ href: "/cotizaciones", label: "Abrir Cotizaciones", module: "emitir", roles: admins }],
+    sections: [
+      { id: "crear-cotizacion", title: "Crear y enviar una cotización", body: "Una cotización no es una factura ni se envía al SRI. Usa productos activos de tu inventario.", steps: ["Pulsa Nueva cotización y escribe el nombre del cliente.", "Agrega los productos y revisa cantidades, precios y descuentos.", "Guarda y pulsa Descargar PDF para enviarla."] },
+      { id: "facturar-cotizacion", title: "Facturar una cotización", body: "Abre la cotización y pulsa Facturar. Se cargan el cliente y los productos en Emitir: revisa los datos y emite la factura. Después la cotización ya no se puede cambiar." },
+    ],
+  },
+  {
     slug: "emision-y-autorizaciones", group: sales, title: "Emisión y autorizaciones",
     summary: "Emite comprobantes electrónicos y verifica la respuesta del SRI.",
     keywords: "factura retención nota crédito nota débito liquidación guía rechazada pendiente clave acceso XML RIDE",
@@ -132,11 +142,23 @@ export const guides: readonly Guide[] = [
     links: [
       { href: "/punto-de-venta", label: "Abrir Punto de Venta", module: "pos", roles: admins },
       { href: "/punto-de-venta/ventas", label: "Consultar ventas", module: "pos", roles: admins },
+      { href: "/punto-de-venta/caja", label: "Abrir o cerrar caja", module: "pos", roles: admins },
       { href: "/comercio", label: "Abrir eCommerce", module: "ecommerce", roles: admins },
     ],
     sections: [
       { id: "venta-pos", title: "Registrar una venta en Punto de Venta", body: "Necesitas productos disponibles y un emisor habilitado para facturar.", steps: ["Agrega los productos y revisa las cantidades y el total.", "Confirma el cliente y la forma de pago antes de registrar la venta.", "Revisa el resultado y el historial de ventas. Consulta el kardex si necesitas comprobar el efecto sobre el stock."] },
+      { id: "turno-caja", title: "Abrir y cerrar la caja", body: "La caja suma las ventas en efectivo de tu turno y te dice cuánto dinero debería haber. Puedes vender sin abrirla, pero esas ventas no se suman.", steps: ["En Punto de Venta pulsa Caja y escribe el efectivo con el que empiezas.", "Registra como ingreso o retiro el dinero que entre o salga sin ser una venta.", "Al terminar, cuenta el efectivo y pulsa Cerrar caja para ver si sobra o falta."] },
       { id: "facturar-pedido", title: "Facturar un pedido de comercio", body: "En eCommerce consulta el catálogo y abre el flujo de facturación. Verifica los datos del receptor y del pedido antes de emitir. Tras comprobar la autorización, utiliza las opciones disponibles para descargar o enviar el RIDE." },
+    ],
+  },
+  {
+    slug: "gastos", group: finance, title: "Gastos del negocio",
+    summary: "Registra arriendo, servicios, sueldos y otros gastos para conocer tu ganancia.",
+    keywords: "gasto egreso arriendo luz agua sueldo combustible ganancia neta caja chica",
+    links: [{ href: "/gastos", label: "Abrir Gastos", module: "cuentas-por-pagar", roles: admins }],
+    sections: [
+      { id: "registrar-gasto", title: "Registrar un gasto", body: "La mercadería para vender se registra en Inventario, no aquí. Una factura puede ser inventario o gasto, no ambos.", steps: ["Pulsa Registrar gasto. Si tienes la factura en el sistema, elígela para llenar los datos.", "Escribe en qué se gastó, elige la categoría y cómo se pagó.", "Revisa el IVA y pulsa Guardar gasto. Si pagaste con efectivo de tu caja, se descuenta del turno abierto."] },
+      { id: "anular-gasto", title: "Anular un gasto", body: "Pulsa Anular junto al gasto. Si salió de una caja que ya se cerró no se puede anular: registra la devolución como un ingreso en tu caja." },
     ],
   },
   {

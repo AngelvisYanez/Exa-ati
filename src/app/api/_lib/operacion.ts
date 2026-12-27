@@ -1,0 +1,21 @@
+import { requireTenantId, verifyAuth } from '@/services/sri-api/auth-helper';
+import { CatalogoInvalido } from '@/services/sri-api/catalogo-productos';
+import { requireModule } from '@/services/sri-api/rbac';
+import { getUserRuc } from '@/services/sri-api/user-resolver';
+
+/** Sesión, empresa activa y permiso del módulo para caja, gastos y cotizaciones. */
+export async function acceso(req: Request, modulo: 'pos' | 'cuentas-por-pagar' | 'emitir') {
+  const user = await verifyAuth(req);
+  await requireModule(user, modulo);
+  return { user, tenantId: requireTenantId(user) };
+}
+
+export async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
+  const body: unknown = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new CatalogoInvalido('Los datos enviados no son válidos.');
+  return body as Record<string, unknown>;
+}
+
+export const rucEmpresa = (user: Parameters<typeof getUserRuc>[0], req: Request) => getUserRuc(user, req).catch(() => {
+  throw new CatalogoInvalido('Vincula el RUC de la empresa en Configuración para continuar.');
+});

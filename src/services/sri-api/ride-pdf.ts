@@ -433,7 +433,7 @@ export function buildQrData(data: {
   })
 }
 
-async function loadEmisorMarca(ruc: string): Promise<{
+export async function loadEmisorMarca(ruc: string): Promise<{
   nombreComercial: string | null
   direccion: string
   logo: Buffer | null

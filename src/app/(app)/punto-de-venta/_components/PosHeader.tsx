@@ -51,6 +51,12 @@ export default function PosHeader({ emisores, emisorId, onEmisorChange }: {
           </span>
         )}
 
+        <Link
+          href="/punto-de-venta/caja"
+          className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] border border-pos-line-strong bg-white px-4 text-sm font-semibold text-pos-ink transition-colors hover:bg-pos-panel"
+        >
+          Caja
+        </Link>
         {POS_FEATURES.ventasDelDia && (
           <Link
             href="/punto-de-venta/ventas"

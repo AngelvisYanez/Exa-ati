@@ -7,6 +7,7 @@ import { sriSoapClient } from './sri-soap-client';
 import { claveAccesoService } from './clave-acceso';
 import { saveAutorizadoXml } from './comprobante-importer';
 import { catalogoDisponible } from './catalogo-productos';
+import { anotarVenta } from './caja';
 import { randomUUID } from 'crypto';
 
 export interface PosSaleItem {
@@ -26,6 +27,8 @@ export interface PosSaleData {
   propina?: number;
   descuentoGlobal?: number;
   observaciones?: string;
+  /** Cajero que cobra: la venta se anota en su turno abierto. */
+  usuarioId?: string;
 }
 
 export function calcularPosTotals(items: PosSaleItem[], descuentoGlobal = 0, propina = 0) {
@@ -279,6 +282,10 @@ export async function createPosInvoice(data: PosSaleData): Promise<{ claveAcceso
       comprobanteRecord?.id,
     ]
   );
+
+  await anotarVenta({
+    tenantId: emisor.tenant_id, usuarioId: data.usuarioId, comprobanteId: comprobanteRecord?.id, formaPago: data.formaPago, monto: totales.total,
+  });
 
   if (result.estado === 'AUTORIZADO' && result.xmlAutorizado && comprobanteRecord?.id) {
     await saveAutorizadoXml(
