@@ -116,6 +116,10 @@ model Tenant {
   reportesFiscales   ReporteFiscal[]
   productos          Producto[]
   categoriasProducto CategoriaProducto[]
+  comprasInventario  CompraInventario[]
+  proveedorProductos ProveedorProducto[]
+  productoCostos     ProductoCosto[]
+  comprobanteLineas  ComprobanteLinea[]
   controlMensual     ControlTributarioMensual[]
   resumenIr          ResumenIR[]
   planillasIess      PlanillaIESS[]
@@ -440,6 +444,7 @@ model Comprobante {
   tenant Tenant? @relation(fields: [tenantId], references: [id])
   emisor Emisor?          @relation(fields: [emisorId], references: [id])
   xmls   ComprobanteXml[]
+  lineas ComprobanteLinea[]
 
   cuentasPorCobrar CuentaPorCobrar[]
   cuentasPorPagar  CuentaPorPagar[]
@@ -775,12 +780,79 @@ model Producto {
   tenant     Tenant                 @relation(fields: [tenantId], references: [id])
   categoria  CategoriaProducto?     @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
   movimientos InventarioMovimiento[]
+  costos      ProductoCosto[]
+  codigosProveedor ProveedorProducto[]
 
   @@unique([tenantId, codigo])
   @@index([tenantId, activo])
   @@index([tenantId, categoriaId])
   @@index([tenantId, codigoBarras])
   @@map("productos")
+}
+
+/// Compras, costos y líneas de venta: 026_compras_costos.sql.
+model CompraInventario {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  claveAcceso String   @map("clave_acceso") @db.VarChar(49)
+  sumaStock   Boolean  @map("suma_stock")
+  usuarioId   String?  @map("usuario_id") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, claveAcceso])
+  @@map("compras_inventario")
+}
+
+model ProveedorProducto {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  proveedorRuc    String   @map("proveedor_ruc") @db.VarChar(20)
+  codigoProveedor String   @map("codigo_proveedor") @db.VarChar(100)
+  productoId      String?  @map("producto_id") @db.Uuid
+  factor          Decimal  @default(1) @db.Decimal(18, 6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  producto Producto? @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, proveedorRuc, codigoProveedor])
+  @@map("proveedor_productos")
+}
+
+model ProductoCosto {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  productoId    String   @map("producto_id") @db.Uuid
+  fecha         DateTime @db.Date
+  costoUnitario Decimal  @map("costo_unitario") @db.Decimal(14, 6)
+  origen        String   @db.VarChar(10)
+  claveAcceso   String?  @map("clave_acceso") @db.VarChar(49)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, productoId, fecha])
+  @@map("producto_costos")
+}
+
+model ComprobanteLinea {
+  comprobanteId    String  @map("comprobante_id") @db.Uuid
+  linea            Int
+  tenantId         String  @map("tenant_id") @db.Uuid
+  codigo           String  @db.VarChar(50)
+  descripcion      String  @db.VarChar(500)
+  cantidad         Decimal @db.Decimal(18, 6)
+  totalSinImpuesto Decimal @map("total_sin_impuesto") @db.Decimal(14, 6)
+
+  comprobante Comprobante @relation(fields: [comprobanteId], references: [id], onDelete: Cascade)
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([comprobanteId, linea])
+  @@index([tenantId, codigo])
+  @@map("comprobante_lineas")
 }
 
 /// Unicidad del nombre por empresa sin distinguir mayúsculas: índice

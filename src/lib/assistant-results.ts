@@ -51,7 +51,7 @@ const labels: Record<string, string> = {
   unreadCount: 'Sin leer', updated: 'Actualizadas', label: 'Tramo', total: 'Total', totalLiquido: 'Total líquido',
   message: 'Detalle', currency: 'Moneda', clave_acceso: 'Clave de acceso', compras: 'Compras deducibles', ventas: 'Ventas',
   fecha_desde: 'Desde', fecha_hasta: 'Hasta', updated_at: 'Última actualización', saludTributariaPct: 'Salud tributaria (%)',
-  variacion: 'Variación', comparadoCon: 'Comparado con', anio: 'Año', periodo: 'Período', fechaDesde: 'Desde', fechaHasta: 'Hasta', posItems: 'Productos', items: 'Artículos',
+  variacion: 'Variación', ventasSinImpuestos: 'Ventas sin impuestos', ventasConCosto: 'Ventas con costo', costoVendido: 'Costo', gananciaBruta: 'Ganancia bruta', numero: 'Número', comparadoCon: 'Comparado con', anio: 'Año', periodo: 'Período', fechaDesde: 'Desde', fechaHasta: 'Hasta', posItems: 'Productos', items: 'Artículos',
 };
 
 export function resultLabel(key: string) {

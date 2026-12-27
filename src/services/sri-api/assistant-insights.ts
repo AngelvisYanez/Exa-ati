@@ -1,11 +1,12 @@
 import type { AssistantHome, AssistantNotice } from '@/lib/assistant-results';
 import { AssistantError, getAssistantIssuer, type AssistantAccess } from './assistant-access';
 import { catalogoDisponible } from './catalogo-productos';
+import { contarComprasPendientes } from './compras';
 import { db } from './db';
 
 type Issuer = { id: string; ruc: string };
-type IssuerProfile = Issuer & { ambiente: string | null; certificado: string | Date | null };
-type Range = { desde: string; hasta: string };
+export type IssuerProfile = Issuer & { ambiente: string | null; certificado: string | Date | null };
+export type Range = { desde: string; hasta: string };
 
 const usd = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' });
 const MAX_NOTICES = 5;
@@ -26,7 +27,7 @@ function mesAnterior(periodo: string) {
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
 }
 
-function rangoMes(periodo: string, corte = 31): Range {
+export function rangoMes(periodo: string, corte = 31): Range {
   const [year, month] = periodo.split('-').map(Number);
   const ultimo = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return { desde: `${periodo}-01`, hasta: `${periodo}-${String(Math.min(corte, ultimo)).padStart(2, '0')}` };
@@ -44,7 +45,7 @@ export function rangosComparacion(periodo: string | undefined, comparadoCon: str
   return { actual: rangoMes(actual, corte), base: rangoMes(base, corte), parcial };
 }
 
-async function perfilEmisor(tenantId: string, issuer: Issuer): Promise<IssuerProfile> {
+export async function perfilEmisor(tenantId: string, issuer: Issuer): Promise<IssuerProfile> {
   const row = await db.queryOne<{ ambiente: string | null; certificado_valido_hasta: string | Date | null }>(
     'SELECT ambiente, certificado_valido_hasta FROM emisores WHERE tenant_id = $1 AND id = $2', [tenantId, issuer.id],
   );
@@ -74,7 +75,7 @@ function variacion(actual: number, base: number) {
 }
 
 const dia = (fecha: string) => fecha.split('-').reverse().join('/');
-const tramo = ({ desde, hasta }: Range) => `${dia(desde)} al ${dia(hasta)}`;
+export const tramo = ({ desde, hasta }: Range) => `${dia(desde)} al ${dia(hasta)}`;
 
 export async function compararMeses(tenantId: string, issuer: Issuer, args: { periodo?: string; comparadoCon?: string }, hoy = hoyEcuador()) {
   const rangos = rangosComparacion(args.periodo, args.comparadoCon, hoy);
@@ -97,7 +98,7 @@ export async function compararMeses(tenantId: string, issuer: Issuer, args: { pe
         fila('Compras', actual.compras, base.compras),
       ],
       grafico: [{ label: tramo(rangos.actual), value: actual.ventas }, { label: tramo(rangos.base), value: base.ventas }],
-      advertencias: ['Incluye impuestos y solo documentos autorizados. Las notas de crédito restan.', 'Ventas menos compras no equivale a la ganancia: el sistema no registra el costo de cada producto.'],
+      advertencias: ['Incluye impuestos y solo documentos autorizados. Las notas de crédito restan.', 'Ventas menos compras no equivale a la ganancia. Consulta «Ganancia bruta del mes» para estimarla con el costo de cada producto.'],
     },
   };
 }
@@ -124,7 +125,7 @@ type Section = { figures?: AssistantHome['figures']; notices?: AssistantNotice[]
 /** Cada sección falla por separado: una consulta caída se omite y nunca se presenta como cero. */
 export async function getAssistantHome(request: Request, access: AssistantAccess, hoy = hoyEcuador()): Promise<AssistantHome> {
   const { tenantId, modules } = access;
-  const usaEmisor = ['documentos', 'emitir', 'configuracion'].some((code) => modules.has(code));
+  const usaEmisor = ['documentos', 'emitir', 'configuracion', 'inventario'].some((code) => modules.has(code));
   let emisor: IssuerProfile | null = null;
   let sinRuc = false;
   let incomplete = false;
@@ -153,6 +154,7 @@ export async function getAssistantHome(request: Request, access: AssistantAccess
     notices: cuentas ? [{ id: 'pagos', text: `${plural(cuentas, 'cuenta por pagar vencida o que vence', 'cuentas por pagar vencidas o que vencen')} en 7 días, por ${usd.format(vencido)}.`, href: '/cuentas-por-pagar', label: 'Ver pagos' }] : [],
   })));
   if (modules.has('inventario')) sections.push(avisoInventario(tenantId));
+  if (emisor && modules.has('inventario')) sections.push(avisoCompras(tenantId, emisor.ruc, hoy));
 
   const settled = await Promise.allSettled(sections);
   const ready = settled.flatMap((entry) => entry.status === 'fulfilled' ? [entry.value] : []);
@@ -211,4 +213,9 @@ async function avisoInventario(tenantId: string): Promise<Section> {
     `SELECT COUNT(*) AS total FROM productos WHERE tenant_id = $1 AND activo = true AND tipo <> 'servicio' AND stock <= stock_minimo`, [tenantId],
   );
   return total ? { notices: [{ id: 'inventario', text: `${plural(total, 'producto agotado o bajo su mínimo', 'productos agotados o bajo su mínimo')}.`, href: '/inventario', label: 'Ver inventario' }] } : {};
+}
+
+async function avisoCompras(tenantId: string, ruc: string, hoy: string): Promise<Section> {
+  const total = await contarComprasPendientes(tenantId, ruc, sumarDias(hoy, -30));
+  return total ? { notices: [{ id: 'compras', text: `${plural(total, 'compra', 'compras')} de los últimos 30 días sin registrar en inventario.`, href: '/inventario', label: 'Registrar compras' }] } : {};
 }

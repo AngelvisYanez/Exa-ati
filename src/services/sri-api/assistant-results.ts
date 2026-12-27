@@ -102,6 +102,8 @@ export function illustrateResult({ title, name, kind, data, href, jobId, args = 
 function followUp(name: string, { tipoCuenta }: Row): AssistantResultAction | null {
   if (typeof tipoCuenta === 'string' && name === 'consultar_vencimientos') return { name: 'consultar_cuentas', label: 'Ver las cuentas', args: { tipoCuenta } };
   if (typeof tipoCuenta === 'string' && name === 'consultar_cuentas') return { name: 'consultar_vencimientos', label: 'Ver vencimientos por tramo', args: { tipoCuenta } };
+  if (name === 'comparar_meses') return { name: 'consultar_ganancia', label: 'Ver ganancia del mes', args: {} };
+  if (name === 'consultar_ganancia') return { name: 'compras_por_registrar', label: 'Ver compras por registrar', args: {} };
   if (name === 'listar_ventas_pos' || name === 'consultar_resumen_fiscal') return { name: 'comparar_meses', label: 'Comparar este mes con el anterior', args: {} };
   return null;
 }

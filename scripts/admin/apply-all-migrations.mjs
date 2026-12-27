@@ -55,6 +55,7 @@ export const PG_FILES = [
   '023_planes_ati.sql',
   '024_bendo_pagos.sql',
   '025_bendo_config.sql',
+  '026_compras_costos.sql',
 ];
 
 export const MYSQL_FILES = [
@@ -74,6 +75,7 @@ export const MYSQL_FILES = [
   '019_sri_connector_key_mysql.sql',
   '020_assistant_proposals_mysql.sql',
   '021_demos_mysql.sql',
+  '026_compras_costos_mysql.sql',
 ];
 
 export const EXPECTED_TABLES_PG = [
@@ -101,6 +103,10 @@ export const EXPECTED_TABLES_PG = [
   'cuentas_bancarias_suscripcion',
   'establecimientos_emisor',
   'categorias_producto',
+  'compras_inventario',
+  'proveedor_productos',
+  'producto_costos',
+  'comprobante_lineas',
   'assistant_proposals',
   'demo_sesiones',
   'demo_reservas',
@@ -124,6 +130,10 @@ export const EXPECTED_TABLES_MYSQL = [
   'ride_disenos',
   'establecimientos_emisor',
   'categorias_producto',
+  'compras_inventario',
+  'proveedor_productos',
+  'producto_costos',
+  'comprobante_lineas',
   'assistant_proposals',
   'demo_sesiones',
   'demo_reservas',

@@ -22,8 +22,8 @@ const usesPostgres = Boolean(process.env.DATABASE_URL);
 const REINTENTO_MS = 60_000;
 
 export class CatalogoSinMigrar extends Error {
-  constructor() {
-    super('Falta aplicar la migración 017_catalogo_productos en esta base de datos.');
+  constructor(migracion = '017_catalogo_productos') {
+    super(`Falta aplicar la migración ${migracion} en esta base de datos.`);
   }
 }
 

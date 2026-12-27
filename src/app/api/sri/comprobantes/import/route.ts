@@ -6,6 +6,7 @@ import { db } from '@/services/sri-api/db';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
 import { sincronizarConSri } from '@/services/sri-api/sync-service';
 import { xmlBuilder } from '@/services/sri-api/xml-builder';
+import { saveAutorizadoXml } from '@/services/sri-api/comprobante-importer';
 import { recalcularPeriodoDesdeComprobantes } from '@/services/control-tributario/services/mensual.service';
 import { PLAN_UNICO } from '@/lib/plan-unico';
 
@@ -140,6 +141,7 @@ export async function POST(req: Request) {
 
         // 1. Parser XML a Objeto
         let parsed: any = await xmlBuilder.parseXml(xmlString);
+        let xmlComprobante = xmlString;
 
         // 2. Extraer cuerpo si viene envuelto en <autorizacion>
         if (parsed.autorizacion) {
@@ -147,6 +149,7 @@ export async function POST(req: Request) {
           if (auth.comprobante) {
             // A veces comprobante es un string con CDATA (XML anidado), lo volvemos a parsear
             if (typeof auth.comprobante === 'string') {
+              xmlComprobante = auth.comprobante;
               parsed = await xmlBuilder.parseXml(auth.comprobante);
             } else {
               parsed = auth.comprobante;
@@ -236,7 +239,7 @@ export async function POST(req: Request) {
         const totalSinImpuestos = parseFloat(infoDoc.totalSinImpuestos) || 0;
         const totalDescuento = parseFloat(infoDoc.totalDescuento) || 0;
         const totalIva = parseFloat(infoDoc.totalIva) || (tipo === '01' ? (parseFloat(infoDoc.importeTotal) || 0) - totalSinImpuestos : 0);
-        const importeTotal = parseFloat(infoDoc.importeTotal) || parseFloat(infoDoc.valorTotal) || 0;
+        const importeTotal = parseFloat(infoDoc.importeTotal) || parseFloat(infoDoc.valorTotal) || parseFloat(infoDoc.valorModificacion) || 0;
 
         // Parsear fecha
         let fechaEmision = new Date();
@@ -266,6 +269,7 @@ export async function POST(req: Request) {
         }
 
         // Insertar comprobante
+        const comprobanteId = randomUUID();
         await db.query(
           `INSERT INTO comprobantes (
             id, emisor_id, tipo, serie, secuencial, ambiente, tipo_emision,
@@ -276,7 +280,7 @@ export async function POST(req: Request) {
             categoria, documentos_relacionados, tenant_id, created_at, updated_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
           [
-            randomUUID(),
+            comprobanteId,
             localEmisorId,
             tipo,
             serie,
@@ -307,6 +311,15 @@ export async function POST(req: Request) {
             user.tenantId,
           ]
         );
+
+        // La clave y el RUC forman la ruta del archivo: solo se guardan si son numéricos.
+        if (/^\d{49}$/.test(claveAcceso) && /^\d{13}$/.test(rucEmisor)) {
+          try {
+            await saveAutorizadoXml(comprobanteId, rucEmisor, claveAcceso, fechaEmision, xmlComprobante);
+          } catch (e) {
+            console.warn('[Import] No se pudo guardar el XML importado:', e instanceof Error ? e.message : e);
+          }
+        }
 
         imported.push({
           claveAcceso,

@@ -14,16 +14,28 @@ Una conversación vacía muestra las cifras del día y hasta cinco pendientes, s
 
 Las ventas suman facturas autorizadas con impuestos y restan notas de crédito. Si el emisor está en producción se excluyen los documentos de prueba. El Panel usa otro criterio (no filtra por estado ni resta notas de crédito), por lo que ambas cifras pueden diferir.
 
-`comparar_meses` compara dos meses. Si uno está en curso, ambos se cortan en el mismo día. No calcula ganancia porque los productos no registran costo.
+`comparar_meses` compara dos meses. Si uno está en curso, ambos se cortan en el mismo día. La diferencia entre ventas y compras no es la ganancia.
 
 Las cuentas abiertas ofrecen **Registrar cobro total** o **Registrar pago total**, que preparan una propuesta y requieren confirmación.
+
+## Compras, costos y ganancia
+
+Requiere la migración `026_compras_costos` (o `026_compras_costos_mysql`), aditiva y con rollback. Sin ella, el resto de la aplicación funciona igual y estas funciones avisan que falta.
+
+En **Inventario → Registrar compra** se revisan las facturas de proveedores de los últimos 90 días. Importar o sincronizar comprobantes nunca cambia el stock: el usuario asigna cada línea a un producto o la marca como «No es inventario», indica cuántas unidades entran y elige entre sumar al stock o registrar solo el costo. Una factura se registra una sola vez. Las asignaciones se recuerdan por proveedor y código.
+
+El costo unitario es el valor de la línea con descuentos, sin IVA e incluido el ICE, dividido para las unidades. También puede registrarse a mano desde el kardex del producto.
+
+`consultar_ganancia` estima la ganancia bruta del mes y exige los módulos Documentos e Inventario. Toma las líneas de las facturas emitidas, resta las notas de crédito y aplica a cada venta el último costo con fecha igual o anterior. Las ventas sin costo o sin detalle se informan aparte y nunca se calculan con costo cero. La primera consulta extrae el detalle de los XML guardados, hasta 300 documentos por vez.
+
+Límites: las devoluciones a proveedores no ajustan stock ni costo, y no hay opción para que el IVA forme parte del costo (negocios sin crédito tributario).
 
 ## Cobertura operativa
 
 | Módulo | Desde la conversación | Continuación en el módulo |
 | --- | --- | --- |
 | Emisión y documentos | Emitir factura, nota de crédito y retención. Consultar, verificar, categorizar, descargar XML/RIDE, reenviar comprobantes y sincronizar, consultar o cancelar trabajos SRI. | Carga de XML, exportaciones por lote, liquidaciones de compra y notas de débito. |
-| Contactos e inventario | Consultar, crear y editar contactos y productos. Consultar y crear categorías, revisar kardex y registrar movimientos. | Mantenimiento adicional del catálogo y fichas completas. |
+| Contactos e inventario | Consultar, crear y editar contactos y productos. Consultar y crear categorías, revisar kardex y registrar movimientos. Consultar compras por registrar y la ganancia bruta del mes. | Registro de compras y costos. Mantenimiento adicional del catálogo y fichas completas. |
 | POS y comercio electrónico | Consultar productos y ventas, registrar ventas, facturar pedidos y preparar el envío del RIDE al receptor registrado. | Configuración avanzada del ticket. |
 | Cartera | Consultar cuentas y vencimientos, crear y editar cuentas y registrar cobros y pagos. | Revisión del historial de pagos. |
 | Guías y transportistas | Consultar y emitir guías, descargar el RIDE, y consultar, registrar y editar transportistas. | Gestión adicional de transportistas. |

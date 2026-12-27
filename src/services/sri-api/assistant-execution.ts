@@ -4,10 +4,11 @@ import { AssistantError, getAssistantIssuer, type AssistantAccess } from './assi
 import { calcularTotalesItems, handleAiTool, resolverClienteFactura, resolverItemsFactura } from './ai-tools';
 import { calcularPosTotals, type PosSaleItem } from './pos';
 import { calcularEcommerceTotals } from './ecommerce';
-import { catalogoDisponible } from './catalogo-productos';
+import { catalogoDisponible, CatalogoSinMigrar } from './catalogo-productos';
 import { fetchTenantComprobantes, runAudit } from './audit-engine';
 import { calculateTaxSummary } from './tax-calculator';
 import { compararMeses } from './assistant-insights';
+import { consultarGanancia } from './ganancia';
 import { db } from './db';
 
 type Args = Record<string, unknown>;
@@ -25,7 +26,7 @@ export function validateAssistantAction(access: AssistantAccess, name: string, r
   }
   const args = parsed.data;
   const requiredModule = actionModule(name, action, args);
-  if (!access.modules.has(requiredModule)) throw new AssistantError(403, 'Tu rol o plan no permite esta operación.');
+  if (![requiredModule, ...(action.requires ?? [])].every((code) => access.modules.has(code))) throw new AssistantError(403, 'Tu rol o plan no permite esta operación.');
   const href = requiredModule === 'cuentas-por-pagar' ? '/cuentas-por-pagar' : action.href;
   return { action, args, href };
 }
@@ -187,6 +188,14 @@ export async function executeAssistantAction(request: Request, access: Assistant
   }
   if (name === 'comparar_meses' && issuer) {
     return { ...await compararMeses(access.tenantId, issuer, args), href };
+  }
+  if (name === 'consultar_ganancia' && issuer) {
+    try {
+      return { ...await consultarGanancia(access.tenantId, issuer, args), href };
+    } catch (error) {
+      if (error instanceof CatalogoSinMigrar) throw new AssistantError(503, 'El registro de costos todavía no está habilitado en esta instalación.');
+      throw error;
+    }
   }
   const fiscalRange = { fechaDesde: args.desde as string | undefined, fechaHasta: args.hasta as string | undefined, soloEmpresaActiva: true };
   if (name === 'consultar_resumen_fiscal' && issuer) {

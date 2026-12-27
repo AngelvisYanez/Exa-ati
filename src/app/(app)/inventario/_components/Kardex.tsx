@@ -10,6 +10,7 @@ import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
 import { etiquetaStock } from "@/lib/inventario/catalogo";
+import CostosProducto from "./CostosProducto";
 import { botonPrimario, campoClase } from "./ProductoDrawer";
 import type { Producto } from "../_lib/inventario";
 
@@ -102,6 +103,8 @@ export default function Kardex({ producto, onCerrar, onStockCambiado }: KardexPr
           <X className="size-4" aria-hidden />
         </button>
       </div>
+
+      <CostosProducto productoId={producto.id} />
 
       {producto.tipo === "servicio" ? (
         <p className="text-sm text-pos-muted">Los servicios no manejan stock.</p>

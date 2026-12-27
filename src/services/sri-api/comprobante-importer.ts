@@ -120,7 +120,7 @@ export async function parseXmlComprobante(xmlString: string): Promise<ParsedComp
   const totalSinImpuestos = parseFloat(infoDoc.totalSinImpuestos) || 0;
   const totalDescuento = parseFloat(infoDoc.totalDescuento) || 0;
   const rootLevel = parsed.liquidacionCompra || parsed.guiaRemision || null;
-  const importeTotal = parseFloat(infoDoc.importeTotal) || parseFloat(infoDoc.valorTotal) || parseFloat(rootLevel?.importeTotal) || 0;
+  const importeTotal = parseFloat(infoDoc.importeTotal) || parseFloat(infoDoc.valorTotal) || parseFloat(infoDoc.valorModificacion) || parseFloat(rootLevel?.importeTotal) || 0;
   const totalIva =
     parseFloat(infoDoc.totalIva) ||
     (tipo === '01' ? Math.max(0, importeTotal - totalSinImpuestos) : 0);

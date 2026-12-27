@@ -28,8 +28,9 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
   const inputId = useId();
   const headingId = useId();
   const currentModule = moduleFromPath(pathname);
-  const relevant = [...new Set([...capabilities.filter((item) => item.module === currentModule), ...capabilities])].filter(({ name }) => name !== 'comparar_meses').slice(0, 3);
+  const relevant = [...new Set([...capabilities.filter((item) => item.module === currentModule), ...capabilities])].filter(({ name }) => name !== 'comparar_meses' && name !== 'consultar_ganancia').slice(0, 3);
   const canCompare = capabilities.some(({ name }) => name === 'comparar_meses');
+  const canProfit = capabilities.some(({ name }) => name === 'consultar_ganancia');
 
   /** Las consultas completas se ejecutan al pulsar. Las demás quedan escritas para añadir los datos. */
   function pick({ name, kind, label, schema, preset }: AssistantCapability) {
@@ -82,6 +83,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
               <p className="font-semibold">{mode === 'public' ? '¿En qué puedo orientarte?' : '¿Qué necesitas hacer hoy?'}</p>
               {mode === 'public' && publicSuggestions.map((suggestion) => <button type="button" key={suggestion} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => setDraft(suggestion)}>{suggestion}<ArrowDownLeft aria-hidden="true" className="size-3 shrink-0" /></button>)}
               {mode === 'operational' && canCompare && <button type="button" disabled={busy} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => void assistant.runAction('comparar_meses', {}, 'Comparar este mes con el anterior')}>Comparar este mes con el anterior</button>}
+              {mode === 'operational' && canProfit && <button type="button" disabled={busy} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => void assistant.runAction('consultar_ganancia', {}, '¿Cuánto gané este mes?')}>¿Cuánto gané este mes?</button>}
               {mode === 'operational' && relevant.map((item) => <button type="button" key={`${item.name}-${item.label}`} disabled={busy} className={`${buttonClass} mr-2 border border-border text-left hover:bg-muted`} onClick={() => pick(item)}>{item.label}</button>)}
             </div>
           )}

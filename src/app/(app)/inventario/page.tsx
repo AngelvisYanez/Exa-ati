@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Box, CircleCheck, Package, Plus, Search, TrendingDown, Upload } from "lucide-react";
+import { AlertTriangle, Box, CircleCheck, Package, Plus, Search, ShoppingCart, TrendingDown, Upload } from "lucide-react";
 import { toast } from "sonner";
 import Topbar from "@/components/layout/Topbar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -13,6 +13,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { cn } from "@/lib/utils";
 import { posFont } from "../punto-de-venta/_lib/pos-font";
 import CategoriasPanel from "./_components/CategoriasPanel";
+import ComprasDrawer from "./_components/ComprasDrawer";
 import Kardex from "./_components/Kardex";
 import ListaProductos from "./_components/ListaProductos";
 import ProductoDrawer, { botonPrimario, botonSecundario } from "./_components/ProductoDrawer";
@@ -51,6 +52,7 @@ export default function InventarioPage() {
   const [mostrarInactivos, setMostrarInactivos] = useState(false);
 
   const [drawer, setDrawer] = useState<{ clave: number; producto: Producto | null } | null>(null);
+  const [comprasAbiertas, setComprasAbiertas] = useState(false);
   const [seleccionado, setSeleccionado] = useState<Producto | null>(null);
 
   useEffect(() => {
@@ -229,6 +231,9 @@ export default function InventarioPage() {
                   <Upload className="size-4" aria-hidden /> Importar desde Excel
                 </button>
               )}
+              <button type="button" onClick={() => setComprasAbiertas(true)} disabled={!catalogo} className={botonSecundario}>
+                <ShoppingCart className="size-4" aria-hidden /> Registrar compra
+              </button>
               <button type="button" onClick={abrirNuevo} disabled={!catalogo} className={botonPrimario}>
                 <Plus className="size-4" aria-hidden /> Nuevo producto
               </button>
@@ -344,6 +349,21 @@ export default function InventarioPage() {
           </div>
         </div>
       </main>
+
+      {comprasAbiertas && (
+        <ComprasDrawer
+          categorias={categorias}
+          onClose={() => {
+            setComprasAbiertas(false);
+            refrescar();
+          }}
+          onRegistrada={(mensaje) => {
+            toast(mensaje, { position: "bottom-center", style: ESTILO_TOAST });
+            setSeleccionado(null);
+            refrescar();
+          }}
+        />
+      )}
 
       {drawer && (
         <ProductoDrawer

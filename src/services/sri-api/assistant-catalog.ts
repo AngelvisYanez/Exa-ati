@@ -21,6 +21,8 @@ type Action = {
   kind: 'read' | 'write' | 'guide';
   schema: z.ZodType<Args>;
   issuer?: boolean;
+  /** Módulos adicionales al principal. */
+  requires?: readonly ModuleCode[];
   endpoint?: Endpoint;
 };
 
@@ -58,7 +60,7 @@ function withId(handler: (request: NextRequest, context: { params: Promise<{ id:
   };
 }
 
-function operation(module: ModuleCode, label: string, href: string, kind: 'read' | 'write', schema: Action['schema'], options: Pick<Action, 'endpoint' | 'issuer'> = {}): Action {
+function operation(module: ModuleCode, label: string, href: string, kind: 'read' | 'write', schema: Action['schema'], options: Pick<Action, 'endpoint' | 'issuer' | 'requires'> = {}): Action {
   return { module, label, href, kind, schema, ...options };
 }
 
@@ -77,6 +79,8 @@ export const assistantActions: Readonly<Record<string, Action>> = {
       ({ desde, hasta }) => ({ fechaDesde: desde, fechaHasta: hasta, limit: 15, soloEmpresaActiva: true }))),
   comparar_meses: operation('documentos', 'Comparar las ventas y compras de dos meses', '/documentos', 'read',
     z.strictObject({ periodo: period.optional(), comparadoCon: period.optional() }), { issuer: true }),
+  consultar_ganancia: operation('inventario', 'Ganancia bruta del mes y productos que más ganan', '/inventario', 'read',
+    z.strictObject({ periodo: period.optional() }), { issuer: true, requires: ['documentos'] }),
   extraer_documentos_sri: operation('documentos', 'Sincronizar comprobantes del SRI', '/documentos', 'write',
     z.strictObject({ fechaDesde: date, fechaHasta: date, tipoComprobante: z.enum(['1','2','3','4','6','todos']).optional(), direccion: z.enum(['recibidos','emitidos','ambos']).optional() }),
     { issuer: true, ...api('POST', '/api/sri/scraping', async () => (await import('@/app/api/sri/scraping/route')).POST, ['jobId','message'],
@@ -130,6 +134,9 @@ export const assistantActions: Readonly<Record<string, Action>> = {
       const { id } = await request.clone().json();
       return (await import('@/app/api/ecommerce/productos/[id]/route')).PUT(request, { params: Promise.resolve({ id }) });
     })),
+  compras_por_registrar: operation('inventario', 'Consultar facturas de compra pendientes de registrar en inventario', '/inventario', 'read', empty,
+    { issuer: true, ...api('GET', '/api/inventario/compras', async () => (await import('@/app/api/inventario/compras/route')).GET, ['data','fecha','proveedor','numero','importe']) }),
+  registrar_compra: guide('inventario', 'Registrar una compra en inventario y actualizar costos', '/inventario'),
   consultar_kardex: operation('inventario', 'Consultar movimientos de inventario y kardex', '/inventario', 'read', z.strictObject({ productoId: z.uuid() }),
     api('GET', '/api/inventario/movimientos', async () => (await import('@/app/api/inventario/movimientos/route')).GET, ['data','id','tipo','cantidad','stock_antes','stock_despues','fecha','created_at','codigo','nombre','motivo','producto_codigo','producto_nombre'])),
   ajustar_inventario: operation('inventario', 'Registrar un movimiento de inventario', '/inventario', 'write',
@@ -270,7 +277,8 @@ export function actionModule(name: string, action: Action, args: Args): ModuleCo
 
 export function availableAssistantActions(access: AssistantAccess) {
   return Object.entries(assistantActions).filter(([name, action]) =>
-    access.modules.has(action.module) || (accountActions.has(name) && access.modules.has('cuentas-por-pagar')),
+    (action.requires ?? []).every((code) => access.modules.has(code))
+    && (access.modules.has(action.module) || (accountActions.has(name) && access.modules.has('cuentas-por-pagar'))),
   );
 }
 

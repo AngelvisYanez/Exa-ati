@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**167 rutas; 263 operaciones HTTP declaradas.**
+**170 rutas; 268 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -195,6 +195,9 @@
 | GET, POST | `/api/inventario/categorias` | [route.ts](../src/app/api/inventario/categorias/route.ts) |
 | PATCH, DELETE | `/api/inventario/categorias/:id` | [route.ts](../src/app/api/inventario/categorias/%5Bid%5D/route.ts) |
 | GET | `/api/inventario/codigo-sugerido` | [route.ts](../src/app/api/inventario/codigo-sugerido/route.ts) |
+| GET, POST | `/api/inventario/compras` | [route.ts](../src/app/api/inventario/compras/route.ts) |
+| GET | `/api/inventario/compras/:claveAcceso` | [route.ts](../src/app/api/inventario/compras/%5BclaveAcceso%5D/route.ts) |
+| GET, POST | `/api/inventario/costos` | [route.ts](../src/app/api/inventario/costos/route.ts) |
 | GET, POST | `/api/inventario/movimientos` | [route.ts](../src/app/api/inventario/movimientos/route.ts) |
 
 ## marketing
