@@ -125,9 +125,6 @@ model Tenant {
   gastos             Gasto[]
   cotizaciones       Cotizacion[]
   comprasFoto        CompraFoto[]
-  pasarelaCobro      PasarelaCobro?
-  cobroLinks         CobroLink[]
-  cobroIntentos      CobroIntento[]
   controlMensual     ControlTributarioMensual[]
   resumenIr          ResumenIR[]
   planillasIess      PlanillaIESS[]
@@ -280,7 +277,7 @@ model PagoSuscripcion {
   periodo              String    @default("mensual") @db.VarChar(20)
   montoCentavos        Int       @map("monto_centavos")
   moneda               String    @default("USD") @db.VarChar(3)
-  /** pendiente | preparado | aprobado | cancelado | fallido | expirado */
+  /** pendiente | preparado | aprobado | cancelado | fallido | expirado | en_revision */
   estado               String    @default("pendiente") @db.VarChar(30)
   metodoPagoCodigo     String?   @map("metodo_pago_codigo") @db.VarChar(30)
   clientTransactionId  String    @unique @map("client_transaction_id") @db.VarChar(64)
@@ -979,7 +976,7 @@ model CotizacionLinea {
   @@map("cotizacion_lineas")
 }
 
-/// Compras por foto y links de cobro: 028_compras_foto_links_cobro.sql.
+/// Compras por foto: 028_compras_foto.sql.
 model CompraFoto {
   tenantId        String   @map("tenant_id") @db.Uuid
   clave           String   @db.VarChar(49)
@@ -996,60 +993,6 @@ model CompraFoto {
 
   @@id([tenantId, clave])
   @@map("compras_foto")
-}
-
-model PasarelaCobro {
-  tenantId       String   @id @map("tenant_id") @db.Uuid
-  clientId       String   @map("client_id") @db.VarChar(200)
-  secretoCifrado String   @map("secreto_cifrado") @db.Text
-  puntoVenta     String   @map("punto_venta") @db.VarChar(120)
-  usuarioId      String?  @map("usuario_id") @db.VarChar(64)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@map("pasarela_cobro")
-}
-
-model CobroLink {
-  id        String    @id @default(uuid()) @db.Uuid
-  tenantId  String    @map("tenant_id") @db.Uuid
-  cuentaId  String    @map("cuenta_id") @db.Uuid
-  token     String    @unique @db.VarChar(48)
-  monto     Decimal   @db.Decimal(14, 2)
-  estado    String    @default("ACTIVO") @db.VarChar(10) // ACTIVO, PAGADO, ANULADO
-  venceEn   DateTime  @map("vence_en")
-  pagadoEn  DateTime? @map("pagado_en")
-  usuarioId String?   @map("usuario_id") @db.VarChar(64)
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  intentos CobroIntento[]
-
-  @@index([tenantId, cuentaId, createdAt])
-  @@map("cobro_links")
-}
-
-model CobroIntento {
-  id                  String   @id @default(uuid()) @db.Uuid
-  tenantId            String   @map("tenant_id") @db.Uuid
-  linkId              String   @map("link_id") @db.Uuid
-  aviso               String   @unique @db.VarChar(48)
-  bendoLinkId         String?  @map("bendo_link_id") @db.VarChar(120)
-  checkoutUrl         String?  @map("checkout_url") @db.Text
-  venceEn             DateTime @map("vence_en")
-  transaccion         String?  @db.VarChar(120)
-  autorizacion        String?  @db.VarChar(120)
-  estado              String   @default("PREPARANDO") @db.VarChar(15) // PREPARANDO, ABIERTO, PAGADO, CERRADO, POR_VERIFICAR, DESCARTADO
-  detalle             String?  @db.VarChar(300)
-  createdAt           DateTime @default(now()) @map("created_at")
-  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")
-
-  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  link   CobroLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
-
-  @@index([linkId, estado])
-  @@map("cobro_intentos")
 }
 
 /// Unicidad del nombre por empresa sin distinguir mayúsculas: índice

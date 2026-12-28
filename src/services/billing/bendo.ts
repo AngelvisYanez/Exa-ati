@@ -45,15 +45,13 @@ export function getBendoConfig(): BendoConfig | null {
   const clientSecret = clean(process.env.BENDO_CLIENT_SECRET);
   const webhookSecret = clean(process.env.BENDO_WEBHOOK_SECRET);
   if (!clientId || !clientSecret || webhookSecret.length < 24) return null;
-  return bendoConfigComercio({ clientId, clientSecret, webhookSecret, pointOfSale: clean(process.env.BENDO_POINT_OF_SALE) });
-}
-
-/** Credenciales de un comercio en el ambiente de esta instalación (BENDO_ENV). */
-export function bendoConfigComercio(comercio: Pick<BendoConfig, "clientId" | "clientSecret" | "webhookSecret" | "pointOfSale">): BendoConfig {
   const production = clean(process.env.BENDO_ENV).toLowerCase() === "production";
   return {
     isSandbox: !production,
-    ...comercio,
+    clientId,
+    clientSecret,
+    webhookSecret,
+    pointOfSale: clean(process.env.BENDO_POINT_OF_SALE),
     authUrl: production
       ? `https://idp.prd.geopagos.io/auth/realms/${REALM}/protocol/openid-connect/token`
       : `https://idp.stg.geopagos.io/auth/realms/stg_${REALM}/protocol/openid-connect/token`,
@@ -210,13 +208,13 @@ export function bendoLinkTotalCents(body: Json): number | null {
  * porque BENDO/Geopagos devolvió solo `unit_price` como total aunque recibiera `taxes` aparte.
  */
 export function bendoLinkPayload(input: {
-  subtotalCentavos: number; ivaCentavos: number; descripcion: string; pointOfSale: string; webhookUrl: string; minutos?: number;
+  subtotalCentavos: number; ivaCentavos: number; descripcion: string; pointOfSale: string; webhookUrl: string;
 }) {
   const totalCentavos = input.subtotalCentavos + Math.max(0, input.ivaCentavos);
   return {
     source: "ecommerce",
     items: [{ unit_price: totalCentavos / 100, quantity: 1, description: input.descripcion }],
-    expires_in_minutes: input.minutos ?? 1440,
+    expires_in_minutes: 1440,
     successful_payment_quantity_limit: 1,
     point_of_sale: input.pointOfSale,
     webhook_url: input.webhookUrl,
@@ -224,11 +222,9 @@ export function bendoLinkPayload(input: {
   } satisfies Json;
 }
 
-/** Crea un payment link de un solo pago. Vale 24 horas salvo que se indiquen `minutos`. */
+/** Crea un payment link de un solo pago con vigencia de 24 horas. */
 export async function createBendoPaymentLink(input: {
   pagoId: string; appUrl: string; subtotalCentavos: number; ivaCentavos: number; descripcion: string;
-  /** Por defecto, el webhook de suscripciones. */
-  webhookUrl?: string; minutos?: number;
 }, config?: BendoConfig | null): Promise<{ paymentLinkId: string; checkoutUrl: string }> {
   const cfg = requireConfig(config);
   if (!safeHttpsUrl(input.appUrl)) {
@@ -241,7 +237,7 @@ export async function createBendoPaymentLink(input: {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(bendoLinkPayload({
-      ...input, pointOfSale, webhookUrl: input.webhookUrl ?? bendoWebhookUrl(input.appUrl, input.pagoId, cfg),
+      ...input, pointOfSale, webhookUrl: bendoWebhookUrl(input.appUrl, input.pagoId, cfg),
     })),
   });
   if (status < 200 || status >= 300 || !body || Array.isArray(body)) {
@@ -249,7 +245,7 @@ export async function createBendoPaymentLink(input: {
   }
   const totalCents = bendoLinkTotalCents(body);
   if (totalCents !== null && totalCents !== expectedTotalCents) {
-    throw new BendoError("BENDO devolvió un importe distinto al total solicitado.");
+    throw new BendoError("BENDO devolvió un importe distinto al total del plan.");
   }
   const paymentLinkId = extractPaymentLinkId(body);
   if (!paymentLinkId) throw new BendoError("BENDO no devolvió el identificador del link de pago.");

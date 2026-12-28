@@ -21,7 +21,7 @@ export default function robots(): MetadataRoute.Robots {
           "/facturacion",
           "/asistente",
           "/movil",
-          "/pagar",
+          "/renovar",
         ],
       },
     ],

@@ -15,10 +15,9 @@ import { RecordCard, RecordGrid } from "@/components/lists/RecordGrid";
 import { useViewMode } from "@/components/lists/useViewMode";
 import { apiFetch } from "@/lib/apiFetch";
 import { toast } from "sonner";
-import LinkCobroDrawer from "./LinkCobroDrawer";
 import {
   Plus, X, Check, Wallet, Clock, AlertTriangle, HandCoins,
-  Banknote, Trash2, Eye, Link2
+  Banknote, Trash2, Eye
 } from "lucide-react";
 
 type TipoCuenta = "COBRAR" | "PAGAR";
@@ -124,7 +123,6 @@ export default function CuentasModule({ tipo }: Props) {
   });
   const [saving, setSaving] = useState(false);
 
-  const [linkCuenta, setLinkCuenta] = useState<CuentaRow | null>(null);
   const [pagoCuenta, setPagoCuenta] = useState<CuentaRow | null>(null);
   const [pagoForm, setPagoForm] = useState({
     fecha: new Date().toISOString().split("T")[0],
@@ -505,11 +503,6 @@ export default function CuentasModule({ tipo }: Props) {
                             <HandCoins className="w-3.5 h-3.5 text-success" />
                           </Button>
                         )}
-                        {tipo === "COBRAR" && r.estado !== "ANULADO" && (
-                          <Button variant="ghost" size="xs" title="Link de cobro" aria-label={`Link de cobro de ${r.numero_documento || "la cuenta"}`} onClick={() => setLinkCuenta(r)}>
-                            <Link2 className="w-3.5 h-3.5 text-brand-red" />
-                          </Button>
-                        )}
                         <Button variant="ghost" size="xs" title="Ver pagos" onClick={() => verPagos(r)}>
                           <Eye className="w-3.5 h-3.5 text-brand-gray-500" />
                         </Button>
@@ -549,11 +542,6 @@ export default function CuentasModule({ tipo }: Props) {
                             setPagoForm({ fecha: new Date().toISOString().split("T")[0], monto: num(r.saldo_pendiente).toFixed(2), metodoPago: "EFECTIVO", referencia: "", notas: "" });
                           }}>
                             <HandCoins className="w-3.5 h-3.5 text-success" />
-                          </Button>
-                        )}
-                        {tipo === "COBRAR" && r.estado !== "ANULADO" && (
-                          <Button variant="ghost" size="xs" title="Link de cobro" aria-label={`Link de cobro de ${r.numero_documento || "la cuenta"}`} onClick={() => setLinkCuenta(r)}>
-                            <Link2 className="w-3.5 h-3.5 text-brand-red" />
                           </Button>
                         )}
                         <Button variant="ghost" size="xs" title="Ver pagos" onClick={() => verPagos(r)}>
@@ -659,14 +647,6 @@ export default function CuentasModule({ tipo }: Props) {
             </div>
           </Card>
         </div>
-      )}
-
-      {linkCuenta && (
-        <LinkCobroDrawer
-          cuenta={{ id: linkCuenta.id, documento: linkCuenta.numero_documento || "sin número", cliente: linkCuenta.cliente_nombre || "Cliente", saldo: num(linkCuenta.saldo_pendiente) }}
-          onClose={() => { setLinkCuenta(null); loadRows(); loadResumen(); loadAging(); }}
-          onCambio={() => { loadRows(); loadResumen(); }}
-        />
       )}
 
       {/* Payment modal */}

@@ -42,15 +42,13 @@ Requiere la migración `027_caja_gastos_cotizaciones` (o su versión `_mysql`), 
 
 Con gastos registrados y el módulo Cuentas por Pagar, `consultar_ganancia` agrega la ganancia neta estimada: la bruta menos los gastos sin IVA, antes del impuesto a la renta. Sin gastos registrados lo dice y no calcula la neta.
 
-## Facturas por foto y links de cobro
+## Facturas por foto
 
-Requiere la migración `028_compras_foto_links_cobro` (o su versión `_mysql`), posterior a la 003 de cuentas por cobrar, la 026 y la 027, aditiva y con rollback. Sin ella, las compras desde XML, los gastos y los cobros manuales funcionan igual.
+Requiere la migración `028_compras_foto` (o su versión `_mysql`), posterior a la 026 y la 027, aditiva y con rollback. Sin ella, las compras desde XML y los gastos funcionan igual.
 
 **Foto.** Sirve para facturas y notas de venta sin XML. El botón de cámara del asistente pregunta si es un gasto o mercadería y abre el formulario del módulo con los datos leídos; también está en **Gastos** y en **Inventario → Registrar compra**. La foto se reduce en el navegador, se envía al proveedor de IA configurado (Gemini o Claude) y ATI no la guarda. Nada se registra hasta que el usuario revisa y confirma. El chat no recibe imágenes.
 
 El RUC del proveedor y el número identifican el documento. Con ellos se evita registrar dos veces la misma factura, también cuando el XML llega después. Si el XML ya está, se usa ese. Las líneas de una compra deben sumar el total sin IVA.
-
-**Links de cobro.** En **Cuentas por Cobrar** cada cuenta con saldo puede tener un link vigente. `crear_link_cobro` lo prepara y requiere confirmación. El detalle de la cuenta BENDO de cada empresa está en [BENDO.md](BENDO.md). El asistente no lee ni cambia esas credenciales.
 
 ## Cobertura operativa
 
@@ -59,7 +57,7 @@ El RUC del proveedor y el número identifican el documento. Con ellos se evita r
 | Emisión y documentos | Emitir factura, nota de crédito y retención. Consultar y crear cotizaciones. Consultar, verificar, categorizar, descargar XML/RIDE, reenviar comprobantes y sincronizar, consultar o cancelar trabajos SRI. | Carga de XML, exportaciones por lote, liquidaciones de compra y notas de débito. |
 | Contactos e inventario | Consultar, crear y editar contactos y productos. Consultar y crear categorías, revisar kardex y registrar movimientos. Consultar compras por registrar y la ganancia bruta del mes. | Registro de compras y costos. Mantenimiento adicional del catálogo y fichas completas. |
 | POS y comercio electrónico | Consultar productos y ventas, registrar ventas, facturar pedidos y preparar el envío del RIDE al receptor registrado. | Configuración avanzada del ticket. |
-| Cartera | Consultar cuentas y vencimientos, crear y editar cuentas, registrar cobros y pagos y crear links de cobro. | Revisión del historial de pagos. Conectar BENDO y verificar o anular links. |
+| Cartera | Consultar cuentas y vencimientos, crear y editar cuentas y registrar cobros y pagos. | Revisión del historial de pagos. |
 | Guías y transportistas | Consultar y emitir guías, descargar el RIDE, y consultar, registrar y editar transportistas. | Gestión adicional de transportistas. |
 | Contabilidad | Consultar diario, balance y plan de cuentas. Generar asientos desde comprobantes y crear cuentas contables. | Edición de cuentas, impuestos y posiciones fiscales. |
 | Control tributario y declaraciones | Consultar obligaciones y renta anual, conciliar y recalcular el período, calcular resumen y proyección, validar, guardar y descargar ATS y consultar o generar reportes 103/104. | Preparar declaraciones y completar la presentación mediante el flujo de revisión y OTP correspondiente. |

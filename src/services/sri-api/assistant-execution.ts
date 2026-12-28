@@ -95,15 +95,15 @@ export async function prepareAssistantAction(request: Request, access: Assistant
     details = [String(args.descripcion), `Total: $${Number(args.total).toFixed(2)}${args.iva ? ` (IVA $${Number(args.iva).toFixed(2)})` : ''}`, `Categoría: ${nombreCategoria(String(args.categoria))}`, `Pago: ${nombrePago(String(args.pagadoCon))}`,
       ...describeArgs(Object.fromEntries(Object.entries(args).filter(([field]) => ['fecha', 'proveedor'].includes(field))))];
   }
-  if (name === 'registrar_pago' || name === 'crear_link_cobro') {
+  if (name === 'registrar_pago') {
     const table = args.tipoCuenta === 'PAGAR' ? 'cuentas_por_pagar' : 'cuentas_por_cobrar';
     const account = await db.queryOne<{ numero_documento: string; saldo_pendiente: number | string; estado: string }>(
       `SELECT numero_documento, saldo_pendiente, estado FROM ${table} WHERE tenant_id = $1 AND id = $2`, [tenantId, args.cuentaId],
     );
-    if (!account || ['PAGADO', 'ANULADO'].includes(account.estado) || Number(account.saldo_pendiente) < Number(args.monto ?? 0)) {
+    if (!account || ['PAGADO', 'ANULADO'].includes(account.estado) || Number(account.saldo_pendiente) < Number(args.monto)) {
       throw new AssistantError(422, 'La cuenta no está disponible o el monto supera el saldo pendiente.');
     }
-    details = [`Documento ${account.numero_documento}`, `Monto: $${Number(args.monto ?? account.saldo_pendiente).toFixed(2)}`, `Saldo actual: $${Number(account.saldo_pendiente).toFixed(2)}`, ...describeArgs(args).filter((value) => !value.startsWith('cuenta id:') && !value.startsWith('monto:'))];
+    details = [`Documento ${account.numero_documento}`, `Monto: $${Number(args.monto).toFixed(2)}`, `Saldo actual: $${Number(account.saldo_pendiente).toFixed(2)}`, ...describeArgs(args).filter((value) => !value.startsWith('cuenta id:') && !value.startsWith('monto:'))];
   }
   if (name === 'ajustar_inventario') {
     const product = await db.queryOne<{ nombre: string; codigo: string; stock: number }>(

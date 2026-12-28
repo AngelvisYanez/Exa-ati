@@ -345,16 +345,14 @@ export async function registrarPagoCobrar(
   return db.transaction((tx) => aplicarPagoCobrar(tx, tenantId, cuentaId, pago));
 }
 
-/** Bloquea la cuenta mientras descuenta el saldo: un cobro manual y uno en línea a la vez no se pisan. */
-export async function aplicarPagoCobrar(tx: Tx, tenantId: string, cuentaId: string, pago: PagoDatos, { exacto = false } = {}) {
+/** Bloquea la cuenta mientras descuenta el saldo: dos cobros a la vez no se pisan. */
+async function aplicarPagoCobrar(tx: Tx, tenantId: string, cuentaId: string, pago: PagoDatos) {
   const [cuenta] = await ejecutar<{ estado: string; saldo_pendiente: string | number; fecha_vencimiento: string | Date | null }>(tx,
     'SELECT estado, saldo_pendiente, fecha_vencimiento FROM cuentas_por_cobrar WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, cuentaId]);
   if (!cuenta) throw new Error('Cuenta por cobrar no encontrada');
   if (cuenta.estado === 'ANULADO') throw new Error('La cuenta está anulada');
   if (cuenta.estado === 'PAGADO') throw new Error('La cuenta ya está pagada');
   const saldo = Number(cuenta.saldo_pendiente);
-  if (exacto && Number(pago.monto) > saldo + 0.004) throw new Error('El pago supera el saldo pendiente');
-
   const monto = Math.min(Number(pago.monto), saldo);
   const saldoPendiente = redondear(Math.max(0, saldo - monto), 2);
   const estado = saldoPendiente <= 0.004 ? 'PAGADO' : esVencida(cuenta.fecha_vencimiento) ? 'VENCIDO' : 'PARCIAL';

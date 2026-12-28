@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**186 rutas; 294 operaciones HTTP declaradas.**
+**182 rutas; 286 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -54,6 +54,7 @@
 
 | Métodos | Ruta | Implementación |
 |---|---|---|
+| POST | `/api/billing/bendo/renovar/:token` | [route.ts](../src/app/api/billing/bendo/renovar/%5Btoken%5D/route.ts) |
 | GET | `/api/billing/bendo/status` | [route.ts](../src/app/api/billing/bendo/status/route.ts) |
 | POST | `/api/billing/bendo/webhook` | [route.ts](../src/app/api/billing/bendo/webhook/route.ts) |
 | GET | `/api/billing/cuentas-bancarias` | [route.ts](../src/app/api/billing/cuentas-bancarias/route.ts) |
@@ -167,11 +168,8 @@
 |---|---|---|
 | GET, POST | `/api/cuentas-por-cobrar` | [route.ts](../src/app/api/cuentas-por-cobrar/route.ts) |
 | GET, PUT, DELETE | `/api/cuentas-por-cobrar/:id` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/route.ts) |
-| GET, POST | `/api/cuentas-por-cobrar/:id/links` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/links/route.ts) |
-| POST, DELETE | `/api/cuentas-por-cobrar/:id/links/:linkId` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/links/%5BlinkId%5D/route.ts) |
 | GET, POST | `/api/cuentas-por-cobrar/:id/pagos` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/pagos/route.ts) |
 | GET | `/api/cuentas-por-cobrar/aging` | [route.ts](../src/app/api/cuentas-por-cobrar/aging/route.ts) |
-| GET, PUT, DELETE | `/api/cuentas-por-cobrar/pasarela` | [route.ts](../src/app/api/cuentas-por-cobrar/pasarela/route.ts) |
 
 ## cuentas-por-pagar
 
@@ -257,13 +255,6 @@
 | Métodos | Ruta | Implementación |
 |---|---|---|
 | GET, PATCH | `/api/notificaciones` | [route.ts](../src/app/api/notificaciones/route.ts) |
-
-## pagos
-
-| Métodos | Ruta | Implementación |
-|---|---|---|
-| POST | `/api/pagos/:token` | [route.ts](../src/app/api/pagos/%5Btoken%5D/route.ts) |
-| POST | `/api/pagos/aviso/:aviso` | [route.ts](../src/app/api/pagos/aviso/%5Baviso%5D/route.ts) |
 
 ## sri
 

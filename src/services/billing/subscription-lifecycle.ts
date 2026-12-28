@@ -2,6 +2,7 @@ import { db } from "@/services/sri-api/db";
 import { invalidatePlanCache } from "@/services/sri-api/rbac";
 import { VENCIDO_ALLOWED_PREFIXES as UI_VENCIDO_PREFIXES } from "@/lib/subscription-access";
 import { CODIGOS_SUSCRIPCION_ATI, esSuscripcionAti } from "@/lib/plan-unico";
+import { enviarLinkRenovacion } from "./renovacion";
 
 export type PlanEstado = "pendiente" | "activo" | "gracia" | "vencido" | "cancelado";
 
@@ -113,14 +114,17 @@ export function isPathAllowedWhenVencido(pathname: string): boolean {
 
 
 /**
- * Cron: marca vencidos, crea notificaciones T-7/T-3/T-1.
+ * Cron: marca vencidos, crea notificaciones T-7/T-3/T-1 y envía por correo el link de renovación.
+ * Quien está en prueba gratis lo recibe cuando termina, porque antes no puede pagar.
  */
 export async function processSubscriptionLifecycle(): Promise<{
   markedVencido: number;
   notifications: number;
+  emails: number;
 }> {
   let markedVencido = 0;
   let notifications = 0;
+  let emails = 0;
 
   // Marcar vencidos (solo payphone con fecha)
   try {
@@ -157,19 +161,21 @@ export async function processSubscriptionLifecycle(): Promise<{
         tenant_id: string;
         plan_codigo: string;
         plan_vigente_hasta: Date | string;
-        owner_usuario_id: string | null;
+        plan_origen: string | null;
       }>(
         `SELECT c.id AS cuenta_id, t.id AS tenant_id, c.plan_codigo,
-                c.plan_vigente_hasta, c.owner_usuario_id
+                c.plan_vigente_hasta, c.plan_origen
          FROM cuentas c
          INNER JOIN tenants t ON t.cuenta_id = c.id AND t.activo = true
          WHERE (c.plan_origen = 'payphone' OR c.plan_codigo = ANY($2::text[]))
            AND c.plan_estado = 'activo'
            AND c.plan_vigente_hasta IS NOT NULL
-           AND c.plan_vigente_hasta::date = (CURRENT_DATE + $1::int)`,
+           AND c.plan_vigente_hasta::date = (CURRENT_DATE + $1::int)
+         ORDER BY t.ruc_adicional, t.created_at`,
         [days, CODIGOS_SUSCRIPCION_ATI]
       );
 
+      const enviados = new Set<string>();
       for (const row of rows) {
         const dedupeKey = `suscripcion-vence-${days}d-${row.cuenta_id}-${String(row.plan_vigente_hasta).slice(0, 10)}`;
         const title =
@@ -186,6 +192,10 @@ export async function processSubscriptionLifecycle(): Promise<{
             [row.tenant_id, dedupeKey, title, body]
           );
           notifications += 1;
+          if (row.plan_origen !== "prueba" && esSuscripcionAti(row.plan_codigo) && !enviados.has(row.cuenta_id)) {
+            enviados.add(row.cuenta_id);
+            if (await enviarLinkRenovacion({ cuentaId: row.cuenta_id, tenantId: row.tenant_id, dedupeKey, titulo: title })) emails += 1;
+          }
         } catch (err) {
           console.warn("[suscripciones] notif:", err);
         }
@@ -195,5 +205,36 @@ export async function processSubscriptionLifecycle(): Promise<{
     }
   }
 
-  return { markedVencido, notifications };
+  // Fin de la prueba gratis. Dos días de margen por si el cron no corrió; no se repite por dedupe_key.
+  try {
+    const pruebas = await db.queryAll<{ cuenta_id: string; tenant_id: string; vence: string }>(
+      `SELECT DISTINCT ON (c.id) c.id AS cuenta_id, t.id AS tenant_id, TO_CHAR(c.plan_vigente_hasta, 'YYYY-MM-DD') AS vence
+       FROM cuentas c INNER JOIN tenants t ON t.cuenta_id = c.id AND t.activo = true
+       WHERE c.activo AND c.plan_origen = 'prueba' AND c.plan_codigo = ANY($1::text[]) AND c.plan_estado = 'vencido'
+         AND c.plan_vigente_hasta BETWEEN NOW() - INTERVAL '2 days' AND NOW()
+       ORDER BY c.id, t.ruc_adicional, t.created_at`,
+      [CODIGOS_SUSCRIPCION_ATI],
+    );
+    for (const row of pruebas) {
+      const dedupeKey = `prueba-termino-${row.cuenta_id}-${row.vence}`;
+      const titulo = "Tu prueba gratis terminó";
+      try {
+        await db.query(
+          `INSERT INTO notificaciones
+             (tenant_id, dedupe_key, type, title, body, channel, unread, action_label, action_href, event_at)
+           VALUES ($1, $2, 'suscripcion', $3, 'Paga tu plan para seguir usando el panel.', 'in_app', true, 'Pagar', '/suscripcion', NOW())
+           ON CONFLICT (tenant_id, dedupe_key) DO NOTHING`,
+          [row.tenant_id, dedupeKey, titulo],
+        );
+        notifications += 1;
+        if (await enviarLinkRenovacion({ cuentaId: row.cuenta_id, tenantId: row.tenant_id, dedupeKey, titulo })) emails += 1;
+      } catch (err) {
+        console.warn("[suscripciones] fin de prueba:", err);
+      }
+    }
+  } catch (err) {
+    console.warn("[suscripciones] fin de prueba:", err);
+  }
+
+  return { markedVencido, notifications, emails };
 }

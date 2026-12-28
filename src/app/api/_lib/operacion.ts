@@ -5,7 +5,7 @@ import { requireModule } from '@/services/sri-api/rbac';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
 
 /** Sesión, empresa activa y permiso del módulo para caja, gastos y cotizaciones. */
-export async function acceso(req: Request, modulo: 'pos' | 'cuentas-por-pagar' | 'emitir' | 'cuentas-por-cobrar') {
+export async function acceso(req: Request, modulo: 'pos' | 'cuentas-por-pagar' | 'emitir') {
   const user = await verifyAuth(req);
   await requireModule(user, modulo);
   return { user, tenantId: requireTenantId(user) };
@@ -25,6 +25,3 @@ export const rucEmpresa = (user: Parameters<typeof getUserRuc>[0], req: Request)
 export function limitarFotos(usuarioId: string) {
   if (!rateLimit(`foto:${usuarioId}`, { limit: 10, windowMs: 60_000 }).ok) throw new CatalogoInvalido('Espera un momento antes de leer otra foto.', 429);
 }
-
-/** Quien cambia la cuenta de cobro decide a dónde va el dinero: solo un administrador. */
-export const esAdministrador = ({ rol }: { rol: string }) => rol === 'ADMIN' || rol === 'SUPERADMIN';

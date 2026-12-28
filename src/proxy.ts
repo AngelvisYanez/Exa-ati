@@ -10,7 +10,7 @@ const PUBLIC_PATHS = [
   "/registro",
   "/comprar",
   "/movil",
-  "/pagar",
+  "/renovar",
 ];
 
 const TOKEN_COOKIE = "sri_access_token";

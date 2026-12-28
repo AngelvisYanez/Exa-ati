@@ -305,7 +305,7 @@ const leerNumero = (value: unknown, max: number, decimales: number) =>
 /** Compra sin XML: los datos salen de la foto y el usuario ya los revisó. */
 export async function registrarCompraFoto(tenantId: string, ruc: string, usuarioId: string, body: Record<string, unknown>, hoy: string) {
   await exigirCostos();
-  if (!await fotoDisponible()) throw new CatalogoSinMigrar('028_compras_foto_links_cobro');
+  if (!await fotoDisponible()) throw new CatalogoSinMigrar('028_compras_foto');
   if (typeof body.sumarStock !== 'boolean') throw new CatalogoInvalido('Elige si la compra suma al stock o solo registra el costo.');
   const proveedorRuc = String(body.ruc ?? '').trim();
   if (!/^\d{13}$/.test(proveedorRuc)) throw new CatalogoInvalido('El RUC del proveedor debe tener 13 dígitos.');

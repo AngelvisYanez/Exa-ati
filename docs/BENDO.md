@@ -16,7 +16,7 @@ tarjeta y se configura solo con variables de entorno del servidor (`/opt/exa-ati
 La URL pública es `NEXT_PUBLIC_APP_URL` y debe ser HTTPS. Si falta una credencial o el secreto del
 webhook, el botón de tarjeta no aparece. Cambiar variables requiere reiniciar el servicio.
 
-Migraciones: `024_bendo_pagos.sql`. (`025_bendo_config.sql` agregó columnas heredadas —`config`, `es_sandbox`, `validado_at`— que ya no se usan.)
+Migraciones: `024_bendo_pagos.sql` y `029_pago_en_revision.sql` (sin ella, la base rechaza el estado `en_revision` del paso 4). (`025_bendo_config.sql` agregó columnas heredadas —`config`, `es_sandbox`, `validado_at`— que ya no se usan.)
 
 ## Flujo
 
@@ -35,12 +35,21 @@ Migraciones: `024_bendo_pagos.sql`. (`025_bendo_config.sql` agregó columnas her
    no confirme, para que Geopagos reintente. `IntentCancelled` marca cancelado/expirado.
 5. `aprobarPagoPlanUnico` activa la cuenta y extiende la vigencia. Es idempotente.
 
-## Links de cobro de cada empresa
+## Renovación con link por correo
 
-Las empresas cobran a sus propios clientes desde **Cuentas por Cobrar → Link de cobro**. Cada una conecta **su** Client ID y Client Secret, que se comprueban con BENDO y se guardan cifrados en `pasarela_cobro` (migración `028_compras_foto_links_cobro`). `BENDO_CLIENT_ID` y `BENDO_CLIENT_SECRET` son de la plataforma y nunca se usan aquí. Sí se comparten `BENDO_ENV` y `BENDO_CHECKOUT_BASE_URL`. Solo un administrador cambia la cuenta. Se usa el primer punto de venta del comercio.
+BENDO cobra solo el plan de EXA ATI y sus renovaciones. No cobra a los clientes de las empresas.
 
-1. El cliente abre `/pagar/{token}` y pulsa Pagar. En ese momento se crea el link de BENDO: un solo pago, 30 minutos. Si vuelve a pulsar, se abre la misma página.
-2. BENDO avisa a `/api/pagos/aviso/{aviso}`, una dirección secreta y única por pago. ATI consulta `GET /api/v4/payments/links/{id}` y registra el cobro una sola vez. Responde 503 mientras BENDO no lo confirme.
-3. Si el aviso no llega, el pago se comprueba al abrir la página del cliente, el panel de la empresa o al crear otro link.
-
-BENDO cobra en el momento y ATI no puede deshacerlo. Mientras el cliente tiene abierta la página de pago no se puede crear otro link para esa cuenta. Si se anula el link, un pago ya abierto se registra igual. Si la cuenta se pagó por otro medio o el monto no coincide, el pago queda por verificar: la empresa lo resuelve o devuelve el dinero desde BENDO. El total se envía sin desglose de IVA.
+- `GET /api/cron/suscripciones` (Bearer `CRON_SECRET`) avisa 7, 3 y 1 día antes del vencimiento y, en las
+  pruebas gratis, cuando terminan. Con cada aviso envía al propietario un correo con
+  `https://<app>/renovar/<token>`. Si el correo falla, se reintenta en la siguiente corrida del mismo día
+  (en el fin de prueba, durante dos días).
+- Requisitos: el cron programado una vez al día, BENDO configurado, `SMTP_*` y la plantilla
+  `notificacion_sistema` activa. Si falta algo, queda solo el aviso dentro de ATI.
+- El token lleva la cuenta y su vigencia, firmadas con `BENDO_WEBHOOK_SECRET`. No da acceso a la cuenta:
+  solo permite pagar su plan. Deja de cobrar cuando la vigencia cambia. Rotar el secreto invalida los links enviados.
+- La página muestra plan, periodo y total. **Pagar** (`POST /api/billing/bendo/renovar/:token`) crea el pago
+  con `iniciarPagoPlanUnico`, o reutiliza el que siga abierto, y redirige a BENDO. Al volver, consulta el
+  resultado aunque el webhook no llegue.
+- El cliente paga cada renovación. No hay débito automático: la integración no guarda tarjetas y falta
+  confirmar con BENDO si ofrece cobros recurrentes.
+- Los RUC adicionales se renuevan desde `/suscripcion`.

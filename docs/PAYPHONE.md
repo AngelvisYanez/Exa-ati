@@ -83,7 +83,7 @@ También requiere `007_planes_suscripcion.sql` (precios de planes).
 ## Recurrencia operativa
 
 - No hay cargo automático con tokenización.
-- Cron `GET /api/cron/suscripciones` (Bearer `CRON_SECRET`): marca `plan_estado=vencido` y crea notificaciones T-7/T-3/T-1.
+- Cron `GET /api/cron/suscripciones` (Bearer `CRON_SECRET`): marca `plan_estado=vencido`, crea notificaciones T-7/T-3/T-1 y envía el link de renovación con BENDO (ver `docs/BENDO.md`).
 - Renovar = nuevo Prepare (Links); vigencia se acumula sobre `plan_vigente_hasta` si aún no venció.
 
 ## Referrer-Policy

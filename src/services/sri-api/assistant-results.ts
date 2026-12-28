@@ -4,7 +4,7 @@ type Row = Record<string, unknown>;
 const moneyFields = /^(?:monto|precio|importe|saldo|haber|debe|subtotal|ventas$|compras$|iva_|iva[A-Z]|irAPagar|impuestoCausado|creditoPendiente|totalVentas|totalCompras)/;
 /** En el resto de consultas `total` es un conteo. */
 const totalEsDinero = new Set(['consultar_vencimientos', 'consultar_cotizaciones', 'crear_cotizacion', 'registrar_gasto']);
-const hiddenFields = new Set(['id', 'tenantId', 'tenant_id', 'claveAcceso', 'clave_acceso', 'key', 'href', 'url']);
+const hiddenFields = new Set(['id', 'tenantId', 'tenant_id', 'claveAcceso', 'clave_acceso', 'key', 'href']);
 const fiscalTypes: Record<string, string> = { '01': 'Factura', '03': 'Liquidación de compra', '04': 'Nota de crédito', '05': 'Nota de débito', '06': 'Guía de remisión', '07': 'Retención' };
 const jobStates: Record<string, string> = { PENDING: 'En cola', PROCESSING: 'En proceso', COMPLETED: 'Completada', ERROR: 'Error', FAILED: 'Fallida', CANCELLED: 'Cancelada' };
 const numberFormat = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 });
@@ -94,10 +94,6 @@ export function illustrateResult({ title, name, kind, data, href, jobId, args = 
     result.actions = [{ name: 'descargar_ats', label: 'Obtener XML', args: { id: Number(detail?.id) } }];
   }
   if (name === 'crear_cotizacion' && typeof detail?.id === 'string') result.links = [...(result.links ?? []), { href: `/api/cotizaciones/${detail.id}/pdf`, label: 'Descargar PDF' }];
-  if (name === 'crear_link_cobro' && typeof detail?.url === 'string') {
-    const ruta = detail.url.match(/\/pagar\/[0-9a-f]{48}$/)?.[0];
-    if (ruta) result.links = [{ href: ruta, label: 'Ver lo que verá el cliente' }, ...(result.links ?? [])];
-  }
   const following = followUp(name, args);
   if (following && kind === 'read' && allowedActions.includes(following.name)) result.actions = [...(result.actions ?? []), following];
   const key = detail?.claveAcceso ?? detail?.clave_acceso;
