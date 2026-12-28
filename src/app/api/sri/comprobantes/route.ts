@@ -3,6 +3,7 @@ import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
 import { esSuscripcionAti } from '@/lib/plan-unico';
+import { esFechaIso, fechaEmisionIso } from '@/lib/fecha-emision';
 
 const TIPO_COMPROBANTE_DESCRIPCIONES: Record<string, string> = {
   '01': 'FACTURA',
@@ -26,15 +27,17 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const fechaDesde = searchParams.get('fechaDesde') || undefined;
     const fechaHasta = searchParams.get('fechaHasta') || undefined;
+    if ([fechaDesde, fechaHasta].some((fecha) => fecha && !esFechaIso(fecha))) {
+      return NextResponse.json({ message: 'Las fechas deben tener el formato AAAA-MM-DD' }, { status: 400 });
+    }
     const hasDateFilter = Boolean(fechaDesde || fechaHasta);
-    const maxLimit = hasDateFilter
-      ? parseInt(process.env.SRI_LIST_PERIOD_MAX || '2000', 10)
-      : 200;
-    const limit = Math.min(
-      parseInt(searchParams.get('limit') || (hasDateFilter ? String(maxLimit) : '20'), 10),
-      maxLimit
-    );
-    const page = parseInt(searchParams.get('page') || '1', 10);
+    const maxLimit = parseInt(process.env.SRI_LIST_PERIOD_MAX || '2000', 10);
+    const entero = (valor: string | null, porDefecto: number) => {
+      const n = Math.trunc(Number(valor));
+      return valor && Number.isSafeInteger(n) && n > 0 ? n : porDefecto;
+    };
+    const limit = Math.min(entero(searchParams.get('limit'), hasDateFilter ? maxLimit : 20), maxLimit);
+    const page = entero(searchParams.get('page'), 1);
     const offset = (page - 1) * limit;
 
     const rucEmisor = searchParams.get('rucEmisor') || undefined;
@@ -157,7 +160,7 @@ export async function GET(req: Request) {
       FROM comprobantes c
       LEFT JOIN emisores e ON c.emisor_id = e.id
       ${whereClause}
-      ORDER BY c.fecha_emision DESC, c.secuencial DESC
+      ORDER BY c.fecha_emision DESC, c.secuencial DESC, c.id
       LIMIT ? OFFSET ?
     `;
 
@@ -172,7 +175,7 @@ export async function GET(req: Request) {
       serie: row.serie,
       secuencial: row.secuencial,
       ambiente: row.ambiente,
-      fechaEmision: row.fecha_emision,
+      fechaEmision: fechaEmisionIso(row.fecha_emision),
       importeTotal: parseFloat(row.importe_total) || 0,
       subtotal: parseFloat(row.subtotal_sin_impuesto) || 0,
       receptorRazonSocial: row.receptor_razon_social,

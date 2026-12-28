@@ -4,6 +4,8 @@ export interface ExcelColumn {
   header: string;
   key: string;
   width?: number;
+  /** Formato de Excel, p. ej. '#,##0.00'. El valor debe ser numérico. */
+  numFmt?: string;
 }
 
 export async function generateExcelReport(options: {
@@ -56,7 +58,9 @@ export async function generateExcelReport(options: {
     const row = worksheet.addRow(rowValues);
 
     const isEven = index % 2 === 0;
-    row.eachCell((cell) => {
+    row.eachCell((cell, columna) => {
+      const numFmt = options.columns[columna - 1]?.numFmt;
+      if (numFmt) cell.numFmt = numFmt;
       cell.font = { name: "Arial", size: 9.5 };
       cell.fill = {
         type: "pattern",

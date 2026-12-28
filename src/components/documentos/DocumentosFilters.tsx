@@ -56,8 +56,8 @@ export default function DocumentosFilters({
         className="bg-white border border-brand-gray-200 rounded-xl px-3 py-2.5 sm:px-4"
       />
 
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3">
-        <div className="relative min-w-0 flex-1 lg:max-w-md">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3">
+        <div className="relative min-w-0 flex-1 lg:min-w-64 lg:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-gray-400 pointer-events-none" />
           <Input
             className="pl-9 bg-white h-9"

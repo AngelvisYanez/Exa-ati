@@ -2,6 +2,7 @@ import * as QRCode from 'qrcode'
 import type { PDFImage } from 'pdf-lib'
 import { BrandPdf } from '@/services/pdf/layout'
 import { xmlBuilder } from './xml-builder'
+import { cabeceraConTotales } from './totales-xml'
 import { db } from './db'
 import { resolveComprobanteXml } from './comprobante-xml-resolver'
 import { getActiveRideDiseno, type RideDiseno } from './ride-diseno'
@@ -65,6 +66,15 @@ export interface RideAutorizacion {
   emision: string
 }
 
+export interface RideRetencion {
+  documento: string
+  impuesto: string
+  codigo: string
+  baseImponible: number
+  porcentaje: number
+  valor: number
+}
+
 export interface RideData {
   emisor: RideEmisor
   comprador: RideComprador
@@ -88,6 +98,10 @@ export interface RideData {
   qrData: string
   impuestos: RideImpuesto[]
   formasPago: RideFormaPago[]
+  /** Valores retenidos del comprobante de retención (07). */
+  retenciones?: RideRetencion[]
+  /** Razones y valores de la nota de débito (05). */
+  motivos?: { razon: string; valor: number }[]
   logo?: { bytes: Buffer; mime: 'image/png' | 'image/jpeg' } | null
 }
 
@@ -209,6 +223,28 @@ async function parseXmlFromComprobante(
   return { documento: parsed, autorizacion }
 }
 
+const IMPUESTO_RETENIDO: Record<string, string> = { '1': 'Renta', '2': 'IVA', '6': 'ISD' }
+
+/** Lee las retenciones de la versión 2.0 (por documento sustento) y de la 1.0 (lista única). */
+function leerRetenciones(raiz: any): RideRetencion[] {
+  const fila = (ret: any, numDocumento: unknown): RideRetencion => {
+    const numero = String(numDocumento || '')
+    return {
+      documento: /^\d{15}$/.test(numero) ? `${numero.slice(0, 3)}-${numero.slice(3, 6)}-${numero.slice(6)}` : numero,
+      impuesto: IMPUESTO_RETENIDO[String(ret.codigo)] || `Código ${ret.codigo || '—'}`,
+      codigo: String(ret.codigoRetencion || ''),
+      baseImponible: parseFloat(ret.baseImponible) || 0,
+      porcentaje: parseFloat(ret.porcentajeRetener) || 0,
+      valor: parseFloat(ret.valorRetenido) || 0,
+    }
+  }
+  const porDocumento = ensureArray<any>(raiz?.docsSustento?.docSustento).flatMap((doc) =>
+    ensureArray<any>(doc.retenciones?.retencion).map((ret) => fila(ret, doc.numDocSustento))
+  )
+  if (porDocumento.length > 0) return porDocumento
+  return ensureArray<any>(raiz?.impuestos?.impuesto).map((ret) => fila(ret, ret.numDocSustento))
+}
+
 export function extractRideDataFromParsed(parsed: any): RideData {
   let tipo = ''
   let infoTributaria: any = null
@@ -257,6 +293,9 @@ export function extractRideDataFromParsed(parsed: any): RideData {
     throw new Error('Estructura del comprobante inválida')
   }
 
+  if (tipo === '03' || tipo === '05') infoDoc = cabeceraConTotales(infoDoc, rootLevel)
+  const retenciones = tipo === '07' ? leerRetenciones(rootLevel) : []
+
   const ruc = infoTributaria.ruc || ''
   const razonSocial = infoTributaria.razonSocial || ''
   const nombreComercial = infoTributaria.nombreComercial || razonSocial
@@ -283,13 +322,13 @@ export function extractRideDataFromParsed(parsed: any): RideData {
     } else if (tipo === '04') {
       importeTotal = parseFloat(infoDoc.valorModificacion) || 0
     } else {
-      importeTotal = parseFloat(rootLevel?.importeTotal) || 0
+      importeTotal = parseFloat(infoDoc.importeTotal) || 0
     }
   } else if (tipo === '05') {
     totalSinImpuestos = parseFloat(infoDoc.totalSinImpuestos) || 0
     importeTotal = parseFloat(infoDoc.valorTotal) || 0
   } else if (tipo === '07') {
-    importeTotal = parseFloat(rootLevel?.infoCompRetencion?.importeTotal) || 0
+    importeTotal = Math.round(retenciones.reduce((suma, ret) => suma + ret.valor, 0) * 100) / 100
   }
 
   const rideDetalles: RideDetalle[] = detalles.map((d: any) => {
@@ -314,7 +353,10 @@ export function extractRideDataFromParsed(parsed: any): RideData {
   })
 
   const totalConImpuestos: any[] = ensureArray(
-    infoDoc.totalConImpuestos?.totalImpuesto || rootLevel?.totalConImpuestos?.totalImpuesto || []
+    infoDoc.totalConImpuestos?.totalImpuesto ||
+      rootLevel?.totalConImpuestos?.totalImpuesto ||
+      (tipo === '05' ? infoDoc.impuestos?.impuesto : null) ||
+      []
   )
   const impuestos: RideImpuesto[] = totalConImpuestos.map((imp: any) => ({
     codigo: String(imp.codigo || ''),
@@ -376,18 +418,27 @@ export function extractRideDataFromParsed(parsed: any): RideData {
     },
     comprador: {
       razonSocial: String(
-        infoDoc.razonSocialComprador || infoDoc.razonSocialSujetoRetenido || infoDoc.razonSocialTransportista || ''
+        infoDoc.razonSocialComprador ||
+          infoDoc.razonSocialProveedor ||
+          infoDoc.razonSocialSujetoRetenido ||
+          infoDoc.razonSocialTransportista ||
+          ''
       ),
       identificacion: String(
-        infoDoc.identificacionComprador || infoDoc.identificacionSujetoRetenido || infoDoc.rucTransportista || ''
+        infoDoc.identificacionComprador ||
+          infoDoc.identificacionProveedor ||
+          infoDoc.identificacionSujetoRetenido ||
+          infoDoc.rucTransportista ||
+          ''
       ),
       tipoIdentificacion: String(
         infoDoc.tipoIdentificacionComprador ||
+          infoDoc.tipoIdentificacionProveedor ||
           infoDoc.tipoIdentificacionSujetoRetenido ||
           infoDoc.tipoIdentificacionTransportista ||
           ''
       ),
-      direccion: String(infoDoc.direccionComprador || ''),
+      direccion: String(infoDoc.direccionComprador || infoDoc.direccionProveedor || ''),
     },
     comprobante: {
       tipo,
@@ -414,6 +465,11 @@ export function extractRideDataFromParsed(parsed: any): RideData {
     qrData,
     impuestos,
     formasPago,
+    retenciones,
+    motivos:
+      tipo === '05'
+        ? ensureArray<any>(rootLevel?.motivos?.motivo).map((m) => ({ razon: String(m.razon || ''), valor: parseFloat(m.valor) || 0 }))
+        : [],
   }
 }
 
@@ -575,6 +631,7 @@ function tarifaLabel(imp: RideImpuesto): string {
 }
 
 export function buildRideTotales(data: RideData): { label: string; value: string; strong?: boolean }[] {
+  if (data.comprobante.tipo === '07') return [{ label: 'TOTAL RETENIDO', value: money(data.total), strong: true }]
   const lines: { label: string; value: string; strong?: boolean }[] = []
   for (const imp of data.impuestos.filter((item) => item.codigo === '2')) {
     lines.push({ label: `SUBTOTAL ${tarifaLabel(imp)}`, value: money(imp.baseImponible) })
@@ -726,7 +783,7 @@ export async function renderRidePdf(data: RideData, diseno?: RideDiseno): Promis
     buyerRows.push([{ label: 'Fecha de emisión', value: data.comprobante.fechaEmision }])
   }
   if (data.comprador.direccion) {
-    buyerRows.push([{ label: 'Dirección del comprador', value: data.comprador.direccion }])
+    buyerRows.push([{ label: data.comprobante.tipo === '03' ? 'Dirección del proveedor' : 'Dirección del comprador', value: data.comprador.direccion }])
   }
   for (let i = 0; i < data.referencias.length; i += 3) {
     buyerRows.push(
@@ -755,6 +812,39 @@ export async function renderRidePdf(data: RideData, diseno?: RideDiseno): Promis
         formatNumero(det.descuento),
         formatNumero(det.subtotal),
       ])
+    )
+  }
+
+  if (data.retenciones?.length) {
+    pdf.drawSectionTitle('Valores retenidos')
+    pdf.drawTable(
+      [
+        { header: 'Documento sustento', width: pdf.contentWidth - 60 - 60 - 90 - 60 - 80 },
+        { header: 'Impuesto', width: 60 },
+        { header: 'Código', width: 60 },
+        { header: 'Base imponible', width: 90, align: 'right' },
+        { header: '% retenido', width: 60, align: 'right' },
+        { header: 'Valor retenido', width: 80, align: 'right' },
+      ],
+      data.retenciones.map((ret) => [
+        ret.documento,
+        ret.impuesto,
+        ret.codigo,
+        formatNumero(ret.baseImponible),
+        formatNumero(ret.porcentaje),
+        formatNumero(ret.valor),
+      ])
+    )
+  }
+
+  if (data.motivos?.length) {
+    pdf.drawSectionTitle('Motivos')
+    pdf.drawTable(
+      [
+        { header: 'Razón de la modificación', width: pdf.contentWidth - 90 },
+        { header: 'Valor', width: 90, align: 'right' },
+      ],
+      data.motivos.map((motivo) => [motivo.razon, formatNumero(motivo.valor)])
     )
   }
 

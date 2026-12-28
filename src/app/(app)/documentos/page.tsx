@@ -1,13 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Topbar from "@/components/layout/Topbar";
 import {
   DateRange,
   filterByDateRange,
   formatDateRangeLabel,
-  getComprobantesListLimit,
+  COMPROBANTES_PERIOD_LIST_LIMIT,
   getDefaultDateRange,
   toDateRangeParams,
 } from "@/components/DateRangeFilter";
@@ -31,6 +32,7 @@ import ConnectorGuideDialog from "@/components/documentos/ConnectorGuideDialog";
 import { RecordCard, RecordGrid } from "@/components/lists/RecordGrid";
 import { useViewMode } from "@/components/lists/useViewMode";
 import { TIPO_DESC } from "@/components/documentos/constants";
+import { esEnEspera, resumirDocumentos } from "@/lib/documentos-resumen";
 
 import { apiFetch } from "@/lib/apiFetch";
 import { generateExcelReport } from "@/lib/excel-export";
@@ -50,7 +52,13 @@ const SyncProgressDialog = dynamic(
 import type { SyncResultSummary } from "@/components/modals/SyncProgressDialog";
 import { PLAN_UNICO } from "@/lib/plan-unico";
 
+/** Tope de documentos en pantalla; por encima se avisa que el listado está incompleto. */
+const MAX_DOCUMENTOS = 10000;
+
 function Documentos() {
+  const router = useRouter();
+  // La barra superior enlaza aquí con ?estado=EN_PROCESO.
+  const soloEnEspera = useSearchParams().get("estado") === "EN_PROCESO";
   const { user, hasSriLinked, activeRuc, refreshSriStatus, isLoading: authLoading } = useAuth();
   const puedeEditar = user?.rol !== "CONTADOR_EXA_ATI";
   const puedeSincronizar = puedeEditar && user?.planCodigo !== PLAN_UNICO.codigo;
@@ -58,7 +66,8 @@ function Documentos() {
   const [viewFilter, setViewFilter] = useState<DocumentosViewFilter>("todos");
   const [displayMode, setDisplayMode] = useViewMode("documentos");
   const [realDocs, setRealDocs] = useState<Comprobante[]>([]);
-  const [isApiConnected, setIsApiConnected] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const cargaRef = useRef(0);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<Comprobante | null>(null);
   const [certWarning, setCertWarning] = useState<string | null>(null);
@@ -69,16 +78,16 @@ function Documentos() {
   const [importing, setImporting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [downloadingClave, setDownloadingClave] = useState<string | null>(null);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
   const [isClient, setIsClient] = useState(false);
   const prevActiveJobIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    setDateRange(getDefaultDateRange());
+    // Los que esperan al SRI pueden ser de cualquier mes: ese aviso cuenta todos.
+    setDateRange(soloEnEspera ? { from: "", to: "" } : getDefaultDateRange());
     setIsClient(true);
-  }, []);
+  }, [soloEnEspera]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -93,21 +102,34 @@ function Documentos() {
 
 
   const loadRealDocuments = async (range: DateRange = dateRange) => {
+    const carga = ++cargaRef.current;
+    const vigente = () => carga === cargaRef.current;
     try {
       setIsLoading(true);
-      const data = await sriClient.getComprobantes({
-        limit: getComprobantesListLimit(range),
-        ...toDateRangeParams(range),
-      });
-      if (data && data.data) {
-        setRealDocs(data.data);
-        setTotalEnPeriodo(data.meta?.total ?? data.data.length);
-        setIsApiConnected(true);
+      setLoadError(null);
+      const docs: Comprobante[] = [];
+      let total = 0;
+      for (let pagina = 1; docs.length < MAX_DOCUMENTOS; pagina++) {
+        const res = await sriClient.getComprobantes({
+          limit: COMPROBANTES_PERIOD_LIST_LIMIT,
+          page: pagina,
+          ...toDateRangeParams(range),
+        });
+        // Si el filtro cambió mientras tanto, esta respuesta ya no corresponde a lo que se ve.
+        if (!vigente()) return;
+        if (!res?.data) throw new Error(res?.message || "El servidor no devolvió los comprobantes.");
+        docs.push(...res.data);
+        total = res.meta?.total ?? docs.length;
+        if (res.data.length === 0 || docs.length >= total) break;
       }
+      setRealDocs(docs);
+      setTotalEnPeriodo(total);
 
       // Consultar validez de firma
       try {
         const emisorRes = await sriClient.getEmisor();
+        if (!vigente()) return;
+        if (!emisorRes?.emisor?.certificadoExpiracion) setCertWarning(null);
         if (emisorRes.success && emisorRes.emisor.certificadoExpiracion) {
           const expDate = new Date(emisorRes.emisor.certificadoExpiracion);
           const now = new Date();
@@ -125,21 +147,23 @@ function Documentos() {
         console.error("Error al obtener fecha de firma:", err);
       }
     } catch (err) {
-      setIsApiConnected(false);
+      if (!vigente()) return;
+      setRealDocs([]);
+      setTotalEnPeriodo(null);
+      setLoadError(err instanceof Error ? err.message : "Revisa tu conexión y vuelve a intentarlo.");
     } finally {
-      setIsLoading(false);
+      if (vigente()) setIsLoading(false);
     }
   };
 
   const handleImportXmls = async (files: FileList) => {
     setImporting(true);
-    setImportMessage(null);
     setImportError(null);
     try {
       const xmls: string[] = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        if (file.type === "text/xml" || file.name.endsWith(".xml")) {
+        if (file.type === "text/xml" || file.name.toLowerCase().endsWith(".xml")) {
           const text = await file.text();
           xmls.push(text);
         }
@@ -151,8 +175,9 @@ function Documentos() {
 
       const res = await sriClient.importXmls(xmls);
       if (res.success) {
-        const msg = `¡Importación completada! ${res.importedCount} comprobantes importados.${res.errorsCount > 0 ? ` ${res.errorsCount} archivos fallaron.` : ""}`;
-        toast.success(msg);
+        const fallos = res.errorsCount > 0 ? ` ${res.errorsCount} no se pudieron importar.` : "";
+        if (res.importedCount > 0) toast.success(`Comprobantes importados: ${res.importedCount}.${fallos}`);
+        else toast.error("No se importó ningún comprobante. Revisa el detalle.");
         if (res.sync) {
           setSyncResult(res.sync);
           setShowSyncResult(true);
@@ -176,11 +201,11 @@ function Documentos() {
     try {
       const res = await sriClient.retryPending();
       if (res.success) {
-        toast.success(`Proceso finalizado. Se enviaron ${res.processed} facturas, logrando autorizar ${res.authorizedCount} de ellas.`);
+        toast.success(`Consulta al SRI finalizada: ${res.authorizedCount} de ${res.processed} comprobantes pendientes quedaron autorizados.`);
         await loadRealDocuments();
       }
     } catch (err: unknown) {
-      toast.error("Error al reintentar firmas: " + (err instanceof Error ? err.message : "Error desconocido"));
+      toast.error("Error al consultar los pendientes: " + (err instanceof Error ? err.message : "Error desconocido"));
     } finally {
       setRetrying(false);
     }
@@ -352,6 +377,7 @@ function Documentos() {
         "Fecha Emision",
         "Estado",
         "Subtotal",
+        "IVA",
         "Total",
         `${partnerLabel} Razon Social`,
         `${partnerLabel} Identificacion`,
@@ -364,10 +390,11 @@ function Documentos() {
         `="${doc.claveAcceso}"`,
         tipoLabel,
         doc.serie || "—",
-        doc.secuencial || "—",
+        `="${doc.secuencial || "—"}"`,
         doc.fechaEmision ? new Date(doc.fechaEmision).toLocaleDateString('es-EC') : "—",
         doc.estado,
         (doc.subtotal || 0).toFixed(2),
+        (doc.totalIva || 0).toFixed(2),
         (doc.importeTotal || 0).toFixed(2),
         partnerName,
         `="${partnerIdent}"`,
@@ -378,7 +405,7 @@ function Documentos() {
 
       const csvContent = "\uFEFF" + [
         headers.join(";"),
-        row.map(val => `"${val.replace(/"/g, '""')}"`).join(";")
+        row.map(val => `"${String(val ?? "—").replace(/"/g, '""')}"`).join(";")
       ].join("\n");
 
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -413,8 +440,9 @@ function Documentos() {
           { header: "Serie", key: "serie", width: 12 },
           { header: "Secuencial", key: "secuencial", width: 22 },
           { header: "Fecha Emisión", key: "fecha", width: 15 },
-          { header: "Subtotal", key: "subtotal", width: 15 },
-          { header: "Total ($)", key: "total", width: 15 },
+          { header: "Subtotal", key: "subtotal", width: 15, numFmt: "#,##0.00" },
+          { header: "IVA", key: "iva", width: 13, numFmt: "#,##0.00" },
+          { header: "Total ($)", key: "total", width: 15, numFmt: "#,##0.00" },
           { header: "Estado SRI", key: "estado", width: 16 },
           { header: "Categoría", key: "categoria", width: 18 },
         ],
@@ -437,8 +465,9 @@ function Documentos() {
             fecha: doc.fechaEmision
               ? new Date(doc.fechaEmision).toLocaleDateString("es-EC")
               : "—",
-            subtotal: `$${(doc.subtotal || 0).toFixed(2)}`,
-            total: `$${(doc.importeTotal || 0).toFixed(2)}`,
+            subtotal: doc.subtotal || 0,
+            iva: doc.totalIva || 0,
+            total: doc.importeTotal || 0,
             estado: doc.estado,
             categoria: (doc as any).categoria || "Otros",
           };
@@ -570,6 +599,10 @@ function Documentos() {
           void loadRealDocuments(dateRange);
           toast.success("Descarga SRI finalizada: documentos sincronizados en el listado.");
         }
+        const fallido = allJobs.find((j) => finishedIds.includes(String(j.id)) && ["ERROR", "FAILED"].includes(j.status || ""));
+        if (fallido) {
+          toast.error(`La descarga del SRI no terminó.${fallido.progress_message ? ` ${fallido.progress_message}` : ""}`);
+        }
       } catch {
         /* ignore polling errors */
       }
@@ -606,7 +639,7 @@ function Documentos() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, viewFilter, dateRange, pageSize]);
+  }, [search, viewFilter, dateRange, pageSize, soloEnEspera]);
 
   // Filter logic — por fecha de emisión del comprobante
   const docsInRange = filterByDateRange(realDocs, (doc) => doc.fechaEmision, dateRange);
@@ -615,7 +648,7 @@ function Documentos() {
     const prov = doc.emisor?.ruc === activeRuc
       ? (doc.receptorRazonSocial || "")
       : (doc.emisor?.razonSocial || "");
-    const num = doc.secuencial || "";
+    const num = `${doc.serie || ""}-${doc.secuencial || ""} ${doc.claveAcceso || ""}`;
     const rucStr = doc.emisor?.ruc === activeRuc
       ? (doc.receptorIdentificacion || "")
       : (doc.emisor?.ruc || "");
@@ -633,7 +666,7 @@ function Documentos() {
     else if (viewFilter === "recibidos") matchesView = isRecibido;
     else if (viewFilter === "retenciones") matchesView = isRetencion;
 
-    return matchesSearch && matchesView;
+    return matchesSearch && matchesView && (!soloEnEspera || esEnEspera(doc.estado));
   });
 
   const totalFiltered = filteredDocs.length;
@@ -651,10 +684,12 @@ function Documentos() {
   // Stats from real data (filtradas por fecha de emisión)
   const totalDocs = totalEnPeriodo ?? docsInRange.length;
   const listaTruncada = totalEnPeriodo != null && docsInRange.length < totalEnPeriodo;
-  const totalCompras = docsInRange.filter(d => d.emisor?.ruc !== activeRuc && d.tipoComprobante === '01').reduce((s, d) => s + (d.importeTotal || 0), 0);
-  const totalVentas = docsInRange.filter(d => d.emisor?.ruc === activeRuc).reduce((s, d) => s + (d.importeTotal || 0), 0);
-  const totalRetenciones = docsInRange.filter(d => d.tipoComprobante === '07').length;
-  const noAutorizados = docsInRange.filter(d => d.estado !== 'AUTORIZADO').length;
+  const {
+    compras: totalCompras,
+    ventas: totalVentas,
+    retenciones: totalRetenciones,
+    noAutorizados,
+  } = resumirDocumentos(docsInRange, activeRuc);
 
   const getTypePill = (tipo: string) => {
     if (tipo === '01') return "bg-indigo-50 text-indigo-700";
@@ -741,7 +776,7 @@ function Documentos() {
           displayMode={displayMode}
           onDisplayModeChange={setDisplayMode}
           primaryActions={
-            !puedeEditar || (hasSriLinked && isApiConnected) ? null : (
+            !puedeEditar || hasSriLinked ? null : (
               <Link
                 href="/configuracion?vincular=true"
                 className={buttonVariants({
@@ -757,7 +792,7 @@ function Documentos() {
             )
           }
           secondaryActions={
-            hasSriLinked && isApiConnected ? (
+            hasSriLinked ? (
               <details className="relative group/more">
                 <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer inline-flex items-center gap-1 min-h-9 px-3 rounded-lg border border-brand-gray-200 bg-white text-xs font-semibold text-brand-gray-700 hover:bg-brand-gray-50">
                   Más
@@ -777,7 +812,7 @@ function Documentos() {
                     className="justify-start font-semibold h-9"
                     onClick={handleExportAllCsv}
                   >
-                    Exportar Excel (CSV)
+                    Exportar a Excel
                   </Button>
                   {puedeEditar && <Button
                     type="button"
@@ -797,7 +832,7 @@ function Documentos() {
                   >
                     Cómo conectar el SRI
                   </Button>}
-                  {puedeEditar && realDocs.some((d) => d.estado === "PENDIENTE") && (
+                  {puedeEditar && realDocs.some((d) => esEnEspera(d.estado)) && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -806,7 +841,7 @@ function Documentos() {
                       onClick={handleRetryPending}
                       disabled={retrying}
                     >
-                      Reintentar pendientes
+                      Consultar pendientes en el SRI
                     </Button>
                   )}
                   <div className="mx-1.5 my-1 border-t border-brand-gray-100" />
@@ -822,8 +857,17 @@ function Documentos() {
 
         {listaTruncada && (
           <div className="ui-banner-info">
-            Mostrando {docsInRange.length} de {totalEnPeriodo} documentos del período.
-            Reduce el rango de fechas o exporta a CSV para ver el detalle completo.
+            Mostrando {docsInRange.length} de {totalEnPeriodo} documentos del período. Los totales y el Excel
+            incluyen solo los mostrados: reduce el rango de fechas para verlos todos.
+          </div>
+        )}
+
+        {soloEnEspera && (
+          <div className="ui-banner-info flex flex-wrap items-center justify-between gap-2">
+            <span>Mostrando solo los comprobantes que esperan respuesta del SRI, de todas las fechas.</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => router.replace("/documentos")}>
+              Ver todos los documentos
+            </Button>
           </div>
         )}
 
@@ -881,6 +925,17 @@ function Documentos() {
                   </Link>
                 }
               />
+            ) : loadError ? (
+              <EmptyState
+                icon={<FileText className="w-5 h-5" />}
+                title="No se pudieron cargar los comprobantes"
+                description={loadError}
+                action={
+                  <Button type="button" onClick={() => void loadRealDocuments(dateRange)}>
+                    Volver a cargar
+                  </Button>
+                }
+              />
             ) : filteredDocs.length === 0 ? (
               <EmptyState
                 icon={<FileText className="w-5 h-5" />}
@@ -906,7 +961,7 @@ function Documentos() {
                     return (
                       <RecordCard
                         key={doc.claveAcceso || idx}
-                        title={emisorName}
+                        title={doc.emisor?.ruc === activeRuc ? doc.receptorRazonSocial || emisorName : emisorName}
                         subtitle={`${tipoLabel} · ${doc.serie || "—"}`}
                         fields={[
                           { label: "Emisión", value: doc.fechaEmision ? new Date(doc.fechaEmision).toLocaleDateString("es-EC") : "—" },
@@ -995,6 +1050,11 @@ function Documentos() {
                           <div className="text-[10px] text-brand-gray-400 mt-0.5">
                             RUC: {emisorRuc || "—"}
                           </div>
+                          {emisorRuc === activeRuc && doc.receptorRazonSocial && (
+                            <div className="truncate text-[11px] text-brand-gray-600 mt-0.5" title={doc.receptorRazonSocial}>
+                              Para: {doc.receptorRazonSocial}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           <span className={`text-[9px] font-bold rounded px-1.5 py-0.5 inline-block ${getTypePill(tipo)}`}>
@@ -1114,7 +1174,7 @@ function Documentos() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`text-[10px] font-bold rounded px-2 py-0.5 ${getTypePill(selectedDoc.tipoComprobante || '01')}`}>
-                {TIPO_DESC[selectedDoc.tipoComprobante || '01']}
+                {TIPO_DESC[selectedDoc.tipoComprobante || '01'] || selectedDoc.tipoComprobante}
               </span>
               <StatusBadge estado={selectedDoc.estado || 'PENDIENTE'} className="font-semibold" />
             </div>
@@ -1128,7 +1188,7 @@ function Documentos() {
                   { label: "Secuencial", value: selectedDoc.secuencial || "—" },
                   { label: "Fecha Emisión", value: selectedDoc.fechaEmision ? new Date(selectedDoc.fechaEmision).toLocaleDateString('es-EC') : "—" },
                   { label: "RUC Emisor", value: selectedDoc.emisor?.ruc || "—" },
-                  { label: "Receptor", value: selectedDoc.receptorIdentificacion || "—" },
+                  { label: "Receptor", value: [selectedDoc.receptorRazonSocial, selectedDoc.receptorIdentificacion].filter(Boolean).join(" · ") || "—" },
                   { label: "Nº Autorización", value: selectedDoc.numeroAutorizacion || "—", mono: true },
                   { label: "Fecha Autorización", value: selectedDoc.fechaAutorizacion ? new Date(selectedDoc.fechaAutorizacion).toLocaleString('es-EC') : "—" },
                 ].map(({ label, value, mono }) => (
@@ -1251,7 +1311,6 @@ function Documentos() {
         open={showImportModal}
         onClose={() => {
           setShowImportModal(false);
-          setImportMessage(null);
           setImportError(null);
         }}
         title="Importar Comprobantes XML"
@@ -1265,11 +1324,6 @@ function Documentos() {
           }}
         />
 
-        {importMessage && (
-          <div className="bg-success-pale border border-success-light/40 rounded-lg p-3 text-xs text-success font-semibold leading-normal mt-3">
-            {importMessage}
-          </div>
-        )}
         {importError && (
           <div className="bg-brand-red-subtle border border-brand-red-pale rounded-lg p-3 text-xs text-brand-red font-semibold max-h-32 overflow-y-auto whitespace-pre-line leading-normal mt-3">
             {importError}
@@ -1280,4 +1334,10 @@ function Documentos() {
   );
 }
 
-export default Documentos;
+export default function DocumentosPage() {
+  return (
+    <Suspense>
+      <Documentos />
+    </Suspense>
+  );
+}

@@ -194,8 +194,8 @@ export async function checkPendingAutorizaciones(
   resultados: PollingResult[];
 }> {
   const pendientes = await db.queryAll<PendingAutorizacion>(
-    `SELECT id, clave_acceso, tenant_id, emisor_ruc, estado,
-            created_at, updated_at
+    `SELECT id, clave_acceso AS "claveAcceso", tenant_id AS "tenantId", emisor_ruc AS "emisorRuc", estado,
+            created_at AS "createdAt", updated_at AS "updatedAt"
      FROM comprobantes
      WHERE estado IN ('EN_PROCESO', 'PPR')
      ORDER BY updated_at ASC
@@ -229,6 +229,14 @@ export async function checkPendingAutorizaciones(
       (now - new Date(comp.updatedAt).getTime()) / (1000 * 60 * 60);
 
     if (horasEspera >= maxWaitHours) {
+      // Última consulta: el SRI pudo autorizarlo mientras tanto.
+      const ultima = await procesarUnaClave(comp);
+      if (ultima.actualizado) {
+        resultados.push(ultima);
+        if (ultima.estadoFinal === 'AUTORIZADO') autorizados++;
+        else rechazados++;
+        continue;
+      }
       await db.query(
         `UPDATE comprobantes SET
           estado = 'TIMEOUT_SRI',

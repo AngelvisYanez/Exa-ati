@@ -56,7 +56,11 @@ export default function XmlImportZone({ onImport, loading, className }: XmlImpor
             multiple
             className="hidden"
             disabled={loading}
-            onChange={(e) => handleFiles(e.target.files)}
+            onChange={(e) => {
+              const input = e.currentTarget;
+              // Vaciar el campo permite volver a elegir el mismo archivo tras un error.
+              void handleFiles(input.files).finally(() => { input.value = ""; });
+            }}
           />
           <Upload className="w-4 h-4" />
           {loading ? "Importando..." : "Seleccionar archivos XML"}

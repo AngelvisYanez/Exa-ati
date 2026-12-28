@@ -11,9 +11,9 @@ export async function PUT(
     const { claveAcceso } = await params;
     const { categoria } = await req.json();
 
-    if (!categoria) {
+    if (typeof categoria !== 'string' || !categoria.trim() || categoria.length > 100) {
       return NextResponse.json(
-        { message: 'La propiedad "categoria" es obligatoria' },
+        { message: 'La propiedad "categoria" es obligatoria y admite hasta 100 caracteres' },
         { status: 400 }
       );
     }

@@ -1,5 +1,14 @@
 import type { Comprobante } from "@/lib/sriClient";
 
+const TIPO_NOMBRE: Record<string, string> = {
+  "01": "Factura",
+  "03": "Liquidación de compra",
+  "04": "Nota de crédito",
+  "05": "Nota de débito",
+  "06": "Guía de remisión",
+  "07": "Comprobante de retención",
+};
+
 export function downloadComprobantePng(
   doc: Comprobante,
   _options?: { activeRuc?: string | null }
@@ -21,7 +30,7 @@ export function downloadComprobantePng(
   // Texto de Banner
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "bold 22px sans-serif";
-  ctx.fillText("COMPROBANTE ELECTRÓNICO - RIDE", 40, 65);
+  ctx.fillText("RESUMEN DE COMPROBANTE ELECTRÓNICO", 40, 65);
 
   ctx.fillStyle = "#94A3B8";
   ctx.font = "14px monospace";
@@ -44,10 +53,10 @@ export function downloadComprobantePng(
 
   ctx.fillStyle = "#334155";
   ctx.font = "14px sans-serif";
-  ctx.fillText(`Razón Social: ${emisorNombre}`, 40, 195);
+  ctx.fillText(`Razón Social: ${emisorNombre}`, 40, 195, 720);
   ctx.fillText(`RUC: ${emisorRucVal}`, 40, 215);
   ctx.fillText(
-    `Establecimiento / Secuencial: ${doc.serie || "001-001"} · ${doc.secuencial}`,
+    `Establecimiento / Secuencial: ${doc.serie || "—"} · ${doc.secuencial}`,
     40,
     235
   );
@@ -64,12 +73,13 @@ export function downloadComprobantePng(
 
   ctx.fillStyle = "#334155";
   ctx.fillText(
-    `Razón Social: ${doc.receptorRazonSocial || "CONSUMIDOR FINAL"}`,
+    `Razón Social: ${doc.receptorRazonSocial || "—"}`,
     40,
-    325
+    325,
+    720
   );
   ctx.fillText(
-    `Identificación: ${doc.receptorIdentificacion || "9999999999999"}`,
+    `Identificación: ${doc.receptorIdentificacion || "—"}`,
     40,
     345
   );
@@ -101,10 +111,7 @@ export function downloadComprobantePng(
 
   ctx.fillStyle = "#334155";
   ctx.font = "14px sans-serif";
-  const desc =
-    doc.tipoComprobante === "07"
-      ? "Servicios de Retención de Impuestos"
-      : "Consumo / Servicios profesionales de asesoría";
+  const desc = `${TIPO_NOMBRE[doc.tipoComprobante] || "Comprobante"} ${doc.serie || ""}-${doc.secuencial || ""}`;
   ctx.fillText(desc, 55, 520);
   ctx.fillText(`$${(doc.importeTotal || 0).toFixed(2)}`, 680, 520);
 
@@ -125,16 +132,8 @@ export function downloadComprobantePng(
   ctx.fillText(`$${(doc.subtotal || 0).toFixed(2)}`, valAlignX, totalY);
 
   totalY += 25;
-  ctx.fillText("Total Descuento:", rightAlignX, totalY);
-  ctx.fillText(`$0.00`, valAlignX, totalY);
-
-  totalY += 25;
-  const ivaVal =
-    doc.tipoComprobante === "07"
-      ? 0
-      : doc.importeTotal - (doc.subtotal || 0);
-  ctx.fillText("IVA 15%:", rightAlignX, totalY);
-  ctx.fillText(`$${Math.max(0, ivaVal).toFixed(2)}`, valAlignX, totalY);
+  ctx.fillText("IVA:", rightAlignX, totalY);
+  ctx.fillText(`$${(doc.totalIva || 0).toFixed(2)}`, valAlignX, totalY);
 
   totalY += 35;
   ctx.fillStyle = "#F8FAFC";
@@ -164,7 +163,7 @@ export function downloadComprobantePng(
   ctx.fillStyle = "#94A3B8";
   ctx.font = "12px sans-serif";
   ctx.fillText(
-    "Generado automáticamente por OFSERCONT IA - Ecuador",
+    "Resumen informativo generado por EXA ATI. No reemplaza al RIDE ni al XML autorizado.",
     40,
     950
   );

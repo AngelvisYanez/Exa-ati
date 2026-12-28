@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import { generateRidePdf } from '@/services/sri-api/ride-pdf';
-import { esSuscripcionAti } from '@/lib/plan-unico';
+import { buscarComprobanteVisible, esClaveAcceso } from '@/services/sri-api/acceso-comprobante';
 import fs from 'fs';
 import path from 'path';
 
@@ -27,13 +27,13 @@ export async function GET(
   try {
     const user = await verifyAuth(req);
     const { claveAcceso } = await params;
-    if (!/^\d{49}$/.test(claveAcceso)) {
+    if (!esClaveAcceso(claveAcceso)) {
       return NextResponse.json({ message: 'La clave de acceso debe tener 49 dígitos' }, { status: 400 });
     }
-    if (esSuscripcionAti(user.planCodigo) && !await db.queryOne(
-      'SELECT id FROM comprobantes WHERE clave_acceso = $1 AND tenant_id = $2',
-      [claveAcceso, user.tenantId],
-    )) {
+
+    // El permiso se comprueba antes de leer archivos: están guardados por clave, no por empresa.
+    const visible = await buscarComprobanteVisible(user, claveAcceso, req);
+    if (!visible) {
       return NextResponse.json({ message: 'Comprobante no encontrado' }, { status: 404 });
     }
 
@@ -50,21 +50,12 @@ export async function GET(
       });
     }
 
-    const detail = await db.queryOne<{ id: string }>(
-      `SELECT id FROM comprobantes WHERE clave_acceso = ?`,
-      [claveAcceso]
-    );
-
-    if (!detail) {
-      return NextResponse.json({ message: 'Comprobante no encontrado' }, { status: 404 });
-    }
-
     // PDF base64 guardado por scrapers (columna legacy xml_autorizado_path)
     const xmlRow = await db.queryOne<{ xml_autorizado_path: string | null }>(
       `SELECT xml_autorizado_path FROM comprobante_xmls
        WHERE comprobante_id = ? AND xml_autorizado_path IS NOT NULL
        ORDER BY created_at DESC LIMIT 1`,
-      [detail.id]
+      [visible.id]
     );
     const storedPdf = tryReadStoredPdfBase64(xmlRow?.xml_autorizado_path);
     if (storedPdf) {
@@ -77,7 +68,7 @@ export async function GET(
       });
     }
 
-    const pdfBuffer = await generateRidePdf(detail.id);
+    const pdfBuffer = await generateRidePdf(visible.id);
 
     return new Response(new Uint8Array(pdfBuffer), {
       status: 200,
@@ -91,7 +82,7 @@ export async function GET(
     console.error('[Get Comprobante PDF Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error al generar RIDE PDF' },
-      { status: error.message?.startsWith('No autorizado') ? 401 : 500 }
+      { status: error.message?.startsWith('No autorizado') ? 401 : error.message?.startsWith('Acceso denegado') ? 403 : error.message?.startsWith('No se encontró el XML') ? 404 : 500 }
     );
   }
 }

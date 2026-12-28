@@ -1,4 +1,5 @@
 import { db } from './db';
+import { leerTotalesXml } from './totales-xml';
 import { xmlBuilder } from './xml-builder';
 
 export type ParsedComprobante = {
@@ -117,13 +118,12 @@ export async function parseXmlComprobante(xmlString: string): Promise<ParsedComp
       receptorRazonSocial = infoDoc.razonSocialTransportista || '';
     }
 
-  const totalSinImpuestos = parseFloat(infoDoc.totalSinImpuestos) || 0;
-  const totalDescuento = parseFloat(infoDoc.totalDescuento) || 0;
-  const rootLevel = parsed.liquidacionCompra || parsed.guiaRemision || null;
-  const importeTotal = parseFloat(infoDoc.importeTotal) || parseFloat(infoDoc.valorTotal) || parseFloat(infoDoc.valorModificacion) || parseFloat(rootLevel?.importeTotal) || 0;
-  const totalIva =
-    parseFloat(infoDoc.totalIva) ||
-    (tipo === '01' ? Math.max(0, importeTotal - totalSinImpuestos) : 0);
+  const {
+    subtotal: totalSinImpuestos,
+    descuento: totalDescuento,
+    iva: totalIva,
+    importeTotal,
+  } = leerTotalesXml(tipo, infoDoc, parsed.liquidacionCompra || parsed.notaDebito);
 
   let fechaEmision = new Date();
   if (infoDoc.fechaEmision) {
@@ -217,7 +217,7 @@ export async function upsertComprobanteFromParsed(
         emisor_ruc = ?,
         emisor_razon_social = ?,
         categoria = COALESCE(categoria, ?),
-        tenant_id = ?,
+        tenant_id = COALESCE(tenant_id, ?),
         updated_at = NOW()
        WHERE id = ?`,
       [

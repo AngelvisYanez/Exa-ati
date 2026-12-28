@@ -6,6 +6,7 @@ import { db } from '@/services/sri-api/db';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
 import { sincronizarConSri } from '@/services/sri-api/sync-service';
 import { xmlBuilder } from '@/services/sri-api/xml-builder';
+import { leerTotalesXml } from '@/services/sri-api/totales-xml';
 import { saveAutorizadoXml } from '@/services/sri-api/comprobante-importer';
 import { recalcularPeriodoDesdeComprobantes } from '@/services/control-tributario/services/mensual.service';
 import { PLAN_UNICO } from '@/lib/plan-unico';
@@ -107,6 +108,14 @@ function extractDocumentosRelacionados(compData: any, rootName: string): string 
   }
 }
 
+/** El sobre del SRI trae la fecha en ISO o como dd/mm/aaaa hh:mm:ss (hora de Ecuador). Sin sobre, no se inventa. */
+function leerFechaAutorizacion(valor: unknown): Date | null {
+  const texto = String((valor && typeof valor === 'object' ? (valor as { _?: string })._ : valor) ?? '').trim();
+  const local = /^(\d{2})\/(\d{2})\/(\d{4})[ T](\d{2}:\d{2}:\d{2})/.exec(texto);
+  const fecha = new Date(local ? `${local[3]}-${local[2]}-${local[1]}T${local[4]}-05:00` : texto);
+  return texto && !Number.isNaN(fecha.getTime()) ? fecha : null;
+}
+
 export async function POST(req: Request) {
   try {
     const user = await verifyAuth(req);
@@ -142,10 +151,12 @@ export async function POST(req: Request) {
         // 1. Parser XML a Objeto
         let parsed: any = await xmlBuilder.parseXml(xmlString);
         let xmlComprobante = xmlString;
+        let fechaAutorizacion: Date | null = null;
 
         // 2. Extraer cuerpo si viene envuelto en <autorizacion>
         if (parsed.autorizacion) {
           const auth = parsed.autorizacion;
+          fechaAutorizacion = leerFechaAutorizacion(auth.fechaAutorizacion);
           if (auth.comprobante) {
             // A veces comprobante es un string con CDATA (XML anidado), lo volvemos a parsear
             if (typeof auth.comprobante === 'string') {
@@ -206,6 +217,10 @@ export async function POST(req: Request) {
         const serie = `${infoTributaria.estab}-${infoTributaria.ptoEmi}`;
         const ambiente = infoTributaria.ambiente || '1';
 
+        if (!/^\d{49}$/.test(claveAcceso || '')) {
+          throw new Error('La clave de acceso del XML no tiene 49 dígitos');
+        }
+
         // Determinar receptor
         let receptorIdentificacion = '';
         let receptorRazonSocial = '';
@@ -236,10 +251,13 @@ export async function POST(req: Request) {
         }
 
         // Totales e Importes
-        const totalSinImpuestos = parseFloat(infoDoc.totalSinImpuestos) || 0;
-        const totalDescuento = parseFloat(infoDoc.totalDescuento) || 0;
-        const totalIva = parseFloat(infoDoc.totalIva) || (tipo === '01' ? (parseFloat(infoDoc.importeTotal) || 0) - totalSinImpuestos : 0);
-        const importeTotal = parseFloat(infoDoc.importeTotal) || parseFloat(infoDoc.valorTotal) || parseFloat(infoDoc.valorModificacion) || 0;
+        const {
+          subtotal: totalSinImpuestos,
+          descuento: totalDescuento,
+          propina,
+          iva: totalIva,
+          importeTotal,
+        } = leerTotalesXml(tipo, infoDoc, compData);
 
         // Parsear fecha
         let fechaEmision = new Date();
@@ -291,14 +309,14 @@ export async function POST(req: Request) {
             fechaEmision.toISOString().split('T')[0],
             'AUTORIZADO',
             'AUTORIZADO',
-            new Date(),
+            fechaAutorizacion,
             claveAcceso,
             totalSinImpuestos,
             totalSinImpuestos,
             totalIva,
             totalDescuento,
             importeTotal,
-            0,
+            propina,
             'USD',
             '05',
             receptorIdentificacion,

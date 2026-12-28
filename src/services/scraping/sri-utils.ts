@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import xml2js from 'xml2js';
+import { cabeceraConTotales, sumarIva } from '../sri-api/totales-xml';
 
 export function getTipoDocDesc(cod: string): string {
   const mapping: Record<string, string> = {
@@ -175,24 +176,7 @@ export function extractDocumentosRelacionados(compData: any, rootName: string): 
 }
 
 export function extractIva(docData: any): number {
-  if (!docData) return 0;
-  const totalConImpuestos = docData.totalConImpuestos;
-  if (totalConImpuestos && totalConImpuestos.totalImpuesto) {
-    const imps = Array.isArray(totalConImpuestos.totalImpuesto)
-      ? totalConImpuestos.totalImpuesto
-      : [totalConImpuestos.totalImpuesto];
-    const ivaImp = imps.find((imp: any) => imp.codigo === '2');
-    if (ivaImp) return parseFloat(ivaImp.valor) || 0;
-  }
-  const impuestos = docData.impuestos;
-  if (impuestos && impuestos.impuesto) {
-    const imps = Array.isArray(impuestos.impuesto)
-      ? impuestos.impuesto
-      : [impuestos.impuesto];
-    const ivaImp = imps.find((imp: any) => imp.codigo === '2');
-    if (ivaImp) return parseFloat(ivaImp.valor) || 0;
-  }
-  return 0;
+  return sumarIva(docData);
 }
 
 export function parseLocalIsoDate(dateVal: any): Date {
@@ -314,7 +298,7 @@ export async function updateComprobanteFromXml(
         receptorEmail = receptorEmail._ || receptorEmail.value || null;
       }
     } else if (rootName === 'liquidacionCompra') {
-      const infoLiquidacion = compData.infoLiquidacionCompra;
+      const infoLiquidacion: any = cabeceraConTotales(compData.infoLiquidacionCompra, compData);
       receptorRazonSocial =
         infoLiquidacion?.razonSocialProveedor || infoLiquidacion?.razonSocialReceptor || null;
       receptorIdentificacion =
@@ -336,13 +320,13 @@ export async function updateComprobanteFromXml(
       importeTotal = parseFloat(infoNC?.valorModificacion) || 0;
       totalIva = extractIva(infoNC);
     } else if (rootName === 'notaDebito') {
-      const infoND = compData.infoNotaDebito;
+      const infoND: any = cabeceraConTotales(compData.infoNotaDebito, compData);
       receptorRazonSocial =
         infoND?.razonSocialComprador || infoND?.razonSocialReceptor || null;
       receptorIdentificacion =
         infoND?.identificacionComprador || infoND?.identificacionReceptor || null;
       subtotalSinImpuesto = parseFloat(infoND?.totalSinImpuestos) || 0;
-      importeTotal = parseFloat(infoND?.valor) || 0;
+      importeTotal = parseFloat(infoND?.valorTotal ?? infoND?.valor) || 0;
       totalIva = extractIva(infoND);
     }
 

@@ -93,6 +93,10 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!useLocalConnector && !finalClaveSri) {
+      return NextResponse.json({ error: 'Vincula la clave del SRI de esta empresa para sincronizar' }, { status: 400 });
+    }
+
     const jobData: Record<string, any> = {
       ruc,
       fecha_desde,

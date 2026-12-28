@@ -54,6 +54,21 @@ describe('checkPendingAutorizaciones', () => {
     );
   });
 
+  it('antes de marcar TIMEOUT_SRI consulta una vez más y pide las columnas con los nombres que usa', async () => {
+    const { checkPendingAutorizaciones } = await import('../src/services/sri-api/sri-polling-service');
+    const oldDate = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    const clave = '0101202501099000000000110010010000000011234567812';
+    mockDb.queryAll.mockResolvedValue([{ id: '1', claveAcceso: clave, tenantId: 't1', emisorRuc: '0999000000001', estado: 'EN_PROCESO', createdAt: oldDate, updatedAt: oldDate }]);
+    mockDb.query.mockResolvedValue(undefined);
+    mockAutorizar.mockResolvedValue({ autorizaciones: { autorizacion: { estado: 'AUTORIZADO' } } });
+
+    expect(await checkPendingAutorizaciones(50, 24)).toMatchObject({ autorizados: 1, timeouts: 0 });
+    expect(mockAutorizar).toHaveBeenCalledWith(clave);
+    for (const alias of ['claveAcceso', 'tenantId', 'emisorRuc', 'updatedAt']) {
+      expect(mockDb.queryAll.mock.calls[0][0]).toContain(`AS "${alias}"`);
+    }
+  });
+
   it('consulta autorización y actualiza si AUTORIZADO', async () => {
     const { checkPendingAutorizaciones } = await import('../src/services/sri-api/sri-polling-service');
     const recent = new Date(Date.now() - 60 * 60 * 1000);

@@ -174,3 +174,46 @@ describe('renderRidePdf', () => {
     expect(pdf.length).toBeGreaterThan(1000);
   });
 });
+
+describe('RIDE de liquidación, nota de débito y retención', () => {
+  const infoTributaria = { ambiente: '1', tipoEmision: '1', ruc: '1790000000001', razonSocial: 'EMPRESA DEMO', claveAcceso: '1'.repeat(49), estab: '001', ptoEmi: '001', secuencial: '000000001' };
+  const iva = { codigo: '2', codigoPorcentaje: '4', tarifa: '15', baseImponible: '10.00', valor: '1.50' };
+  const proveedor = { fechaEmision: '01/12/2026', razonSocialProveedor: 'PROVEEDOR DEMO', identificacionProveedor: '1700000001', tipoIdentificacionProveedor: '05', totalSinImpuestos: '10.00', totalDescuento: '0.00' };
+  const totales = { importeTotal: '11.50', totalConImpuestos: { totalImpuesto: iva } };
+  const debito = { fechaEmision: '01/12/2026', razonSocialComprador: 'CLIENTE DEMO', identificacionComprador: '1700000001', totalSinImpuestos: '10.00', valorTotal: '11.50' };
+  const motivos = { motivo: { razon: 'Interés por mora', valor: '10.00' } };
+  const sujeto = { fechaEmision: '01/12/2026', razonSocialSujetoRetenido: 'PROVEEDOR DEMO', identificacionSujetoRetenido: '1700000001001', periodoFiscal: '12/2026' };
+  const renta = { codigo: '1', codigoRetencion: '312', baseImponible: '100.00', porcentajeRetener: '1.75', valorRetenido: '1.75' };
+  const retIva = { codigo: '2', codigoRetencion: '1', baseImponible: '15.00', porcentajeRetener: '30', valorRetenido: '4.50' };
+  const numDocSustento = '001001000000123';
+
+  it.each([
+    ['dentro', { liquidacionCompra: { infoTributaria, infoLiquidacionCompra: { ...proveedor, ...totales } } }],
+    ['fuera', { liquidacionCompra: { infoTributaria, infoLiquidacionCompra: proveedor, ...totales } }],
+  ])('liquidación con los totales %s de la cabecera', (_, xml) => {
+    const data = extractRideDataFromParsed(xml);
+    expect(data).toMatchObject({ total: 11.5, totalImpuestos: 1.5, comprador: { razonSocial: 'PROVEEDOR DEMO', identificacion: '1700000001' } });
+    expect(JSON.parse(data.qrData).total).toBe('11.50');
+  });
+
+  it.each([
+    ['dentro', { notaDebito: { infoTributaria, infoNotaDebito: { ...debito, impuestos: { impuesto: iva } }, motivos } }],
+    ['fuera', { notaDebito: { infoTributaria, infoNotaDebito: debito, impuestos: { impuesto: iva }, motivos } }],
+  ])('nota de débito con los impuestos %s de la cabecera', async (_, xml) => {
+    const data = extractRideDataFromParsed(xml);
+    expect(data).toMatchObject({ total: 11.5, totalImpuestos: 1.5, motivos: [{ razon: 'Interés por mora', valor: 10 }] });
+    expect(buildRideTotales(data)).toContainEqual({ label: 'IVA 15%', value: expect.stringContaining('1') });
+  });
+
+  it.each([
+    ['2.0', { docsSustento: { docSustento: { numDocSustento, retenciones: { retencion: [renta, retIva] } } } }],
+    ['1.0', { impuestos: { impuesto: [{ ...renta, numDocSustento }, { ...retIva, numDocSustento }] } }],
+  ])('retención versión %s con sus valores retenidos', async (_, cuerpo) => {
+    const data = extractRideDataFromParsed({ comprobanteRetencion: { infoTributaria, infoCompRetencion: sujeto, ...cuerpo } });
+    expect(data.total).toBe(6.25);
+    expect(data.retenciones?.map((r) => [r.documento, r.impuesto, r.valor])).toEqual([['001-001-000000123', 'Renta', 1.75], ['001-001-000000123', 'IVA', 4.5]]);
+    expect(buildRideTotales(data)).toHaveLength(1);
+    const pdf = await renderRidePdf(data, DISENO_CLASICO);
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+});
