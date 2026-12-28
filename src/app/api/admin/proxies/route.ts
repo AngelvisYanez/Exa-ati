@@ -15,7 +15,25 @@ import { testearProxy, testearTodosLosProxies } from '@/services/scraping/proxy-
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+async function rechazarSiNoEsSuperadmin(req: Request): Promise<NextResponse | null> {
+  try {
+    const user = await verifyAuth(req);
+    if (user.rol === 'SUPERADMIN') return null;
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : '';
+    if (error instanceof URIError || message.startsWith('No autorizado')) {
+      return NextResponse.json({ success: false, error: 'No autorizado' }, { status: 401 });
+    }
+    if (!message.startsWith('Acceso denegado')) {
+      return NextResponse.json({ success: false, error: 'Error interno del servidor' }, { status: 500 });
+    }
+  }
+  return NextResponse.json({ success: false, error: 'Acceso denegado' }, { status: 403 });
+}
+
+export async function GET(req: Request) {
+  const rechazo = await rechazarSiNoEsSuperadmin(req);
+  if (rechazo) return rechazo;
   try {
     const proxies = await listAllProxies();
     const available = await countAvailable();
@@ -32,6 +50,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const rechazo = await rechazarSiNoEsSuperadmin(req);
+  if (rechazo) return rechazo;
   try {
     const body = await req.json();
     const { action } = body;

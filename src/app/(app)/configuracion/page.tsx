@@ -1403,7 +1403,7 @@ function ConfiguracionContent() {
             {/* TAB DESARROLLO */}
             {activeTab === "desarrollo" && (
               <section className="bg-white border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
-                <ProxyConfigPanel />
+                <ProxyConfigPanel gestionarPool={user?.rol === "SUPERADMIN"} />
               </section>
             )}
           </>
