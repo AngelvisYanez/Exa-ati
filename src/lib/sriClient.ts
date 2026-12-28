@@ -470,15 +470,19 @@ export const sriClient = {
   async chat(
     message: string,
     history: { role: 'user' | 'assistant'; content: string }[] = [],
-    opts?: { pathname?: string; proposalId?: string; decision?: 'confirm' | 'cancel'; action?: { name: string; args: Record<string, unknown> }; signal?: AbortSignal }
+    opts?: { pathname?: string; proposalId?: string; decision?: 'confirm' | 'cancel'; action?: { name: string; args: Record<string, unknown> }; documento?: { nombre: string; texto: string; truncado: boolean }; interpretar?: boolean; signal?: AbortSignal }
   ) {
     return request('/chat', {
       method: 'POST',
       signal: opts?.signal,
       body: JSON.stringify(opts?.proposalId
         ? { proposalId: opts.proposalId, decision: opts.decision }
-        : opts?.action ? { action: opts.action } : { message, history, pathname: opts?.pathname }),
+        : opts?.action ? { action: opts.action } : { message, history, pathname: opts?.pathname, documento: opts?.documento, interpretar: opts?.interpretar }),
     });
+  },
+
+  async readChatFile(nombre: string, contenido: string) {
+    return request('/chat/archivo', { method: 'POST', body: JSON.stringify({ nombre, contenido }) });
   },
 
   async getWhatsappStatus() {

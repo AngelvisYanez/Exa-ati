@@ -11,7 +11,9 @@ export type ChatMessage = {
 export type LlmProvider = 'gemini' | 'claude';
 
 type ChatTool = { name: string; description: string; parameters: Record<string, unknown> };
-type ToolOptions = { disableTools?: boolean; tools?: ChatTool[] };
+type ToolOptions = { disableTools?: boolean; tools?: ChatTool[]; amplia?: boolean };
+/** Con un documento adjunto hay más que leer y que responder. */
+const limites = (amplia?: boolean) => amplia ? { tokens: 6000, ms: 60_000 } : { tokens: 1200, ms: 25_000 };
 
 function getAnthropicKey(): string | undefined {
   return process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
@@ -860,7 +862,7 @@ async function callGemini(
         const body: Record<string, unknown> = {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
-          generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
+          generationConfig: { temperature: 0.4, maxOutputTokens: limites(options?.amplia).tokens },
         };
         if (!options?.disableTools && options?.tools?.length !== 0) {
           body.tools = options?.tools
@@ -872,7 +874,7 @@ async function callGemini(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(25_000),
+          signal: AbortSignal.timeout(limites(options?.amplia).ms),
         });
 
         if (!response.ok) {
@@ -937,7 +939,7 @@ async function callClaude(
 ): Promise<{ text: string; toolCall?: { name: string; args: any } | null }> {
   const payload: Record<string, unknown> = {
     model,
-    max_tokens: 1200,
+    max_tokens: limites(options?.amplia).tokens,
     system: systemPrompt,
     messages: [
       ...history.map((msg) => ({ role: msg.role, content: msg.content })),
@@ -956,7 +958,7 @@ async function callClaude(
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(limites(options?.amplia).ms),
   });
 
   if (!response.ok) {
@@ -1009,25 +1011,26 @@ function esquemaClaude(campos: Record<string, CampoImagen>): Record<string, unkn
   };
 }
 
-/** Extrae datos de una imagen con el proveedor de la empresa. Sin herramientas: el modelo no puede ejecutar nada. */
-export async function leerImagenComoJson({ tenantId, instrucciones, tipo, base64, campos }: {
-  tenantId: string; instrucciones: string; tipo: string; base64: string; campos: Record<string, CampoImagen>;
-}): Promise<unknown> {
+type Lectura = { tenantId: string; instrucciones: string; tipo: string; base64: string };
+
+/** Envía un archivo al proveedor de la empresa. Sin herramientas: el modelo no puede ejecutar nada. */
+async function consultarArchivo({ tenantId, instrucciones, tipo, base64, campos }: Lectura & { campos?: Record<string, CampoImagen> }): Promise<{ texto: string; completo: boolean }> {
+  const objeto = campos ? 'la foto' : 'el archivo';
   const { provider, model, geminiKey, claudeKey } = await resolveLlmForTenant(tenantId);
-  if (!provider) throw new CatalogoInvalido('Para leer fotos configura un proveedor en Configuración → Inteligencia IA.', 503);
+  if (!provider) throw new CatalogoInvalido(`Para leer ${campos ? 'fotos' : 'este archivo'} configura un proveedor en Configuración → Inteligencia IA.`, 503);
   const gemini = provider === 'gemini';
   const [url, headers, body] = gemini ? [
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     { 'x-goog-api-key': geminiKey! },
     { systemInstruction: { parts: [{ text: instrucciones }] },
       contents: [{ role: 'user', parts: [{ inlineData: { mimeType: tipo, data: base64 } }, { text: 'Transcribe este documento.' }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: MAX_TOKENS_IMAGEN, responseMimeType: 'application/json', responseSchema: esquemaGemini(campos) } },
+      generationConfig: { temperature: 0, maxOutputTokens: MAX_TOKENS_IMAGEN, ...(campos && { responseMimeType: 'application/json', responseSchema: esquemaGemini(campos) }) } },
   ] as const : [
     'https://api.anthropic.com/v1/messages',
     { 'x-api-key': claudeKey!, 'anthropic-version': '2023-06-01' },
     { model, max_tokens: MAX_TOKENS_IMAGEN, system: instrucciones,
-      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: tipo, data: base64 } }, { type: 'text', text: 'Transcribe este documento.' }] }],
-      output_config: { format: { type: 'json_schema', schema: esquemaClaude(campos) } } },
+      messages: [{ role: 'user', content: [{ type: tipo === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: tipo, data: base64 } }, { type: 'text', text: 'Transcribe este documento.' }] }],
+      ...(campos && { output_config: { format: { type: 'json_schema', schema: esquemaClaude(campos) } } }) },
   ] as const;
 
   let respuesta: Response;
@@ -1037,20 +1040,37 @@ export async function leerImagenComoJson({ tenantId, instrucciones, tipo, base64
     throw new CatalogoInvalido('El proveedor de IA no respondió a tiempo. Inténtalo de nuevo.', 504);
   }
   if (!respuesta.ok) {
-    console.error('[Leer imagen]', provider, model, respuesta.status);
+    console.error('[Leer archivo]', provider, model, tipo, respuesta.status);
     throw new CatalogoInvalido(respuesta.status === 429 ? 'El proveedor de IA está saturado o sin cupo. Inténtalo en unos minutos.'
-      : 'El proveedor de IA rechazó la foto. Revisa la clave y el modelo en Configuración → Inteligencia IA.', 502);
+      : respuesta.status === 400 && tipo === 'application/pdf' ? 'El proveedor de IA no pudo abrir el PDF. Comprueba que no tenga contraseña ni demasiadas páginas.'
+      : `El proveedor de IA rechazó ${objeto}. Revisa la clave y el modelo en Configuración → Inteligencia IA.`, 502);
   }
   const data = await respuesta.json();
   const fin = gemini ? data?.candidates?.[0]?.finishReason : data?.stop_reason;
   const partes: { text?: string; thought?: boolean; type?: string }[] = (gemini ? data?.candidates?.[0]?.content?.parts : data?.content) ?? [];
+  return {
+    texto: partes.filter((p) => (gemini ? !p.thought : p.type === 'text')).map((p) => p.text ?? '').join(''),
+    completo: fin === (gemini ? 'STOP' : 'end_turn'),
+  };
+}
+
+/** Extrae datos de una imagen con la forma indicada en `campos`. */
+export async function leerImagenComoJson(lectura: Lectura & { campos: Record<string, CampoImagen> }): Promise<unknown> {
+  const { texto, completo } = await consultarArchivo(lectura);
   // Una respuesta cortada perdería líneas de la factura: no se aprovecha.
-  if (fin === (gemini ? 'STOP' : 'end_turn')) {
+  if (completo) {
     try {
-      return JSON.parse(partes.filter((p) => (gemini ? !p.thought : p.type === 'text')).map((p) => p.text ?? '').join(''));
+      return JSON.parse(texto);
     } catch { /* cae al error común */ }
   }
   throw new CatalogoInvalido('No se pudo leer la foto completa. Prueba con otra más nítida o registra los datos a mano.', 422);
+}
+
+/** Pasa a texto un PDF o una imagen. Si la respuesta se corta, devuelve lo leído con `completo` en falso. */
+export async function transcribirArchivo(lectura: Lectura): Promise<{ texto: string; completo: boolean }> {
+  const leido = await consultarArchivo(lectura);
+  if (!leido.texto.trim()) throw new CatalogoInvalido('No se pudo leer el archivo. Prueba con una copia más nítida o con menos páginas.', 422);
+  return leido;
 }
 
 export async function testLlmConnection(provider: LlmProvider, apiKey: string, model: string) {
@@ -1068,6 +1088,8 @@ export async function generateChatResponse(params: {
   provider?: LlmProvider | null;
   disableTools?: boolean;
   tools?: ChatTool[];
+  /** Más tiempo y espacio de respuesta, para mensajes con un documento. */
+  amplia?: boolean;
 }): Promise<{ text: string; provider: LlmProvider; model: string; toolCall?: { name: string; args: any } | null }> {
   const resolved = await resolveLlmForTenant(params.tenantId);
   const provider = params.provider ?? resolved.provider;
@@ -1084,7 +1106,7 @@ export async function generateChatResponse(params: {
   }
 
   const model = resolved.model;
-  const callOpts = { disableTools: !!params.disableTools, tools: params.tools };
+  const callOpts = { disableTools: !!params.disableTools, tools: params.tools, amplia: params.amplia };
   const result =
     provider === 'gemini'
       ? await callGemini(params.systemPrompt, params.history, params.userMessage, apiKey, model, callOpts)

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUp, ArrowUpRight, Bot, Camera, Check, ChevronDown, Copy, ListChecks, MessageSquarePlus, RotateCcw, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Bot, Check, ChevronDown, Copy, FileText, ListChecks, MessageSquarePlus, Paperclip, RotateCcw, X } from 'lucide-react';
+import { FORMATOS_ARCHIVO, esImagen } from '@/lib/archivo-asistente';
 import { dejarFoto, type DestinoFoto } from '@/lib/foto-factura';
 import { moduleFromPath } from '@/lib/modules-catalog';
 import { downloadLink, moduleLink, type AssistantCapability } from '@/lib/assistant-results';
@@ -18,6 +19,10 @@ const publicSuggestions = ['¿Cuánto cuesta EXA ATI?', '¿Cómo creo una cuenta
 const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50';
 const quietButton = `${buttonClass} hover:bg-muted`;
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
+const threadTitle = (messages: { role: string; content: string; archivo?: string }[]) => {
+  const first = messages.find(({ role }) => role === 'user');
+  return (first?.archivo ?? first?.content)?.slice(0, 64) || 'Conversación nueva';
+};
 const linkClass = 'font-semibold text-brand-red underline';
 
 export function AssistantSurface({ onClose, initialQuestion }: { onClose?: () => void; initialQuestion?: string }) {
@@ -30,7 +35,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
   const { mode, messages, busy, proposal, error, providerIssue, company, pathname, capabilities, home } = assistant;
   const [draft, setDraft] = useState(initialQuestion ?? '');
   const [showActions, setShowActions] = useState(false);
-  const [foto, setFoto] = useState<File | null>(null);
+  const [archivo, setArchivo] = useState<File | null>(null);
   const router = useRouter();
   const end = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
@@ -42,14 +47,14 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
   const lastQuestionIndex = messages.findLastIndex(({ role }) => role === 'user');
 
   const destinosFoto = ([
-    { destino: 'gasto', accion: 'registrar_gasto', href: '/gastos', texto: 'Es un gasto' },
-    { destino: 'compra', accion: 'registrar_compra', href: '/inventario', texto: 'Es mercadería para vender' },
+    { destino: 'gasto', accion: 'registrar_gasto', href: '/gastos', texto: 'Registrar como gasto' },
+    { destino: 'compra', accion: 'registrar_compra', href: '/inventario', texto: 'Registrar como mercadería' },
   ] satisfies { destino: DestinoFoto; accion: string; href: string; texto: string }[]).filter(({ accion }) => capabilities.some(({ name }) => name === accion));
 
-  /** La foto no pasa por la conversación: se lee y se revisa en el formulario del módulo. */
+  /** Una factura en foto también puede ir directo al formulario del módulo, sin pasar por la conversación. */
   function registrarFoto(destino: DestinoFoto, href: string) {
-    dejarFoto({ archivo: foto!, destino });
-    setFoto(null);
+    dejarFoto({ archivo: archivo!, destino });
+    setArchivo(null);
     router.push(href);
     onClose?.();
   }
@@ -76,9 +81,18 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
 
   function submit(event: SyntheticEvent) {
     event.preventDefault();
-    if (!draft.trim() || busy) return;
-    void assistant.send(draft);
+    if (busy || (!draft.trim() && !archivo)) return;
+    if (archivo) void assistant.sendFile(draft, archivo);
+    else void assistant.send(draft);
     setDraft('');
+    setArchivo(null);
+  }
+
+  function adjuntar(event: ClipboardEvent | DragEvent, datos: DataTransfer) {
+    const nuevo = mode === 'operational' ? datos.files[0] : undefined;
+    if (!nuevo) return;
+    event.preventDefault();
+    setArchivo(nuevo);
   }
 
   /** En pantallas táctiles Enter baja de línea y se envía con el botón. */
@@ -107,7 +121,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
             <label className="sr-only" htmlFor={`${inputId}-history`}>Conversación</label>
             <div className="relative mr-auto w-full max-w-md min-w-0">
               <select id={`${inputId}-history`} className="min-h-11 w-full cursor-pointer appearance-none truncate rounded-lg bg-transparent pr-9 pl-3 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50" value={assistant.history.active} disabled={busy} onChange={(event) => assistant.selectConversation(event.target.value)}>
-                {assistant.history.threads.map((thread) => <option key={thread.id} value={thread.id}>{thread.messages.find(({ role }) => role === 'user')?.content.slice(0, 64) || 'Conversación nueva'}</option>)}
+                {assistant.history.threads.map((thread) => <option key={thread.id} value={thread.id}>{threadTitle(thread.messages)}</option>)}
               </select>
               <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-3.5 right-3 size-4 text-muted-foreground" />
             </div>
@@ -134,9 +148,10 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
               </div>
             </div>
           )}
-          {messages.map(({ role, content, href, results }, index) => role === 'user' ? (
+          {messages.map(({ role, content, archivo, href, results }, index) => role === 'user' ? (
             <div key={index} ref={index === lastQuestionIndex ? lastQuestion : undefined} className="ml-auto w-fit max-w-[85%] scroll-mt-4 rounded-2xl rounded-br-md bg-brand-red-subtle px-4 py-2.5">
               <span className="sr-only">Tú</span>
+              {archivo && <p className="mb-1 flex items-center gap-2 text-sm font-medium"><FileText aria-hidden="true" className="size-4 shrink-0 text-brand-red" /><span className="min-w-0 break-words">{archivo}</span></p>}
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{content}</p>
             </div>
           ) : (
@@ -165,7 +180,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           )}
           {busy && <p role="status" className="flex min-h-6 items-center gap-2 text-sm text-muted-foreground">
             <span aria-hidden="true" className="flex gap-1">{[0, 150, 300].map((delay) => <span key={delay} className="size-1.5 animate-[typing_1.2s_infinite] rounded-full bg-brand-red motion-reduce:animate-none" style={{ animationDelay: `${delay}ms` }} />)}</span>
-            Procesando tu solicitud…
+            {assistant.reading ? 'Leyendo el archivo…' : 'Procesando tu solicitud…'}
           </p>}
           {error ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm">
@@ -179,28 +194,37 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
 
       {canWrite && (
         <div className="shrink-0 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
-          <form className="mx-auto max-w-3xl rounded-2xl border border-brand-gray-300 bg-card shadow-sm transition-colors focus-within:border-brand-red focus-within:ring-1 focus-within:ring-brand-red" onSubmit={submit}>
-            {foto && (
-              <div role="group" aria-label="Foto elegida" className="border-b border-border px-4 py-3">
-                <p className="text-sm font-semibold">¿Qué compraste en esta factura?</p>
-                <p className="truncate text-xs text-muted-foreground">{foto.name}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {destinosFoto.map(({ destino, href, texto }) => <button type="button" key={destino} className={`${quietButton} border border-border`} onClick={() => registrarFoto(destino, href)}>{texto}</button>)}
-                  <button type="button" className={`${quietButton} text-muted-foreground`} onClick={() => setFoto(null)}>Quitar foto</button>
+          <form className="mx-auto max-w-3xl rounded-2xl border border-brand-gray-300 bg-card shadow-sm transition-colors focus-within:border-brand-red focus-within:ring-1 focus-within:ring-brand-red" onSubmit={submit} onDragOver={(event) => event.preventDefault()} onDrop={(event) => adjuntar(event, event.dataTransfer)}>
+            {archivo ? (
+              <div role="group" aria-label="Archivo elegido" className="border-b border-border px-4 py-1.5">
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText aria-hidden="true" className="size-4 shrink-0 text-brand-red" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{archivo.name}</span>
+                  <button type="button" aria-label="Quitar archivo" title="Quitar archivo" className={`${quietButton} -mr-2`} onClick={() => setArchivo(null)}><X aria-hidden="true" className="size-4" /></button>
                 </div>
+                {esImagen(archivo) && destinosFoto.length > 0 && <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm text-muted-foreground">Si es una factura:</span>
+                  {destinosFoto.map(({ destino, href, texto }) => <button type="button" key={destino} className={`${quietButton} border border-border`} onClick={() => registrarFoto(destino, href)}>{texto}</button>)}
+                </div>}
+              </div>
+            ) : assistant.documento && mode === 'operational' && (
+              <div className="flex items-center gap-2 border-b border-border px-4 text-sm text-muted-foreground">
+                <FileText aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">Usando {assistant.documento.nombre}</span>
+                <button type="button" aria-label="Dejar de usar el archivo" title="Dejar de usar el archivo" className={`${quietButton} -mr-2`} disabled={busy} onClick={assistant.dropDocument}><X aria-hidden="true" className="size-4" /></button>
               </div>
             )}
             <label className="sr-only" htmlFor={inputId}>Escribe tu consulta</label>
-            <textarea ref={composer} id={inputId} rows={1} maxLength={mode === 'public' ? 1000 : 3000} className="block max-h-40 min-h-11 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base outline-none [field-sizing:content] placeholder:text-brand-gray-500 md:text-sm" placeholder={mode === 'public' ? 'Escribe tu pregunta' : 'Pregunta o pide una operación'} value={draft} onKeyDown={handleKey} onChange={(event) => setDraft(event.target.value)} />
+            <textarea ref={composer} id={inputId} rows={1} maxLength={mode === 'public' ? 1000 : 3000} className="block max-h-40 min-h-11 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base outline-none [field-sizing:content] placeholder:text-brand-gray-500 md:text-sm" placeholder={mode === 'public' ? 'Escribe tu pregunta' : archivo ? 'Di qué hacer con el archivo, o envíalo así' : 'Pregunta o pide una operación'} value={draft} onKeyDown={handleKey} onPaste={(event) => adjuntar(event, event.clipboardData)} onChange={(event) => setDraft(event.target.value)} />
             <div className="flex items-center gap-1 px-1.5 pb-1.5">
-              {destinosFoto.length > 0 && (
+              {mode === 'operational' && (
                 <>
-                  <input id={`${inputId}-foto`} type="file" accept="image/*" className="peer sr-only" aria-label="Registrar una factura desde una foto" onChange={(event) => { setFoto(event.target.files?.[0] ?? null); event.target.value = ''; }} />
-                  <label htmlFor={`${inputId}-foto`} title="Registrar una factura desde una foto" className={`${quietButton} cursor-pointer font-medium text-muted-foreground hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-brand-red`}><Camera aria-hidden="true" className="size-4" />Foto de factura</label>
+                  <input id={`${inputId}-archivo`} type="file" accept={FORMATOS_ARCHIVO} className="peer sr-only" aria-label="Adjuntar Excel, CSV, Word, PDF o imagen" onChange={(event) => { setArchivo(event.target.files?.[0] ?? null); event.target.value = ''; composer.current?.focus(); }} />
+                  <label htmlFor={`${inputId}-archivo`} title="Excel, CSV, Word, PDF o imagen, hasta 6 MB" className={`${quietButton} cursor-pointer font-medium text-muted-foreground hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-brand-red`}><Paperclip aria-hidden="true" className="size-4" />Adjuntar</label>
                 </>
               )}
               <span className="ml-auto hidden px-2 text-xs text-muted-foreground sm:pointer-fine:inline">Enter para enviar</span>
-              <button type="submit" aria-label="Enviar consulta" title="Enviar" disabled={!draft.trim() || busy} className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-red text-white outline-none transition-colors hover:bg-brand-red-mid focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2 disabled:bg-muted disabled:text-brand-gray-500 sm:pointer-fine:ml-0"><ArrowUp aria-hidden="true" className="size-5" /></button>
+              <button type="submit" aria-label="Enviar consulta" title="Enviar" disabled={(!draft.trim() && !archivo) || busy} className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-red text-white outline-none transition-colors hover:bg-brand-red-mid focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2 disabled:bg-muted disabled:text-brand-gray-500 sm:pointer-fine:ml-0"><ArrowUp aria-hidden="true" className="size-5" /></button>
             </div>
           </form>
         </div>

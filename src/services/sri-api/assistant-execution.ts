@@ -93,7 +93,8 @@ export async function prepareAssistantAction(request: Request, access: Assistant
   }
   if (name === 'registrar_gasto') {
     details = [String(args.descripcion), `Total: $${Number(args.total).toFixed(2)}${args.iva ? ` (IVA $${Number(args.iva).toFixed(2)})` : ''}`, `Categoría: ${nombreCategoria(String(args.categoria))}`, `Pago: ${nombrePago(String(args.pagadoCon))}`,
-      ...describeArgs(Object.fromEntries(Object.entries(args).filter(([field]) => ['fecha', 'proveedor'].includes(field))))];
+      ...describeArgs(Object.fromEntries(Object.entries(args).filter(([field]) => ['fecha', 'proveedor'].includes(field)))),
+      ...(args.rucProveedor ? [`RUC del proveedor: ${args.rucProveedor}`] : []), ...(args.documento ? [`Documento: ${args.documento}`] : [])];
   }
   if (name === 'registrar_pago') {
     const table = args.tipoCuenta === 'PAGAR' ? 'cuentas_por_pagar' : 'cuentas_por_cobrar';

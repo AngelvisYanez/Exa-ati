@@ -1,3 +1,4 @@
+import { prepareAssistantAction } from '@/services/sri-api/assistant-execution';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -213,5 +214,12 @@ describe('con la migración', () => {
     const nombres = availableAssistantActions(access).map(([name]) => name);
     expect(nombres).toEqual(expect.arrayContaining(['registrar_gasto', 'registrar_compra']));
     expect(nombres.filter((nombre) => nombre.includes('link'))).toEqual([]);
+  });
+
+  it('muestra el número y el RUC de la factura antes de confirmar un gasto del asistente', async () => {
+    const access: AssistantAccess = { userId: 'ana', email: 'ana@example.test', tenantId: T1, company: 'Uno', modules: new Set(['cuentas-por-pagar']), sessionVersion: 'v' };
+    const { details, payload } = await prepareAssistantAction(new Request('http://localhost'), access, 'registrar_gasto', { descripcion: 'Focos', categoria: 'OTROS', total: 23, pagadoCon: 'TRANSFERENCIA', documento: '002-001-000000781', rucProveedor: '1793333333001' });
+    expect(details).toEqual(expect.arrayContaining(['RUC del proveedor: 1793333333001', 'Documento: 002-001-000000781']));
+    expect(payload).toMatchObject({ documento: '002-001-000000781', rucProveedor: '1793333333001' });
   });
 });

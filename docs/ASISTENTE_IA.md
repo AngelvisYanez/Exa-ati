@@ -48,11 +48,19 @@ Requiere la migración `027_caja_gastos_cotizaciones` (o su versión `_mysql`), 
 
 Con gastos registrados y el módulo Cuentas por Pagar, `consultar_ganancia` agrega la ganancia neta estimada: la bruta menos los gastos sin IVA, antes del impuesto a la renta. Sin gastos registrados lo dice y no calcula la neta.
 
+## Archivos adjuntos
+
+**Adjuntar** acepta Excel (`.xlsx`), CSV, Word (`.docx`), PDF, texto e imágenes de hasta 6 MB; también se pueden arrastrar o pegar. Los formatos antiguos (`.xls`, `.doc`) y los archivos con contraseña se rechazan con una explicación.
+
+`POST /api/chat/archivo` convierte el archivo en texto (hasta 30 000 caracteres) y no lo guarda. Excel, CSV y Word se leen en el servidor; los PDF y las imágenes los transcribe el proveedor de IA de la empresa. En todos los casos el texto se envía a ese proveedor para responder. En las tablas, el número de filas y las sumas se calculan con todas las filas, aunque el modelo solo reciba las primeras.
+
+Un archivo sin instrucciones se interpreta sin herramientas: el asistente explica qué es, propone acciones y espera. Los cambios siguen necesitando confirmación, con un máximo de cuatro operaciones por solicitud: no es una importación masiva. El texto queda en la sesión del navegador y acompaña a las preguntas siguientes hasta quitarlo o empezar otra conversación.
+
 ## Facturas por foto
 
 Requiere la migración `028_compras_foto` (o su versión `_mysql`), posterior a la 026 y la 027, aditiva y con rollback. Sin ella, las compras desde XML y los gastos funcionan igual.
 
-**Foto.** Sirve para facturas y notas de venta sin XML. El botón de cámara del asistente pregunta si es un gasto o mercadería y abre el formulario del módulo con los datos leídos; también está en **Gastos** y en **Inventario → Registrar compra**. La foto se reduce en el navegador, se envía al proveedor de IA configurado (Gemini o Claude) y ATI no la guarda. Nada se registra hasta que el usuario revisa y confirma. El chat no recibe imágenes.
+**Foto.** Sirve para facturas y notas de venta sin XML. Al adjuntar una imagen, el asistente también permite registrarla como gasto o mercadería, y abre el formulario del módulo con los datos leídos; también está en **Gastos** y en **Inventario → Registrar compra**. La foto se reduce en el navegador, se envía al proveedor de IA configurado (Gemini o Claude) y ATI no la guarda. Nada se registra hasta que el usuario revisa y confirma. El chat no recibe imágenes.
 
 El RUC del proveedor y el número identifican el documento. Con ellos se evita registrar dos veces la misma factura, también cuando el XML llega después. Si el XML ya está, se usa ese. Las líneas de una compra deben sumar el total sin IVA.
 

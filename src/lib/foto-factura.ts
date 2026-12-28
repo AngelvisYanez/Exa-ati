@@ -4,7 +4,7 @@ import { apiFetch } from "./apiFetch";
 const LADO_MAX = 2000;
 
 /** Reduce la foto en el navegador: pesa menos y pierde la ubicación y demás datos de la cámara. */
-async function reducir(archivo: File): Promise<string> {
+export async function reducir(archivo: File): Promise<string> {
   const imagen = await createImageBitmap(archivo).catch(() => { throw new Error("No se pudo abrir la foto. Usa una imagen JPG, PNG o WebP."); });
   const escala = Math.min(1, LADO_MAX / Math.max(imagen.width, imagen.height));
   const lienzo = document.createElement("canvas");
