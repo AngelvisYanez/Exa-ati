@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseEnv, validateEnv, healthy, healthyHttp, withLock, activationTransaction, createDeployer, main, isAuthorizedRepo, AUTHORIZED_REPOS, artifactHash, validateBuildMemory, cleanBuildCaches, retainProductionHistory } from './deploy.mjs';
+import { parseEnv, validateEnv, healthy, healthyHttp, withLock, activationTransaction, createDeployer, main, isAuthorizedRepo, AUTHORIZED_REPOS, artifactHash, publicBuildEnv, validateImportedArtifact, validateBuildMemory, cleanBuildCaches, retainProductionHistory } from './deploy.mjs';
 const sha = 'a'.repeat(40);
 const testDB = { DATABASE_URL: 'postgresql://user:pass@test-pooler.neon.tech/db', DIRECT_DATABASE_URL: 'postgresql://user:pass@test.neon.tech/db' };
 function production() {
@@ -156,6 +156,35 @@ test('artifactHash covers runtime trees and ignores build intermediates', () => 
     fs.writeFileSync(path.join(dir, '.next', 'standalone', 'server.js'), 'console.log("changed")');
     assert.notEqual(artifactHash(dir), first);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('external artifact must match the target SHA, Node, public settings, lockfile and runtime', () => {
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'exa-import-'));
+  try {
+    const dir = path.join(staging, 'release');
+    fs.mkdirSync(dir);
+    for (const name of ['standalone', 'static']) fs.mkdirSync(path.join(staging, '.next', name), { recursive: true });
+    fs.writeFileSync(path.join(staging, '.next', 'BUILD_ID'), 'build-1');
+    fs.writeFileSync(path.join(staging, '.next', 'standalone', 'server.js'), 'server');
+    fs.writeFileSync(path.join(staging, 'package-lock.json'), '{}');
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), '{}');
+    const values = production();
+    const source = { sha, nodeVersion: process.version, arch: process.arch, platform: process.platform, publicEnv: publicBuildEnv(values), artifactHash: artifactHash(staging) };
+    const validate = (actual = source) => {
+      fs.writeFileSync(path.join(staging, 'external-build.json'), JSON.stringify(actual));
+      return validateImportedArtifact(staging, dir, { sha, values, nodeVersion: process.version });
+    };
+    assert.deepEqual(source.publicEnv, { NEXT_PUBLIC_APP_URL: values.NEXT_PUBLIC_APP_URL });
+    assert.equal(validate(), source.artifactHash);
+    assert.throws(() => validate({ ...source, sha: 'b'.repeat(40) }), /incompatibles/);
+    assert.throws(() => validate({ ...source, nodeVersion: 'v0.0.0' }), /incompatibles/);
+    assert.throws(() => validate({ ...source, publicEnv: { NEXT_PUBLIC_APP_URL: 'https://wrong.test' } }), /Variables públicas/);
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), '{"changed":true}');
+    assert.throws(() => validate(), /Lockfile/);
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), '{}');
+    fs.writeFileSync(path.join(staging, '.next', 'standalone', 'server.js'), 'different server');
+    assert.throws(() => validate(), /Huella/);
+  } finally { fs.rmSync(staging, { recursive: true, force: true }); }
 });
 test('artifactHash rejects missing runtime trees', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exa-art-miss-'));

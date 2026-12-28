@@ -97,6 +97,14 @@ node scripts/deploy/deploy.mjs activate --mode production --sha <sha> --approval
 node scripts/deploy/deploy.mjs status --mode production --sha <sha>
 ```
 
+Si se compila fuera de Plesk, usar un clon limpio del mismo SHA en Linux compatible con el host, la misma versión de Node y las mismas variables `NEXT_PUBLIC_*`. Ejecutar `npm ci --include=dev` y `npm run build`. Copiar `public` y `.next/static` al servidor standalone. Registrar `external-build.json` con `sha`, `nodeVersion`, `platform`, `arch`, `publicEnv` y `artifactHash` (funciones `publicBuildEnv` y `artifactHash` de `deploy.mjs`). Mantener el build aislado de los datos y secretos de producción.
+
+Transferir por un canal autorizado y comparar la suma del archivo antes de extraer. Preparar `/opt/exa-ati/private/artifact-<sha>` con permisos 700 para el operador. Incluir solo `external-build.json`, `package-lock.json` y `.next/{BUILD_ID,standalone,static}`. Preparar `.next` con los permisos y propietario de ejecución de `exaati`. El importador compara el artefacto con el clon publicado y la configuración de destino y genera el manifiesto bajo bloqueo. Después se aplican las mismas comprobaciones de respaldo y activación.
+
+```sh
+node scripts/deploy/deploy.mjs import-build --mode production --sha <sha>
+```
+
 build es síncrono: para ejecutarlo en segundo plano usar una sesión del operador con log protegido y conservar el código real. No anuncia éxito antes de terminar. Rechaza una release activa, artefactos previos o un manifiesto existente; un fallo requiere investigar y preparar una release limpia durante una intervención controlada, no recompilar a ciegas. El manifiesto protegido guarda SHA, modo, huellas de configuración y artefacto (runtime), modo de deps (`reuse`|`npm-ci`) y versión Node. Emite marcas de tiempo de progreso (deps, next-build, artifact-hash) hacia la salida del proceso para seguimiento en CI. No editarlo para superar una validación. Cambiar configuración después del build invalida su evidencia.
 
 ### Retención de despliegue
