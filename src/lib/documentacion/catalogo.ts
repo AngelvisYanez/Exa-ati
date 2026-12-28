@@ -165,7 +165,7 @@ export const guides: readonly Guide[] = [
   {
     slug: "cuentas-por-cobrar-y-pagar", group: finance, title: "Cuentas por cobrar y por pagar",
     summary: "Controla vencimientos, saldos, cobros y pagos a proveedores.",
-    keywords: "link de cobro PayPhone tarjeta cartera CxC CxP aging morosidad abono vencido deuda saldo historial forma pago",
+    keywords: "link de cobro BENDO tarjeta cartera CxC CxP aging morosidad abono vencido deuda saldo historial forma pago",
     links: [
       { href: "/cuentas-por-cobrar", label: "Abrir Cuentas por Cobrar", module: "cuentas-por-cobrar", roles: admins },
       { href: "/cuentas-por-pagar", label: "Abrir Cuentas por Pagar", module: "cuentas-por-pagar", roles: admins },
@@ -173,7 +173,7 @@ export const guides: readonly Guide[] = [
     sections: [
       { id: "vencimientos", title: "Consultar saldos y vencimientos", body: "Usa Cuentas por Cobrar para saldos de clientes y Cuentas por Pagar para saldos de proveedores. Consulta los vencimientos por cuenta y el resumen por antigüedad. Una factura a crédito puede originar una cuenta por cobrar desde el flujo de emisión." },
       { id: "registrar-abono", title: "Registrar un cobro, pago o abono", body: "Localiza primero la cuenta y verifica el tercero y el saldo. El registro actualiza el saldo de la cuenta seleccionada.", steps: ["Abre la cuenta correspondiente y elige la acción para registrar el cobro o pago.", "Ingresa importe, fecha, método y referencia cuando corresponda.", "Verifica el nuevo saldo y el historial antes de registrar otro movimiento."] },
-      { id: "link-cobro", title: "Cobrar con un link", body: "Tu cliente paga con tarjeta y el dinero entra a la cuenta de PayPhone de tu empresa. Un administrador la conecta la primera vez.", steps: ["En Cuentas por Cobrar pulsa el icono de link junto a la cuenta.", "Revisa el monto y la vigencia y pulsa Crear link.", "Cópialo o envíalo por WhatsApp. Al pagarse, el cobro se registra solo.", "Si un pago queda por verificar, pulsa Verificar en PayPhone antes de pedir otro."] },
+      { id: "link-cobro", title: "Cobrar con un link", body: "Tu cliente paga con tarjeta y el dinero entra a la cuenta BENDO de tu empresa. Un administrador la conecta la primera vez.", steps: ["En Cuentas por Cobrar pulsa el icono de link junto a la cuenta.", "Revisa el monto y la vigencia y pulsa Crear link.", "Cópialo o envíalo por WhatsApp. Al pagarse, el cobro se registra solo.", "Si un pago queda por verificar, pulsa Verificar en BENDO antes de pedir otro."] },
     ],
   },
   {

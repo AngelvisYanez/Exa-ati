@@ -7,14 +7,15 @@ const state = vi.hoisted(() => {
   process.env.ENCRYPTION_KEY = 'clave-de-prueba-de-32-caracteres!';
   process.env.ENCRYPTION_SALT = 'sal-de-prueba';
   process.env.NEXT_PUBLIC_APP_URL = 'https://ati.test';
-  delete process.env.PAYPHONE_APP_URL;
   // Las de la plataforma existen: nunca deben usarse para cobrar a clientes de una empresa.
-  process.env.PAYPHONE_TOKEN = 'token-de-la-plataforma';
-  process.env.PAYPHONE_STORE_ID = 'tienda-plataforma';
+  process.env.BENDO_CLIENT_ID = 'plataforma';
+  process.env.BENDO_CLIENT_SECRET = 'secreto-plataforma';
+  process.env.BENDO_WEBHOOK_SECRET = 'w'.repeat(48);
+  process.env.BENDO_ENV = 'staging';
   return {
     pg: undefined as unknown as { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>; transaction: (cb: (tx: unknown) => Promise<unknown>) => Promise<unknown> },
     llm: { provider: 'claude' as string | null, model: 'modelo', geminiKey: 'g', claudeKey: 'c' },
-    preparar: vi.fn(), confirmar: vi.fn(), usuario: { sub: 'ana', tenantId: '', rol: 'USER' },
+    usuario: { sub: 'ana', tenantId: '', rol: 'USER' },
   };
 });
 vi.mock('@/services/sri-api/db', () => {
@@ -25,7 +26,6 @@ vi.mock('@/services/sri-api/db', () => {
 });
 vi.mock('@/services/sri-api/comprobante-xml-resolver', () => ({ resolveComprobanteXml: async () => null }));
 vi.mock('@/services/sri-api/tenant-llm-config', () => ({ getTenantLlmConfig: async () => state.llm.provider && { provider: state.llm.provider, model: state.llm.model, geminiKey: state.llm.geminiKey, claudeKey: state.llm.claudeKey } }));
-vi.mock('@/services/billing/payphone', async (original) => ({ ...await original<object>(), prepararPagoCon: state.preparar, confirmarPagoCon: state.confirmar }));
 vi.mock('@/services/sri-api/auth-helper', () => ({ verifyAuth: async () => state.usuario, requireTenantId: () => state.usuario.tenantId }));
 vi.mock('@/services/sri-api/rbac', () => ({ requireModule: async () => undefined, forbiddenResponse: (message: string) => Response.json({ message }, { status: 403 }) }));
 
@@ -42,7 +42,7 @@ import { availableAssistantActions } from '@/services/sri-api/assistant-catalog'
 import { executeAssistantAction, prepareAssistantAction } from '@/services/sri-api/assistant-execution';
 import { DELETE as quitar, GET as verPasarela, PUT as conectar } from '@/app/api/cuentas-por-cobrar/pasarela/route';
 import { POST as pagar } from '@/app/api/pagos/[token]/route';
-import { GET as respuesta } from '@/app/api/pagos/respuesta/route';
+import { POST as aviso } from '@/app/api/pagos/aviso/[aviso]/route';
 import { hoyEcuador } from '@/services/sri-api/assistant-insights';
 import { illustrateResult } from '@/services/sri-api/assistant-results';
 import { claveAccesoService } from '@/services/sri-api/clave-acceso';
@@ -51,7 +51,7 @@ import { registrarPagoCobrar } from '@/services/sri-api/cuentas';
 import { claveFoto, normalizarNumero } from '@/services/sri-api/documento-foto';
 import { leerFacturaFoto, tipoImagen } from '@/services/sri-api/factura-foto';
 import { anularGasto, facturasParaGasto, registrarGasto } from '@/services/sri-api/gastos';
-import { anularLink, crearLink, descartarDuda, guardarPasarela, iniciarPago, listarLinks, obtenerPasarela, recibirRespuesta, verLinkPublico, verificarLink } from '@/services/sri-api/links-cobro';
+import { anularLink, crearLink, descartarDuda, guardarPasarela, iniciarPago, listarLinks, obtenerPasarela, quitarPasarela, recibirAviso, verLinkPublico, verificarLink } from '@/services/sri-api/links-cobro';
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [T1, T2, EMISOR, COLA, CUENTA, AJENA] = [1, 2, 3, 4, 5, 6].map(uid);
@@ -74,7 +74,8 @@ const compra = (body: Record<string, unknown> = {}) => registrarCompraFoto(T1, R
 const gasto = (body: Record<string, unknown> = {}) => registrarGasto(T1, 'ana', { descripcion: 'Luz', categoria: 'SERVICIOS_BASICOS', total: 23, iva: 3, pagadoCon: 'TRANSFERENCIA', rucProveedor: PROVEEDOR, documento: NUMERO, ...body }, async () => RUC);
 
 beforeAll(async () => {
-  state.pg = new PGlite() as unknown as typeof state.pg;
+  // PGlite escribe TIMESTAMP en UTC y lo lee en hora local; pg y Neon usan la misma zona en ambos sentidos.
+  state.pg = new PGlite({ parsers: { 1114: (valor: string) => new Date(`${valor.replace(' ', 'T')}Z`) } }) as unknown as typeof state.pg;
   await correr(['001_init_postgres', '003_add_cuentas_por_cobrar_pagar', '003_asientos_inventario', '017_catalogo_productos', '026_compras_costos', '027_caja_gastos_cotizaciones']);
 }, 60_000);
 afterAll(() => (state.pg as unknown as PGlite).close());
@@ -94,7 +95,6 @@ it('sin la migración avisa, y se aplica, revierte y repite sin error', async ()
 
 describe('con la migración', () => {
   beforeEach(async () => {
-    state.preparar.mockReset(); state.confirmar.mockReset();
     state.llm.provider = 'claude';
     state.usuario = { sub: 'ana', tenantId: T1, rol: 'ADMIN' };
     await exec(`TRUNCATE tenants CASCADE; TRUNCATE cuentas_por_cobrar; TRUNCATE pagos_cuentas;
@@ -225,104 +225,193 @@ describe('con la migración', () => {
   });
 
   describe('link de cobro', () => {
-    const conectada = () => guardarPasarela(T1, 'ana', { storeId: 'tienda-uno', token: 'token-de-la-empresa-uno' });
+    type Orden = { cliente: string; total: number; payments: Record<string, unknown>[]; cuerpo: Record<string, unknown> };
+    let ordenes: Orden[], caido: boolean, antesDeCrear: () => Promise<unknown>, alConsultar: () => Promise<unknown>;
+    /** Geopagos simulado a nivel de red: pasa por el cliente BENDO real. */
+    const geopagos = async (entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (caido) throw new Error('timeout');
+      const url = String(entrada);
+      if (url.includes('openid-connect')) {
+        const form = new URLSearchParams(String(init?.body));
+        return form.get('client_secret') === 'malo' ? Response.json({ error: 'invalid_client' }, { status: 401 }) : Response.json({ access_token: form.get('client_id') });
+      }
+      const cliente = String((init?.headers as Record<string, string>).Authorization).slice(7);
+      if (url.endsWith('/points-of-sale')) return Response.json({ data: [{ uuid: `pos-${cliente}` }] });
+      if (init?.method === 'POST') {
+        await antesDeCrear();
+        const cuerpo = JSON.parse(String(init.body));
+        ordenes.push({ cliente, cuerpo, total: cuerpo.items[0].unit_price, payments: [] });
+        return Response.json({ data: { id: `L${ordenes.length}`, total_amount: cuerpo.items[0].unit_price, transaction_data: { checkout_url: `https://bendo.test/L${ordenes.length}` } } });
+      }
+      await alConsultar();
+      const orden = ordenes[Number(url.split('/L')[1]) - 1];
+      return Response.json({ data: { total_amount: orden.total, payments: orden.payments } });
+    };
+    const pagado = (n = 0) => { ordenes[n].payments.push({ id: `T${n + 1}`, status: 'APPROVED', authorization_code: 'A1' }); };
+    const codigo = (n = 0) => String(ordenes[n].cuerpo.webhook_url).split('/').pop()!;
+    const avisar = (valor: string, event = 'TransactionCompleted') => aviso(new Request('https://ati.test/x', { method: 'POST', body: JSON.stringify({ event }) }), { params: Promise.resolve({ aviso: valor }) });
+    const conectada = (clientId = 'empresa-uno', clientSecret = 'secreto-uno') => guardarPasarela(T1, 'ana', { clientId, clientSecret });
     const crear = async (body = {}) => { const l = await crearLink(T1, 'ana', CUENTA, body); return { ...l, token: l.url.split('/').pop()! }; };
-    const abrir = async (token: string) => { await iniciarPago(token); return state.preparar.mock.calls.at(-1)![1].clientTransactionId as string; };
-    const aprobado = (extra = {}) => async (_c: unknown, { id, clientTxId }: { id: number; clientTxId: string }) => ({ statusCode: 3, transactionStatus: 'Approved', clientTransactionId: clientTxId, transactionId: id, authorizationCode: 'A1', amount: 5000, raw: null, ...extra });
+    const envejecer = (minutos: number) => state.pg.query(`UPDATE cobro_intentos SET vence_en = vence_en - INTERVAL '${minutos} minutes', created_at = created_at - INTERVAL '${minutos} minutes'`);
     const saldo = async () => Number((await uno<{ s: string }>('SELECT saldo_pendiente AS s FROM cuentas_por_cobrar WHERE id = $1', [CUENTA])).s);
     const pagos = async () => Number((await uno<{ n: string }>('SELECT COUNT(*) AS n FROM pagos_cuentas')).n);
-    beforeEach(() => { state.preparar.mockResolvedValue({ payWithCard: 'https://pay.payphone.test/x', paymentId: 1 }); state.confirmar.mockImplementation(aprobado()); vi.spyOn(console, 'error').mockImplementation(() => undefined); });
+    beforeEach(() => {
+      ordenes = []; caido = false; antesDeCrear = async () => undefined; alConsultar = async () => undefined;
+      vi.stubGlobal('fetch', geopagos);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
 
     it('sin cuenta propia no cobra, aunque existan las credenciales de la plataforma', async () => {
-      await expect(crear()).rejects.toThrow('Conecta la cuenta');
+      await expect(crear()).rejects.toThrow('Conecta la cuenta BENDO');
       await conectada();
       const { token } = await crear();
-      await state.pg.query('DELETE FROM pasarela_cobro');
+      await quitarPasarela(T1);
       await expect(iniciarPago(token)).rejects.toMatchObject({ status: 409 });
-      expect(state.preparar).not.toHaveBeenCalled();
+      expect(ordenes).toEqual([]);
     });
-    it('cifra el token, no lo devuelve y solo un administrador lo cambia', async () => {
-      const cuerpo = () => new Request('https://ati.test/x', { method: 'PUT', body: JSON.stringify({ storeId: 'tienda-uno', token: 'token-de-la-empresa-uno' }) });
+    it('comprueba y cifra las credenciales, no devuelve el secreto y solo un administrador las cambia', async () => {
+      const cuerpo = (clientSecret: string) => new Request('https://ati.test/x', { method: 'PUT', body: JSON.stringify({ clientId: 'empresa-uno', clientSecret }) });
       state.usuario.rol = 'USER';
-      expect((await conectar(cuerpo())).status).toBe(403);
-      expect((await quitar(cuerpo())).status).toBe(403);
+      expect((await conectar(cuerpo('secreto-uno'))).status).toBe(403);
+      expect((await quitar(cuerpo(''))).status).toBe(403);
       state.usuario.rol = 'ADMIN';
-      expect((await conectar(cuerpo())).status).toBe(200);
-      expect((await uno<{ t: string }>('SELECT token_cifrado AS t FROM pasarela_cobro')).t).toMatch(/^gcm:/);
-      expect(await (await verPasarela(cuerpo())).json()).toEqual({ data: { configurada: true, storeId: 'tienda-uno', puedeEditar: true } });
+      expect((await conectar(cuerpo('malo'))).status).toBe(422);
+      expect((await obtenerPasarela(T1)).configurada).toBe(false);
+      expect((await conectar(cuerpo('secreto-uno'))).status).toBe(200);
+      expect((await uno<{ s: string }>('SELECT secreto_cifrado AS s FROM pasarela_cobro')).s).toMatch(/^gcm:/);
+      expect(await (await verPasarela(cuerpo(''))).json()).toEqual({ data: { configurada: true, clientId: 'empresa-uno', pruebas: true, puedeEditar: true } });
     });
-    it('cobra en la cuenta de la empresa, registra el pago una sola vez y cierra el link', async () => {
+    it('cobra en la cuenta de la empresa y registra el pago una sola vez', async () => {
       await conectada();
       const { token, url } = await crear();
       expect(url).toBe(`https://ati.test/pagar/${token}`);
-      expect(await verLinkPublico(token)).toEqual({ empresa: 'Uno', documento: '001-001-000000009', monto: 50, estado: 'DISPONIBLE' });
-      const tx = await abrir(token);
-      expect(state.preparar.mock.calls[0][0]).toMatchObject({ token: 'token-de-la-empresa-uno', storeId: 'tienda-uno' });
-      expect(state.preparar.mock.calls[0][1]).toMatchObject({ amountCents: 5000, amountWithoutTax: 5000, responseUrl: 'https://ati.test/api/pagos/respuesta' });
-      expect(await Promise.all([recibirRespuesta(77, tx), recibirRespuesta(77, tx)])).toEqual([token, token]);
-      await recibirRespuesta(77, tx);
-      expect(state.confirmar).toHaveBeenCalledTimes(1);
+      expect(await verLinkPublico(token)).toEqual({ empresa: 'Uno', documento: '001-001-000000009', monto: 50, estado: 'DISPONIBLE', pruebas: true });
+      expect(ordenes).toEqual([]);
+      expect(await iniciarPago(token)).toBe('https://bendo.test/L1');
+      expect(ordenes[0]).toMatchObject({ cliente: 'empresa-uno', cuerpo: { items: [{ unit_price: 50, quantity: 1 }], point_of_sale: 'pos-empresa-uno', expires_in_minutes: 30, successful_payment_quantity_limit: 1 } });
+      expect(ordenes[0].cuerpo.webhook_url).toMatch(/^https:\/\/ati\.test\/api\/pagos\/aviso\/[0-9a-f]{48}$/);
+      expect((await verLinkPublico(token))?.estado).toBe('ABIERTO');
+      // Un aviso falso o adelantado no registra nada y pide reintento.
+      expect((await avisar(codigo())).status).toBe(503);
+      expect((await avisar('a'.repeat(48))).status).toBe(404);
+      expect(await pagos()).toBe(0);
+      pagado();
+      expect((await Promise.all([avisar(codigo()), avisar(codigo()), verLinkPublico(token)])).slice(0, 2).map((r) => (r as Response).status)).toEqual([200, 200]);
+      expect((await avisar(codigo())).status).toBe(200);
       expect([await saldo(), await pagos()]).toEqual([0, 1]);
-      expect(await uno('SELECT metodo_pago, referencia FROM pagos_cuentas')).toEqual({ metodo_pago: 'PAYPHONE', referencia: '77' });
+      expect(await uno('SELECT metodo_pago, referencia FROM pagos_cuentas')).toEqual({ metodo_pago: 'BENDO', referencia: 'T1' });
       expect((await verLinkPublico(token))?.estado).toBe('PAGADO');
       await expect(anularLink(T1, (await listarLinks(T1, CUENTA))[0].id)).rejects.toMatchObject({ status: 409 });
     });
-    it('no confirma si el link se anuló o la cuenta se pagó mientras el cliente escribía su tarjeta', async () => {
-      await conectada();
-      const a = await crear(); const txA = await abrir(a.token);
-      await anularLink(T1, a.id);
-      await recibirRespuesta(1, txA);
-      const b = await crear(); const txB = await abrir(b.token);
-      await registrarPagoCobrar(T1, CUENTA, { fecha: hoy, monto: 10 });
-      await recibirRespuesta(2, txB);
-      expect(state.confirmar).not.toHaveBeenCalled();
-      expect([await saldo(), await pagos()]).toEqual([40, 1]);
-      expect((await verLinkPublico(b.token))?.estado).toBe('NO_DISPONIBLE');
-    });
-    it('dos clientes con el mismo link: solo se confirma un pago', async () => {
+    it('dos clics abren una sola página de pago', async () => {
       await conectada();
       const { token } = await crear();
-      const [t1, t2] = [await abrir(token), await abrir(token)];
-      await Promise.all([recibirRespuesta(1, t1), recibirRespuesta(2, t2)]);
-      expect(state.confirmar).toHaveBeenCalledTimes(1);
+      const clics = await Promise.allSettled([iniciarPago(token), iniciarPago(token)]);
+      expect(clics.some(({ status }) => status === 'fulfilled')).toBe(true);
+      expect(await iniciarPago(token)).toBe('https://bendo.test/L1');
+      expect(ordenes).toHaveLength(1);
+    });
+    it('sin aviso, el pago se registra al abrir el panel de la empresa', async () => {
+      await conectada();
+      const { token } = await crear();
+      await iniciarPago(token);
+      expect((await listarLinks(T1, CUENTA))[0].abiertoHasta).not.toBeNull();
+      pagado();
+      expect((await listarLinks(T1, CUENTA))[0]).toMatchObject({ estado: 'PAGADO', abiertoHasta: null });
+      expect(await saldo()).toBe(0);
+    });
+    it('con la página abierta no se crea otro link; al vencer sin pago, sí', async () => {
+      await conectada();
+      const { token } = await crear();
+      await iniciarPago(token);
+      await expect(crear()).rejects.toThrow('tiene abierta la página de pago');
+      await expect(conectada('otra-empresa')).rejects.toMatchObject({ status: 409 });
+      await conectada('empresa-uno', 'secreto-renovado');
+      await envejecer(31);
+      await expect(iniciarPago(token)).rejects.toMatchObject({ status: 429 });
+      await envejecer(5);
+      expect(await iniciarPago(token)).toBe('https://bendo.test/L2');
+      await envejecer(40);
+      await crear();
+      // Un pago que llega tarde al primer intento tampoco se pierde.
+      pagado(0);
+      expect((await avisar(codigo(0))).status).toBe(200);
       expect([await saldo(), await pagos()]).toEqual([0, 1]);
     });
-    it('si PayPhone no responde queda por verificar, bloquea otro pago y luego se resuelve', async () => {
+    it('un link anulado con la página abierta avisa y registra el pago si llega', async () => {
       await conectada();
       const { token, id } = await crear();
-      const tx = await abrir(token);
-      state.confirmar.mockRejectedValueOnce(new Error('timeout'));
-      await recibirRespuesta(9, tx);
-      expect((await verLinkPublico(token))?.estado).toBe('VERIFICANDO');
-      expect((await listarLinks(T1, CUENTA))[0].porVerificar).toContain('No sabemos si cobró');
+      expect(await anularLink(T1, (await crear()).id)).toBeNull();
       await expect(iniciarPago(token)).rejects.toMatchObject({ status: 409 });
-      await expect(crear()).rejects.toThrow('por verificar');
-      await expect(conectada()).rejects.toMatchObject({ status: 409 });
-      await expect(verificarLink(T2, id)).rejects.toMatchObject({ status: 409 });
-      expect((await verificarLink(T1, id)).estado).toBe('PAGADO');
-      expect(state.confirmar).toHaveBeenLastCalledWith(expect.anything(), { id: 9, clientTxId: tx });
+      const otro = await crear();
+      expect(id).not.toBe(otro.id);
+      await iniciarPago(otro.token);
+      expect(await anularLink(T1, otro.id)).toContain('puede pagar hasta');
+      expect((await verLinkPublico(otro.token))?.estado).toBe('NO_DISPONIBLE');
+      pagado();
+      await avisar(codigo());
       expect([await saldo(), await pagos()]).toEqual([0, 1]);
     });
-    it.each([
-      ['rechazado', { statusCode: 2 }, 'DISPONIBLE'], ['pendiente', { statusCode: 1 }, 'VERIFICANDO'],
-      ['por otro monto', { amount: 4999 }, 'VERIFICANDO'], ['de otra transacción', { clientTransactionId: 'otra' }, 'VERIFICANDO'],
-    ])('un pago %s no se registra', async (_n, extra, estado) => {
+    it('si la cuenta se pagó por otro medio, el cobro queda por verificar y se puede descartar', async () => {
       await conectada();
       const { token, id } = await crear();
-      state.confirmar.mockImplementation(aprobado(extra));
-      await recibirRespuesta(3, await abrir(token));
-      expect([await saldo(), await pagos()]).toEqual([50, 0]);
-      expect((await verLinkPublico(token))?.estado).toBe(estado);
-      if (estado === 'VERIFICANDO') { await descartarDuda(T1, id); expect((await verLinkPublico(token))?.estado).toBe('DISPONIBLE'); }
-    });
-    it('si la cuenta cambia durante la confirmación avisa y no descuenta de más', async () => {
-      await conectada();
-      const { token } = await crear();
-      const tx = await abrir(token);
-      state.confirmar.mockImplementation(async (c, i) => { await registrarPagoCobrar(T1, CUENTA, { fecha: hoy, monto: 30 }); return aprobado()(c, i); });
-      await recibirRespuesta(4, tx);
+      await iniciarPago(token);
+      await registrarPagoCobrar(T1, CUENTA, { fecha: hoy, monto: 30 });
+      pagado();
+      expect((await avisar(codigo())).status).toBe(200);
       expect([await saldo(), await pagos()]).toEqual([20, 1]);
       expect((await listarLinks(T1, CUENTA))[0].porVerificar).toContain('no se pudo registrar');
+      expect((await verLinkPublico(token))?.estado).toBe('VERIFICANDO');
+      await expect(crear({ monto: 5 })).rejects.toThrow('por verificar');
+      await expect(verificarLink(T2, id)).rejects.toMatchObject({ status: 409 });
+      await descartarDuda(T1, id);
+      // Un aviso repetido después de descartarlo no lo registra.
+      await avisar(codigo());
+      expect(await pagos()).toBe(1);
+      await crear({ monto: 5 });
+    });
+    it('un monto distinto no se registra', async () => {
+      await conectada();
+      const { token } = await crear();
+      await iniciarPago(token);
+      ordenes[0].total = 49.99;
+      pagado();
+      await recibirAviso(codigo());
+      expect([await saldo(), await pagos()]).toEqual([50, 0]);
+      expect((await listarLinks(T1, CUENTA))[0].porVerificar).toContain('monto distinto');
+    });
+    it('un pago rechazado deja intentar en la misma página', async () => {
+      await conectada();
+      const { token } = await crear();
+      await iniciarPago(token);
+      ordenes[0].payments.push({ id: 'T0', status: 'DECLINED' });
+      expect((await verLinkPublico(token))?.estado).toBe('ABIERTO');
+      expect(await iniciarPago(token)).toBe('https://bendo.test/L1');
+      expect(await pagos()).toBe(0);
+    });
+    it('si BENDO no responde no se da por pagado ni por cerrado', async () => {
+      await conectada();
+      const { token, id } = await crear();
+      caido = true;
+      await expect(iniciarPago(token)).rejects.toThrow('BENDO');
+      caido = false;
+      await iniciarPago(token);
+      caido = true;
+      await envejecer(60);
+      expect(await verificarLink(T1, id)).toMatchObject({ estado: 'ABIERTO', mensaje: expect.stringContaining('no respondió') });
+      await expect(iniciarPago(token)).rejects.toMatchObject({ status: 429 });
+      caido = false;
+      pagado();
+      expect((await verificarLink(T1, id)).estado).toBe('PAGADO');
+    });
+    it('un cobro manual durante la consulta no descuenta de más', async () => {
+      await conectada();
+      const { token } = await crear();
+      await iniciarPago(token);
+      pagado();
+      alConsultar = async () => { alConsultar = async () => undefined; await registrarPagoCobrar(T1, CUENTA, { fecha: hoy, monto: 30 }); };
+      await recibirAviso(codigo());
+      expect([await saldo(), await pagos()]).toEqual([20, 1]);
     });
     it('valida monto, vigencia y empresa, y reemplaza el link anterior', async () => {
       await conectada();
@@ -335,20 +424,6 @@ describe('con la migración', () => {
       await state.pg.query("UPDATE cobro_links SET vence_en = NOW() - INTERVAL '3 days'");
       expect((await listarLinks(T1, CUENTA))[0].estado).toBe('VENCIDO');
     });
-    it('las rutas públicas redirigen sin revelar errores', async () => {
-      await conectada();
-      const { token } = await crear();
-      const ir = (t: string) => pagar(new Request('https://ati.test/api/pagos/x', { method: 'POST' }), { params: Promise.resolve({ token: t }) });
-      expect((await ir(token)).headers.get('location')).toBe('https://pay.payphone.test/x');
-      expect((await ir("'; DROP TABLE")).headers.get('location')).toMatch(/^\/pagar\/'%3B%20DROP%20TABLE\?resultado=error$/);
-      state.preparar.mockRejectedValueOnce(new Error('token inválido'));
-      expect((await ir(token)).headers.get('location')).toBe(`/pagar/${token}?resultado=error`);
-      const vuelta = (q: string) => respuesta(new Request(`https://ati.test/api/pagos/respuesta?${q}`));
-      expect((await vuelta('id=1&clientTransactionId=falso')).headers.get('location')).toBe('/pagar/desconocido');
-      const tx = state.preparar.mock.calls[0][1].clientTransactionId;
-      expect((await vuelta(`id=0&clientTransactionId=${tx}`)).headers.get('location')).toBe(`/pagar/${token}?resultado=listo`);
-      expect(state.confirmar).not.toHaveBeenCalled();
-    });
     it('las rutas de la empresa crean, listan, resuelven y anulan links', async () => {
       await conectada();
       const pedir = (method: string, body?: unknown) => new Request('https://ati.test/x', { method, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -359,17 +434,29 @@ describe('con la migración', () => {
       const link = { params: Promise.resolve({ id: CUENTA, linkId: data.id as string }) };
       expect((await (await verLinks(pedir('GET'), cuenta)).json()).data).toHaveLength(1);
       expect((await resolver(pedir('POST', { accion: 'otra' }), link)).status).toBe(400);
-      // Sin un pago en duda no hay nada que descartar, y no debe decir que lo hizo.
       expect((await resolver(pedir('POST', { accion: 'descartar' }), link)).status).toBe(409);
-      state.confirmar.mockRejectedValueOnce(new Error('timeout'));
-      await recibirRespuesta(5, await abrir(data.url.split('/').pop()));
+      await iniciarPago(data.url.split('/').pop());
+      expect((await resolver(pedir('POST', { accion: 'descartar' }), link)).status).toBe(409);
+      pagado();
       expect((await (await resolver(pedir('POST', { accion: 'verificar' }), link)).json()).data.estado).toBe('PAGADO');
       expect((await anular(pedir('DELETE'), link)).status).toBe(409);
       state.usuario.tenantId = T2;
       expect((await anular(pedir('DELETE'), link)).status).toBe(404);
     });
-    it('el cliente llega sin sesión a la página y a las rutas de pago', () => {
-      for (const [ruta, method] of [[`/pagar/${'a'.repeat(48)}`, 'GET'], [`/api/pagos/${'a'.repeat(48)}`, 'POST'], ['/api/pagos/respuesta', 'GET']]) {
+    it('la ruta pública redirige sin revelar errores', async () => {
+      await conectada();
+      const { token } = await crear();
+      const ir = async (t: string) => (await pagar(new Request('https://ati.test/api/pagos/x', { method: 'POST' }), { params: Promise.resolve({ token: t }) })).headers.get('location');
+      expect(await ir("'; DROP TABLE")).toMatch(/^\/pagar\/'%3B%20DROP%20TABLE\?resultado=error$/);
+      caido = true;
+      expect(await ir(token)).toBe(`/pagar/${token}?resultado=error`);
+      caido = false;
+      expect(await ir(token)).toBe('https://bendo.test/L1');
+      await envejecer(31);
+      expect(await ir(token)).toBe(`/pagar/${token}?resultado=espera`);
+    });
+    it('el cliente y BENDO llegan sin sesión', () => {
+      for (const [ruta, method] of [[`/pagar/${'a'.repeat(48)}`, 'GET'], [`/api/pagos/${'a'.repeat(48)}`, 'POST'], [`/api/pagos/aviso/${'a'.repeat(48)}`, 'POST']]) {
         expect(proxy(new NextRequest(`https://ati.test${ruta}`, { method })).headers.get('location')).toBeNull();
       }
       expect(proxy(new NextRequest('https://ati.test/gastos')).headers.get('location')).toContain('/iniciar-sesion');

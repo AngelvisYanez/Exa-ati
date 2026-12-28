@@ -6,11 +6,11 @@ import { guardarPasarela, obtenerPasarela, quitarPasarela } from '@/services/sri
 
 async function accesoAdministrador(req: Request) {
   const sesion = await acceso(req, 'cuentas-por-cobrar');
-  if (!esAdministrador(sesion.user)) throw new CatalogoInvalido('Solo un administrador puede cambiar la cuenta de PayPhone.', 403);
+  if (!esAdministrador(sesion.user)) throw new CatalogoInvalido('Solo un administrador puede cambiar la cuenta de BENDO.', 403);
   return sesion;
 }
 
-/** Cuenta de PayPhone de la empresa. El token nunca se devuelve. */
+/** Cuenta BENDO de la empresa. El secreto nunca se devuelve. */
 export async function GET(req: Request) {
   try {
     const { user, tenantId } = await acceso(req, 'cuentas-por-cobrar');

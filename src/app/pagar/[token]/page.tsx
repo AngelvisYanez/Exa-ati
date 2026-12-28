@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
 import { CheckCircle2, Clock3, CircleSlash } from "lucide-react";
 import BotonPagar from "./BotonPagar";
+import Actualizar from "./Actualizar";
 import { verLinkPublico } from "@/services/sri-api/links-cobro";
 
-export const metadata: Metadata = { title: "Pago en línea", description: "Paga con tarjeta a través de PayPhone.", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Pago en línea", description: "Paga con tarjeta a través de BENDO.", robots: { index: false, follow: false } };
 
 const usd = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" });
 const avisos: Record<string, string> = {
-  cancelado: "Cancelaste el pago. No se cobró nada.",
-  error: "No se pudo abrir PayPhone. Inténtalo otra vez o avisa a la empresa.",
-  espera: "Hubo varios intentos seguidos. Espera un minuto y vuelve a probar.",
-  listo: "El pago no se completó. Puedes intentarlo de nuevo.",
+  error: "No se pudo abrir la página de pago. Inténtalo otra vez o avisa a la empresa.",
+  espera: "La página de pago anterior se está cerrando. Espera unos minutos y vuelve a probar.",
 };
 
 export default async function PagarPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ resultado?: string | string[] }> }) {
@@ -26,6 +25,7 @@ export default async function PagarPage({ params, searchParams }: { params: Prom
           <Mensaje icono={<CircleSlash className="size-6" aria-hidden />} titulo="Este link no existe" texto="Revisa que esté completo o pide uno nuevo a la empresa." />
         ) : (
           <>
+            {link.pruebas && <p role="status" className="mb-4 rounded-[10px] bg-pos-warn-bg px-3 py-2 text-sm text-pos-warn">Ambiente de pruebas: no se cobra dinero real.</p>}
             <p className="text-sm text-pos-muted">Pago a</p>
             <h1 className="text-xl font-bold break-words">{link.empresa}</h1>
             <dl className="my-6 border-y border-pos-line py-4">
@@ -41,8 +41,14 @@ export default async function PagarPage({ params, searchParams }: { params: Prom
             ) : (
               <>
                 {aviso && <p role="status" className="mb-4 rounded-[10px] bg-pos-warn-bg px-3 py-2 text-sm text-pos-warn">{aviso}</p>}
-                <form method="post" action={`/api/pagos/${token}`}><BotonPagar texto={`Pagar ${usd.format(link.monto)}`} /></form>
-                <p className="mt-3 text-center text-xs text-pos-muted">Escribirás los datos de tu tarjeta en la página de PayPhone.</p>
+                {link.estado === "ABIERTO" && (
+                  <div className="mb-4">
+                    <Mensaje icono={<Clock3 className="size-6 text-pos-warn" aria-hidden />} titulo="Esperando tu pago" texto="Complétalo en la página de BENDO. Aquí verás la confirmación." />
+                  </div>
+                )}
+                <form method="post" target="_blank" action={`/api/pagos/${token}`}><BotonPagar texto={link.estado === "ABIERTO" ? "Abrir la página de pago" : `Pagar ${usd.format(link.monto)}`} /></form>
+                <p className="mt-3 text-center text-xs text-pos-muted">Escribirás los datos de tu tarjeta en la página de BENDO. Al terminar, vuelve aquí.</p>
+                <Actualizar />
               </>
             )}
           </>

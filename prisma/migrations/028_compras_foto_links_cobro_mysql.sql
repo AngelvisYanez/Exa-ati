@@ -18,11 +18,12 @@ CREATE TABLE IF NOT EXISTS compras_foto (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pasarela_cobro (
-  tenant_id      CHAR(36) NOT NULL,
-  store_id       VARCHAR(100) NOT NULL,
-  token_cifrado  TEXT NOT NULL,
-  usuario_id     VARCHAR(64) NULL,
-  updated_at     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  tenant_id        CHAR(36) NOT NULL,
+  client_id        VARCHAR(200) NOT NULL,
+  secreto_cifrado  TEXT NOT NULL,
+  punto_venta      VARCHAR(120) NOT NULL,
+  usuario_id       VARCHAR(64) NULL,
+  updated_at       TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (tenant_id),
   CONSTRAINT pasarela_cobro_tenant_fk FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -48,15 +49,18 @@ CREATE TABLE IF NOT EXISTS cobro_intentos (
   id                     CHAR(36) NOT NULL,
   tenant_id              CHAR(36) NOT NULL,
   link_id                CHAR(36) NOT NULL,
-  client_transaction_id  VARCHAR(30) NOT NULL,
-  payphone_id            VARCHAR(30) NULL,
-  autorizacion           VARCHAR(50) NULL,
-  estado                 VARCHAR(15) NOT NULL DEFAULT 'PREPARADO',
+  aviso                  VARCHAR(48) NOT NULL,
+  bendo_link_id          VARCHAR(120) NULL,
+  checkout_url           TEXT NULL,
+  vence_en               DATETIME(3) NOT NULL,
+  transaccion            VARCHAR(120) NULL,
+  autorizacion           VARCHAR(120) NULL,
+  estado                 VARCHAR(15) NOT NULL DEFAULT 'PREPARANDO',
   detalle                VARCHAR(300) NULL,
   created_at             TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at             DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY cobro_intentos_transaccion_key (client_transaction_id),
+  UNIQUE KEY cobro_intentos_aviso_key (aviso),
   KEY cobro_intentos_link_idx (link_id, estado),
   CONSTRAINT cobro_intentos_tenant_fk FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
   CONSTRAINT cobro_intentos_link_fk FOREIGN KEY (link_id) REFERENCES cobro_links(id) ON DELETE CASCADE

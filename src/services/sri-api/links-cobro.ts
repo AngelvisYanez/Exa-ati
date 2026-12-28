@@ -1,12 +1,17 @@
 /**
- * Links de cobro para clientes (migración 028). El dinero entra a la cuenta de PayPhone de la
+ * Links de cobro para clientes (migración 028). El dinero entra a la cuenta BENDO de la
  * propia empresa, nunca a la de la plataforma.
  *
- * PayPhone solo retiene el pago si lo confirmamos en unos minutos; si no, lo devuelve al cliente.
- * Por eso, ante cualquier duda previa (link anulado, saldo cambiado) no se confirma.
+ * BENDO cobra en el momento y ATI no puede deshacerlo. Por eso:
+ * - cada link tiene como máximo una página de pago abierta, que acepta un solo pago y vence pronto;
+ * - un pago recibido siempre se registra o queda por verificar, aunque el link se haya anulado;
+ * - el aviso de BENDO no trae firma: el pago se confirma siempre consultando su API.
  */
 import { randomBytes, randomUUID } from 'crypto';
-import { confirmarPagoCon, prepararPagoCon, toCentavos, type ConfirmPaymentResult, type CuentaPayphone } from '@/services/billing/payphone';
+import { rateLimit } from '@/lib/rate-limit';
+import {
+  bendoConfigComercio, bendoLinkConfirmsPaid, bendoLinkTotalCents, createBendoPaymentLink, getBendoAccessToken, getBendoPaymentLink, getBendoPointOfSale, type BendoConfig,
+} from '@/services/billing/bendo';
 import { hoyEcuador } from './assistant-insights';
 import { CatalogoInvalido, CatalogoSinMigrar } from './catalogo-productos';
 import { aplicarPagoCobrar } from './cuentas';
@@ -15,14 +20,17 @@ import { encryption } from './encryption';
 import { esUuid, exigirTexto, leerMonto } from './operacion-diaria';
 import { ejecutar } from './sql-tx';
 
-const API_PAYPHONE = 'https://pay.payphonetodoesposible.com';
 const REINTENTO_MS = 60_000;
 const DIAS_VIGENCIA = 7;
 const DIAS_MAX = 90;
 const MAX_LISTADO = 20;
-/** Una confirmación que lleva más de esto se interrumpió y se puede retomar. */
-const CONFIRMACION_COLGADA_MS = 2 * 60_000;
-const SIN_RESOLVER = "('CONFIRMANDO', 'POR_VERIFICAR')";
+/** Vida de la página de pago de BENDO. Corta, porque una vez abierta no se puede retirar. */
+const MINUTOS_CHECKOUT = 30;
+/** Margen para un pago que empezó justo antes de vencer, y para una creación interrumpida. */
+const MARGEN_MS = 2 * 60_000;
+/** Lo que una pantalla espera a BENDO antes de mostrar lo que ya se sabe. */
+const ESPERA_PANTALLA_MS = 6_000;
+const SIN_RESOLVER = "('PREPARANDO', 'ABIERTO', 'POR_VERIFICAR')";
 
 let disponible = false;
 let revisadoEn = 0;
@@ -46,57 +54,166 @@ async function exigirLinks() {
 
 /** Sale de la configuración: el encabezado Host lo controla quien hace la petición. */
 export function urlPublica(): string {
-  const url = (process.env.PAYPHONE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const url = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\/[^/]+$/.test(url)) throw new CatalogoInvalido('Falta configurar la dirección pública de ATI (NEXT_PUBLIC_APP_URL).', 503);
   return url;
 }
 
-// ── Cuenta de PayPhone de la empresa ─────────────────────────────────────────
+const iso = (value: string | Date) => new Date(value).toISOString();
+const hora = (value: string | Date) => new Date(value).toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit', hour12: false });
+const anotar = (paso: string, error: unknown) => console.error('[Link de cobro]', paso, error instanceof Error ? error.message : error);
 
-export async function obtenerPasarela(tenantId: string): Promise<{ configurada: boolean; storeId: string | null }> {
+// ── Cuenta BENDO de la empresa ───────────────────────────────────────────────
+
+const comercio = (clientId: string, clientSecret: string, pointOfSale: string) => bendoConfigComercio({ clientId, clientSecret, pointOfSale, webhookSecret: '' });
+
+export type Pasarela = { configurada: boolean; clientId: string | null; pruebas: boolean };
+
+export async function obtenerPasarela(tenantId: string): Promise<Pasarela> {
   await exigirLinks();
-  const fila = await db.queryOne<{ store_id: string }>('SELECT store_id FROM pasarela_cobro WHERE tenant_id = $1', [tenantId]);
-  return { configurada: Boolean(fila), storeId: fila?.store_id ?? null };
+  const fila = await db.queryOne<{ client_id: string }>('SELECT client_id FROM pasarela_cobro WHERE tenant_id = $1', [tenantId]);
+  return { configurada: Boolean(fila), clientId: fila?.client_id ?? null, pruebas: comercio('', '', '').isSandbox };
 }
 
-async function exigirSinPagosEnDuda(tenantId: string) {
-  const enDuda = await db.queryOne(`SELECT id FROM cobro_intentos WHERE tenant_id = $1 AND estado IN ${SIN_RESOLVER} LIMIT 1`, [tenantId]);
-  if (enDuda) throw new CatalogoInvalido('Hay un pago por verificar con la cuenta actual. Verifícalo antes de cambiarla.', 409);
+/** Con otro comercio ya no se podría consultar un pago abierto en el anterior. */
+async function exigirSinPagosAbiertos(tenantId: string) {
+  await revisarAbiertos('i.tenant_id = $1', [tenantId]);
+  const abierto = await db.queryOne(`SELECT id FROM cobro_intentos WHERE tenant_id = $1 AND estado IN ${SIN_RESOLVER} LIMIT 1`, [tenantId]);
+  if (abierto) throw new CatalogoInvalido('Hay un pago abierto o por verificar con la cuenta actual. Resuélvelo antes de cambiarla.', 409);
 }
 
 export async function guardarPasarela(tenantId: string, usuarioId: string, body: Record<string, unknown>): Promise<void> {
   await exigirLinks();
-  const storeId = exigirTexto(body.storeId, 100, 'Escribe el StoreId de PayPhone.');
-  const token = typeof body.token === 'string' ? body.token.trim() : '';
-  if (token.length < 20 || token.length > 4000 || /\s/.test(token)) throw new CatalogoInvalido('Pega el token completo de tu aplicación de PayPhone.');
-  await exigirSinPagosEnDuda(tenantId);
-  const cifrado = await encryption.encrypt(token);
+  const clientId = exigirTexto(body.clientId, 200, 'Escribe el Client ID de BENDO.');
+  const clientSecret = typeof body.clientSecret === 'string' ? body.clientSecret.trim() : '';
+  if (!clientSecret || clientSecret.length > 1000 || /\s/.test(clientSecret)) throw new CatalogoInvalido('Pega el Client Secret completo de BENDO.');
+  // El mismo comercio puede renovar su secreto aunque tenga pagos abiertos.
+  const actual = await obtenerPasarela(tenantId);
+  if (actual.configurada && actual.clientId !== clientId) await exigirSinPagosAbiertos(tenantId);
+
+  const cuenta = comercio(clientId, clientSecret, '');
+  let puntoVenta: string;
+  try {
+    puntoVenta = await getBendoPointOfSale(cuenta, await getBendoAccessToken(cuenta));
+  } catch (error) {
+    anotar('conectar', error);
+    throw new CatalogoInvalido('BENDO no aceptó estas credenciales o no respondió. Revísalas y vuelve a intentarlo.', 422);
+  }
+  const secreto = await encryption.encrypt(clientSecret);
   await db.transaction(async (tx) => {
     await ejecutar(tx, 'DELETE FROM pasarela_cobro WHERE tenant_id = $1', [tenantId]);
-    await ejecutar(tx, 'INSERT INTO pasarela_cobro (tenant_id, store_id, token_cifrado, usuario_id, updated_at) VALUES ($1,$2,$3,$4,$5)', [tenantId, storeId, cifrado, usuarioId, new Date()]);
+    await ejecutar(tx, 'INSERT INTO pasarela_cobro (tenant_id, client_id, secreto_cifrado, punto_venta, usuario_id, updated_at) VALUES ($1,$2,$3,$4,$5,$6)',
+      [tenantId, clientId, secreto, puntoVenta, usuarioId, new Date()]);
   });
 }
 
 export async function quitarPasarela(tenantId: string): Promise<void> {
   await exigirLinks();
-  await exigirSinPagosEnDuda(tenantId);
+  await exigirSinPagosAbiertos(tenantId);
   await db.query('DELETE FROM pasarela_cobro WHERE tenant_id = $1', [tenantId]);
 }
 
-async function cuentaPayphone(tenantId: string): Promise<CuentaPayphone | null> {
-  const fila = await db.queryOne<{ store_id: string; token_cifrado: string }>('SELECT store_id, token_cifrado FROM pasarela_cobro WHERE tenant_id = $1', [tenantId]);
-  return fila && { storeId: fila.store_id, token: await encryption.decrypt(fila.token_cifrado), apiBase: API_PAYPHONE };
+async function cuentaBendo(tenantId: string): Promise<BendoConfig | null> {
+  const fila = await db.queryOne<{ client_id: string; secreto_cifrado: string; punto_venta: string }>('SELECT client_id, secreto_cifrado, punto_venta FROM pasarela_cobro WHERE tenant_id = $1', [tenantId]);
+  return fila && comercio(fila.client_id, await encryption.decrypt(fila.secreto_cifrado), fila.punto_venta);
+}
+
+// ── Estado de los pagos ──────────────────────────────────────────────────────
+
+type EstadoIntento = 'PREPARANDO' | 'ABIERTO' | 'PAGADO' | 'CERRADO' | 'POR_VERIFICAR' | 'DESCARTADO';
+type FilaIntento = {
+  id: string; tenant_id: string; link_id: string; bendo_link_id: string | null; checkout_url: string | null; vence_en: string | Date; created_at: string | Date;
+  estado: EstadoIntento; detalle: string | null; cuenta_id: string; monto: string | number;
+};
+export type Resultado = { estado: EstadoIntento; mensaje: string };
+
+const buscarIntentos = (condicion: string, params: unknown[]) => db.queryAll<FilaIntento>(
+  `SELECT i.id, i.tenant_id, i.link_id, i.bendo_link_id, i.checkout_url, i.vence_en, i.created_at, i.estado, i.detalle, l.cuenta_id, l.monto
+   FROM cobro_intentos i JOIN cobro_links l ON l.id = i.link_id WHERE ${condicion} ORDER BY i.created_at DESC`, params);
+
+const vencido = (i: Pick<FilaIntento, 'vence_en'>) => Date.now() > new Date(i.vence_en).getTime() + MARGEN_MS;
+
+async function cambiar(id: string, estado: EstadoIntento, mensaje: string, transaccion: string | null = null): Promise<Resultado> {
+  await db.query(`UPDATE cobro_intentos SET estado = $1, detalle = $2, transaccion = COALESCE($3, transaccion), updated_at = $4 WHERE id = $5 AND estado NOT IN ('PAGADO', 'DESCARTADO')`,
+    [estado, mensaje.slice(0, 300), transaccion, new Date(), id]);
+  return { estado, mensaje };
+}
+
+/** Pregunta a BENDO por el pago y lo registra si se cobró. Se puede repetir sin duplicar el cobro. */
+async function revisar(i: FilaIntento): Promise<Resultado> {
+  if (i.estado === 'PAGADO') return { estado: 'PAGADO', mensaje: 'Este pago ya está registrado.' };
+  if (i.estado === 'DESCARTADO') return { estado: 'DESCARTADO', mensaje: 'La empresa descartó este pago.' };
+  if (!i.bendo_link_id) {
+    // Nadie recibió la dirección de esta página de pago: no pudo cobrarse.
+    if (i.estado === 'PREPARANDO' && Date.now() - new Date(i.created_at).getTime() > MARGEN_MS) return cambiar(i.id, 'CERRADO', 'No se pudo abrir la página de pago.');
+    return { estado: i.estado, mensaje: i.detalle ?? 'La página de pago se está abriendo.' };
+  }
+  const sinRespuesta = { estado: i.estado, mensaje: 'BENDO no respondió. Vuelve a verificarlo en unos minutos.' };
+  let link: Record<string, unknown>;
+  try {
+    const cuenta = await cuentaBendo(i.tenant_id);
+    if (!cuenta) return sinRespuesta;
+    link = await getBendoPaymentLink(i.bendo_link_id, cuenta);
+  } catch (error) {
+    anotar(`consultar ${i.id}`, error);
+    return sinRespuesta;
+  }
+  const pago = bendoLinkConfirmsPaid(link);
+  if (!pago.pagado) {
+    if (i.estado === 'ABIERTO' && vencido(i)) return cambiar(i.id, 'CERRADO', 'El cliente no completó el pago.');
+    return { estado: i.estado, mensaje: i.estado === 'POR_VERIFICAR' ? i.detalle ?? '' : 'BENDO todavía no registra el pago.' };
+  }
+  const centavos = bendoLinkTotalCents(link);
+  if (centavos !== null && centavos !== Math.round(Number(i.monto) * 100)) {
+    return cambiar(i.id, 'POR_VERIFICAR', 'BENDO cobró un monto distinto al del link. Revísalo en tu cuenta de BENDO.', pago.transactionId);
+  }
+
+  try {
+    const registrado = await db.transaction(async (tx) => {
+      const [actual] = await ejecutar<{ estado: EstadoIntento }>(tx, 'SELECT estado FROM cobro_intentos WHERE id = $1 FOR UPDATE', [i.id]);
+      if (actual.estado === 'PAGADO' || actual.estado === 'DESCARTADO') return actual.estado;
+      const ahora = new Date();
+      await aplicarPagoCobrar(tx, i.tenant_id, i.cuenta_id, {
+        fecha: hoyEcuador(), monto: Number(i.monto), metodoPago: 'BENDO', referencia: pago.transactionId.slice(0, 100),
+        notas: `Link de cobro. Autorización ${pago.authorizationCode || 'sin código'}.`,
+      }, { exacto: true });
+      await ejecutar(tx, "UPDATE cobro_intentos SET estado = 'PAGADO', transaccion = $1, autorizacion = $2, detalle = NULL, updated_at = $3 WHERE id = $4",
+        [pago.transactionId.slice(0, 120), pago.authorizationCode.slice(0, 120) || null, ahora, i.id]);
+      await ejecutar(tx, "UPDATE cobro_links SET estado = 'PAGADO', pagado_en = $1 WHERE id = $2", [ahora, i.link_id]);
+      return 'PAGADO' as const;
+    });
+    return { estado: registrado, mensaje: registrado === 'PAGADO' ? 'Pago confirmado y registrado en la cuenta.' : 'La empresa descartó este pago.' };
+  } catch (error) {
+    anotar(`registrar ${i.id}`, error);
+    return cambiar(i.id, 'POR_VERIFICAR', 'BENDO cobró el pago, pero la cuenta cambió y no se pudo registrar. Revisa el saldo o devuelve el dinero desde BENDO.', pago.transactionId);
+  }
+}
+
+async function revisarAbiertos(condicion: string, params: unknown[]) {
+  const abiertos = await buscarIntentos(`${condicion} AND i.estado IN ${SIN_RESOLVER}`, params);
+  await Promise.all(abiertos.map(revisar));
+}
+
+/** Para pantallas: si BENDO tarda, se muestra lo que ya se sabe y la consulta termina sola. */
+async function revisarSinDemorar(condicion: string, params: unknown[]) {
+  let reloj: NodeJS.Timeout | undefined;
+  await Promise.race([
+    revisarAbiertos(condicion, params).catch((error: unknown) => anotar('revisar', error)),
+    new Promise<void>((listo) => { reloj = setTimeout(listo, ESPERA_PANTALLA_MS); }),
+  ]);
+  clearTimeout(reloj);
 }
 
 // ── Links ────────────────────────────────────────────────────────────────────
 
 export type LinkCobro = {
   id: string; url: string; monto: number; estado: 'ACTIVO' | 'PAGADO' | 'ANULADO' | 'VENCIDO'; venceEn: string; creadoEn: string;
-  /** Pago que PayPhone no terminó de confirmar o que no se pudo anotar. */
+  /** Hora hasta la que el cliente puede pagar en la página de BENDO que ya abrió. */
+  abiertoHasta: string | null;
+  /** Dinero que BENDO cobró y no se pudo anotar en la cuenta. */
   porVerificar: string | null;
 };
 type FilaLink = { id: string; token: string; monto: string | number; estado: string; vence_en: string | Date; created_at: string | Date };
-const iso = (value: string | Date) => new Date(value).toISOString();
 
 export async function crearLink(tenantId: string, usuarioId: string, cuentaId: unknown, body: Record<string, unknown>): Promise<{ id: string; url: string; monto: number; venceEn: string }> {
   await exigirLinks();
@@ -104,7 +221,8 @@ export async function crearLink(tenantId: string, usuarioId: string, cuentaId: u
   if (!esUuid(cuentaId)) throw new CatalogoInvalido('Cuenta no encontrada.', 404);
   const dias = body.dias ?? DIAS_VIGENCIA;
   if (typeof dias !== 'number' || !Number.isInteger(dias) || dias < 1 || dias > DIAS_MAX) throw new CatalogoInvalido(`La vigencia debe ser de 1 a ${DIAS_MAX} días.`);
-  if (!(await obtenerPasarela(tenantId)).configurada) throw new CatalogoInvalido('Conecta la cuenta de PayPhone de tu empresa en Cuentas por cobrar → Link de cobro.', 409);
+  if (!(await obtenerPasarela(tenantId)).configurada) throw new CatalogoInvalido('Conecta la cuenta BENDO de tu empresa en Cuentas por cobrar → Link de cobro.', 409);
+  await revisarAbiertos('i.tenant_id = $1 AND l.cuenta_id = $2', [tenantId, cuentaId]);
 
   const link = { id: randomUUID(), token: randomBytes(24).toString('hex'), venceEn: new Date(Date.now() + dias * 86_400_000) };
   const monto = await db.transaction(async (tx) => {
@@ -115,9 +233,12 @@ export async function crearLink(tenantId: string, usuarioId: string, cuentaId: u
     if (['PAGADO', 'ANULADO'].includes(cuenta.estado) || !(saldo > 0)) throw new CatalogoInvalido('Esta cuenta no tiene saldo por cobrar.', 409);
     const valor = leerMonto(body.monto ?? saldo, 'El monto');
     if (valor > saldo + 0.004) throw new CatalogoInvalido('El monto supera el saldo pendiente de la cuenta.');
-    const [enDuda] = await ejecutar(tx, `SELECT i.id FROM cobro_intentos i JOIN cobro_links l ON l.id = i.link_id
+    const [abierto] = await ejecutar<{ estado: EstadoIntento; vence_en: string | Date }>(tx, `SELECT i.estado, i.vence_en FROM cobro_intentos i JOIN cobro_links l ON l.id = i.link_id
       WHERE l.tenant_id = $1 AND l.cuenta_id = $2 AND i.estado IN ${SIN_RESOLVER} LIMIT 1`, [tenantId, cuentaId]);
-    if (enDuda) throw new CatalogoInvalido('Esta cuenta tiene un pago por verificar. Verifícalo antes de crear otro link.', 409);
+    if (abierto) {
+      throw new CatalogoInvalido(abierto.estado === 'POR_VERIFICAR' ? 'Esta cuenta tiene un pago por verificar. Resuélvelo antes de crear otro link.'
+        : `Tu cliente tiene abierta la página de pago. Podrás crear otro link después de las ${hora(new Date(new Date(abierto.vence_en).getTime() + MARGEN_MS))} si no paga.`, 409);
+    }
     // Un solo link vigente por cuenta: así el cliente no paga dos veces con uno viejo.
     await ejecutar(tx, "UPDATE cobro_links SET estado = 'ANULADO' WHERE tenant_id = $1 AND cuenta_id = $2 AND estado = 'ACTIVO'", [tenantId, cuentaId]);
     await ejecutar(tx, `INSERT INTO cobro_links (id, tenant_id, cuenta_id, token, monto, estado, vence_en, usuario_id, created_at) VALUES ($1,$2,$3,$4,$5,'ACTIVO',$6,$7,$8)`,
@@ -131,23 +252,24 @@ export async function listarLinks(tenantId: string, cuentaId: string): Promise<L
   await exigirLinks();
   if (!esUuid(cuentaId)) throw new CatalogoInvalido('Cuenta no encontrada.', 404);
   const base = urlPublica();
-  const [links, pendientes] = await Promise.all([
+  await revisarSinDemorar('i.tenant_id = $1 AND l.cuenta_id = $2', [tenantId, cuentaId]);
+  const [links, abiertos] = await Promise.all([
     db.queryAll<FilaLink>(`SELECT id, token, monto, estado, vence_en, created_at FROM cobro_links WHERE tenant_id = $1 AND cuenta_id = $2 ORDER BY created_at DESC LIMIT ${MAX_LISTADO}`, [tenantId, cuentaId]),
-    db.queryAll<{ link_id: string; detalle: string | null }>(
-      `SELECT i.link_id, i.detalle FROM cobro_intentos i JOIN cobro_links l ON l.id = i.link_id
-       WHERE l.tenant_id = $1 AND l.cuenta_id = $2 AND i.estado IN ${SIN_RESOLVER}`, [tenantId, cuentaId]),
+    buscarIntentos(`i.tenant_id = $1 AND l.cuenta_id = $2 AND i.estado IN ${SIN_RESOLVER}`, [tenantId, cuentaId]),
   ]);
   return links.map((l) => {
-    const duda = pendientes.find((p) => p.link_id === l.id);
+    const pago = abiertos.find((i) => i.link_id === l.id);
     return {
       id: l.id, url: `${base}/pagar/${l.token}`, monto: Number(l.monto), venceEn: iso(l.vence_en), creadoEn: iso(l.created_at),
       estado: l.estado === 'ACTIVO' && new Date(l.vence_en) <= new Date() ? 'VENCIDO' : l.estado as LinkCobro['estado'],
-      porVerificar: duda ? duda.detalle ?? 'PayPhone está confirmando este pago.' : null,
+      abiertoHasta: pago && pago.estado !== 'POR_VERIFICAR' ? iso(pago.vence_en) : null,
+      porVerificar: pago?.estado === 'POR_VERIFICAR' ? pago.detalle ?? 'Revisa este pago en tu cuenta de BENDO.' : null,
     };
   });
 }
 
-export async function anularLink(tenantId: string, linkId: string): Promise<void> {
+/** Devuelve un aviso si el cliente todavía puede pagar en una página ya abierta. */
+export async function anularLink(tenantId: string, linkId: string): Promise<string | null> {
   await exigirLinks();
   if (!esUuid(linkId)) throw new CatalogoInvalido('Link no encontrado.', 404);
   await db.transaction(async (tx) => {
@@ -156,164 +278,123 @@ export async function anularLink(tenantId: string, linkId: string): Promise<void
     if (link.estado === 'PAGADO') throw new CatalogoInvalido('Este link ya se pagó.', 409);
     await ejecutar(tx, "UPDATE cobro_links SET estado = 'ANULADO' WHERE id = $1", [linkId]);
   });
+  const [abierto] = await buscarIntentos("i.link_id = $1 AND i.estado = 'ABIERTO'", [linkId]);
+  return abierto && new Date(abierto.vence_en) > new Date()
+    ? `Tu cliente ya abrió la página de pago y puede pagar hasta las ${hora(abierto.vence_en)}. Si paga, se registrará en la cuenta.` : null;
+}
+
+/** La empresa pregunta a BENDO por el último pago abierto del link. */
+export async function verificarLink(tenantId: string, linkId: string): Promise<Resultado> {
+  await exigirLinks();
+  if (!esUuid(linkId)) throw new CatalogoInvalido('Link no encontrado.', 404);
+  const [intento] = await buscarIntentos(`i.tenant_id = $1 AND i.link_id = $2 AND i.estado IN ${SIN_RESOLVER}`, [tenantId, linkId]);
+  if (!intento) throw new CatalogoInvalido('Este link no tiene pagos por verificar.', 409);
+  return revisar(intento);
+}
+
+/** Cierra un pago en duda ya resuelto en BENDO. No registra ningún cobro. */
+export async function descartarDuda(tenantId: string, linkId: string): Promise<void> {
+  await exigirLinks();
+  if (!esUuid(linkId)) throw new CatalogoInvalido('Link no encontrado.', 404);
+  const [intento] = await buscarIntentos(`i.tenant_id = $1 AND i.link_id = $2 AND i.estado IN ${SIN_RESOLVER}`, [tenantId, linkId]);
+  if (!intento || (intento.estado !== 'POR_VERIFICAR' && !vencido(intento))) throw new CatalogoInvalido('Solo se descarta un pago por verificar o una página de pago vencida.', 409);
+  await cambiar(intento.id, 'DESCARTADO', 'Descartado por la empresa después de revisarlo en BENDO.');
 }
 
 // ── Lado del cliente (sin sesión) ────────────────────────────────────────────
 
 type FilaPublica = {
   id: string; tenant_id: string; cuenta_id: string; token: string; monto: string | number; estado: string; vence_en: string | Date;
-  empresa: string; empresa_activa: boolean | number; numero_documento: string | null; cuenta_estado: string | null; saldo_pendiente: string | number | null; en_duda: string | number;
+  empresa: string; empresa_activa: boolean | number; numero_documento: string | null; cuenta_estado: string | null; saldo_pendiente: string | number | null; pago: EstadoIntento | null;
 };
-export type EstadoPublico = 'DISPONIBLE' | 'PAGADO' | 'VERIFICANDO' | 'NO_DISPONIBLE';
-export type LinkPublico = { empresa: string; documento: string | null; monto: number; estado: EstadoPublico };
+export type EstadoPublico = 'DISPONIBLE' | 'ABIERTO' | 'PAGADO' | 'VERIFICANDO' | 'NO_DISPONIBLE';
+export type LinkPublico = { empresa: string; documento: string | null; monto: number; estado: EstadoPublico; pruebas: boolean };
 
-const buscarPublico = (token: string) => /^[0-9a-f]{48}$/.test(token) ? db.queryOne<FilaPublica>(
+const esToken = (valor: string) => /^[0-9a-f]{48}$/.test(valor);
+
+const buscarPublico = (token: string) => esToken(token) ? db.queryOne<FilaPublica>(
   `SELECT l.id, l.tenant_id, l.cuenta_id, l.token, l.monto, l.estado, l.vence_en, t.nombre AS empresa, t.activo AS empresa_activa,
           c.numero_documento, c.estado AS cuenta_estado, c.saldo_pendiente,
-          (SELECT COUNT(*) FROM cobro_intentos i WHERE i.link_id = l.id AND i.estado IN ${SIN_RESOLVER}) AS en_duda
+          (SELECT i.estado FROM cobro_intentos i WHERE i.link_id = l.id AND i.estado IN ${SIN_RESOLVER} ORDER BY i.created_at DESC LIMIT 1) AS pago
    FROM cobro_links l JOIN tenants t ON t.id = l.tenant_id
    LEFT JOIN cuentas_por_cobrar c ON c.id = l.cuenta_id AND c.tenant_id = l.tenant_id
    WHERE l.token = $1`, [token]) : null;
 
 function estadoPublico(l: FilaPublica): EstadoPublico {
   if (l.estado === 'PAGADO') return 'PAGADO';
-  if (Number(l.en_duda) > 0) return 'VERIFICANDO';
+  if (l.pago === 'POR_VERIFICAR') return 'VERIFICANDO';
   const cobrable = l.estado === 'ACTIVO' && new Date(l.vence_en) > new Date() && Boolean(l.empresa_activa)
     && l.cuenta_estado !== null && !['PAGADO', 'ANULADO'].includes(l.cuenta_estado) && Number(l.saldo_pendiente) + 0.004 >= Number(l.monto);
-  return cobrable ? 'DISPONIBLE' : 'NO_DISPONIBLE';
+  if (!cobrable) return 'NO_DISPONIBLE';
+  return l.pago === 'ABIERTO' ? 'ABIERTO' : 'DISPONIBLE';
 }
 
 /** Solo lo necesario para reconocer el cobro: ni nombre ni identificación del cliente. */
 export async function verLinkPublico(token: string): Promise<LinkPublico | null> {
   if (!await linksDisponibles()) return null;
-  const l = await buscarPublico(token);
-  return l && { empresa: l.empresa, documento: l.numero_documento, monto: Number(l.monto), estado: estadoPublico(l) };
+  let l = await buscarPublico(token);
+  if (l?.pago && l.estado !== 'PAGADO' && rateLimit(`bendo:${l.id}`, { limit: 10, windowMs: 60_000 }).ok) {
+    await revisarSinDemorar('i.link_id = $1', [l.id]);
+    l = await buscarPublico(token);
+  }
+  return l && { empresa: l.empresa, documento: l.numero_documento, monto: Number(l.monto), estado: estadoPublico(l), pruebas: comercio('', '', '').isSandbox };
 }
 
-/** Prepara el pago en PayPhone y devuelve la dirección donde el cliente escribe su tarjeta. */
+const ESPERA = 'La página de pago anterior se está cerrando. Espera unos minutos.';
+
+/** Abre la página de pago de BENDO, o la misma si ya había una. Devuelve su dirección. */
 export async function iniciarPago(token: string): Promise<string> {
   await exigirLinks();
-  const l = await buscarPublico(token);
-  if (!l || estadoPublico(l) !== 'DISPONIBLE') throw new CatalogoInvalido('Este link ya no está disponible.', 409);
-  const cuenta = await cuentaPayphone(l.tenant_id);
+  let l = await buscarPublico(token);
+  if (l?.pago) {
+    await revisarSinDemorar('i.link_id = $1', [l.id]);
+    l = await buscarPublico(token);
+  }
+  if (!l || !['DISPONIBLE', 'ABIERTO'].includes(estadoPublico(l))) throw new CatalogoInvalido('Este link ya no está disponible.', 409);
+  const datos = l;
+  const cuenta = await cuentaBendo(datos.tenant_id);
   if (!cuenta) throw new CatalogoInvalido('La empresa no tiene activos los pagos en línea.', 409);
   const base = urlPublica();
-  const id = randomUUID();
-  const clientTransactionId = randomBytes(8).toString('hex').slice(0, 15);
-  const centavos = toCentavos(Number(l.monto));
-  const ahora = new Date();
-  await db.query(`INSERT INTO cobro_intentos (id, tenant_id, link_id, client_transaction_id, estado, created_at, updated_at) VALUES ($1,$2,$3,$4,'PREPARADO',$5,$6)`,
-    [id, l.tenant_id, l.id, clientTransactionId, ahora, ahora]);
-  const pago = await prepararPagoCon(cuenta, {
-    clientTransactionId, amountCents: centavos, amountWithoutTax: centavos, amountWithTax: 0, tax: 0,
-    reference: `Pago ${l.numero_documento ?? ''} a ${l.empresa}`.replace(/\s+/g, ' ').slice(0, 100),
-    responseUrl: `${base}/api/pagos/respuesta`, cancellationUrl: `${base}/pagar/${l.token}?resultado=cancelado`,
-  });
-  if (!/^https:\/\//i.test(pago.payWithCard)) throw new Error('PayPhone devolvió una dirección no válida');
-  return pago.payWithCard;
-}
+  const nuevo = { id: randomUUID(), aviso: randomBytes(24).toString('hex') };
 
-type FilaIntento = { id: string; tenant_id: string; link_id: string; client_transaction_id: string; payphone_id: string | null; estado: string; token: string };
-const COLUMNAS_INTENTO = 'i.id, i.tenant_id, i.link_id, i.client_transaction_id, i.payphone_id, i.estado, l.token';
-
-/** Regreso desde PayPhone. Devuelve el token del link para mostrar el resultado. */
-export async function recibirRespuesta(payphoneId: number, clientTransactionId: string): Promise<string | null> {
-  if (!await linksDisponibles() || !/^[0-9a-f]{15}$/.test(clientTransactionId)) return null;
-  const intento = await db.queryOne<FilaIntento>(
-    `SELECT ${COLUMNAS_INTENTO} FROM cobro_intentos i JOIN cobro_links l ON l.id = i.link_id WHERE i.client_transaction_id = $1`, [clientTransactionId]);
-  if (!intento) return null;
-  if (intento.estado === 'PREPARADO' && Number.isSafeInteger(payphoneId) && payphoneId > 0) await confirmar(intento, payphoneId);
-  return intento.token;
-}
-
-/** La empresa vuelve a preguntar a PayPhone por un pago que quedó en duda. */
-export async function verificarLink(tenantId: string, linkId: string): Promise<{ estado: 'PAGADO' | 'RECHAZADO' | 'POR_VERIFICAR'; mensaje: string }> {
-  await exigirLinks();
-  if (!esUuid(linkId)) throw new CatalogoInvalido('Link no encontrado.', 404);
-  const intento = await db.queryOne<FilaIntento>(
-    `SELECT ${COLUMNAS_INTENTO} FROM cobro_intentos i JOIN cobro_links l ON l.id = i.link_id
-     WHERE i.tenant_id = $1 AND i.link_id = $2 AND i.estado IN ${SIN_RESOLVER} LIMIT 1`, [tenantId, linkId]);
-  if (!intento?.payphone_id) throw new CatalogoInvalido('Este link no tiene pagos por verificar.', 409);
-  return confirmar(intento, Number(intento.payphone_id));
-}
-
-/** Descarta un pago en duda después de revisarlo en PayPhone. No registra ningún cobro. */
-export async function descartarDuda(tenantId: string, linkId: string): Promise<void> {
-  await exigirLinks();
-  if (!esUuid(linkId)) throw new CatalogoInvalido('Link no encontrado.', 404);
-  const ahora = new Date();
-  const enDuda = await db.queryOne("SELECT id FROM cobro_intentos WHERE tenant_id = $1 AND link_id = $2 AND estado = 'POR_VERIFICAR' LIMIT 1", [tenantId, linkId]);
-  if (!enDuda) throw new CatalogoInvalido('Primero pulsa Verificar en PayPhone. Solo se descarta un pago cuyo resultado sigue en duda.', 409);
-  await db.query(`UPDATE cobro_intentos SET estado = 'RECHAZADO', detalle = 'Descartado por la empresa después de revisarlo en PayPhone.', updated_at = $1
-    WHERE tenant_id = $2 AND link_id = $3 AND estado = 'POR_VERIFICAR'`, [ahora, tenantId, linkId]);
-}
-
-type Resultado = Awaited<ReturnType<typeof verificarLink>>;
-
-async function cerrarIntento(id: string, estado: Resultado['estado'], detalle: string): Promise<Resultado> {
-  await db.query("UPDATE cobro_intentos SET estado = $1, detalle = $2, updated_at = $3 WHERE id = $4 AND estado <> 'PAGADO'", [estado, detalle.slice(0, 300), new Date(), id]);
-  return { estado, mensaje: detalle };
-}
-
-/** Reserva el intento. Si algo cambió desde que el cliente abrió el link, no se confirma y PayPhone devuelve el dinero. */
-async function reservar(intento: FilaIntento, payphoneId: number): Promise<{ monto: number; cuentaId: string } | Resultado> {
-  return db.transaction(async (tx) => {
-    const [link] = await ejecutar<{ estado: string; monto: string | number; cuenta_id: string }>(tx, 'SELECT estado, monto, cuenta_id FROM cobro_links WHERE id = $1 FOR UPDATE', [intento.link_id]);
-    const [actual] = await ejecutar<{ estado: string; updated_at: string | Date }>(tx, 'SELECT estado, updated_at FROM cobro_intentos WHERE id = $1 FOR UPDATE', [intento.id]);
-    if (actual.estado === 'PAGADO') return { estado: 'PAGADO', mensaje: 'Este pago ya estaba registrado.' };
-    if (actual.estado === 'RECHAZADO') return { estado: 'RECHAZADO', mensaje: 'Este pago no se completó.' };
-    if (actual.estado === 'CONFIRMANDO' && Date.now() - new Date(actual.updated_at).getTime() < CONFIRMACION_COLGADA_MS) {
-      return { estado: 'POR_VERIFICAR', mensaje: 'PayPhone está confirmando este pago. Vuelve a verificarlo en unos minutos.' };
+  const abierta = await db.transaction(async (tx) => {
+    // Mismo orden que crearLink (cuenta y luego link): dos clics a la vez no abren dos páginas.
+    await ejecutar(tx, 'SELECT id FROM cuentas_por_cobrar WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [datos.tenant_id, datos.cuenta_id]);
+    const [link] = await ejecutar<{ estado: string }>(tx, 'SELECT estado FROM cobro_links WHERE id = $1 FOR UPDATE', [datos.id]);
+    if (link?.estado !== 'ACTIVO') throw new CatalogoInvalido('Este link ya no está disponible.', 409);
+    const [previa] = await ejecutar<Pick<FilaIntento, 'estado' | 'checkout_url' | 'vence_en'>>(tx,
+      `SELECT estado, checkout_url, vence_en FROM cobro_intentos WHERE link_id = $1 AND estado IN ${SIN_RESOLVER} LIMIT 1`, [datos.id]);
+    if (previa) {
+      if (previa.estado === 'ABIERTO' && previa.checkout_url && new Date(previa.vence_en) > new Date()) return previa.checkout_url;
+      throw new CatalogoInvalido(ESPERA, 429);
     }
-    if (actual.estado === 'PREPARADO') {
-      const [otro] = await ejecutar(tx, `SELECT id FROM cobro_intentos WHERE link_id = $1 AND estado IN ${SIN_RESOLVER} LIMIT 1`, [intento.link_id]);
-      const [cuenta] = await ejecutar<{ estado: string; saldo_pendiente: string | number }>(tx, 'SELECT estado, saldo_pendiente FROM cuentas_por_cobrar WHERE tenant_id = $1 AND id = $2', [intento.tenant_id, link.cuenta_id]);
-      if (otro || link.estado !== 'ACTIVO' || !cuenta || ['PAGADO', 'ANULADO'].includes(cuenta.estado) || Number(cuenta.saldo_pendiente) + 0.004 < Number(link.monto)) {
-        const mensaje = 'El link dejó de estar disponible antes de confirmar. PayPhone devuelve el dinero al cliente.';
-        await ejecutar(tx, "UPDATE cobro_intentos SET estado = 'RECHAZADO', detalle = $1, updated_at = $2 WHERE id = $3", [mensaje, new Date(), intento.id]);
-        return { estado: 'RECHAZADO', mensaje };
-      }
-    }
-    await ejecutar(tx, "UPDATE cobro_intentos SET estado = 'CONFIRMANDO', payphone_id = $1, updated_at = $2 WHERE id = $3", [String(payphoneId), new Date(), intento.id]);
-    return { monto: Number(link.monto), cuentaId: link.cuenta_id };
+    const ahora = new Date();
+    await ejecutar(tx, `INSERT INTO cobro_intentos (id, tenant_id, link_id, aviso, vence_en, estado, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,'PREPARANDO',$6,$7)`,
+      [nuevo.id, datos.tenant_id, datos.id, nuevo.aviso, new Date(ahora.getTime() + MINUTOS_CHECKOUT * 60_000), ahora, ahora]);
+    return null;
   });
-}
-
-async function confirmar(intento: FilaIntento, payphoneId: number): Promise<Resultado> {
-  // Antes de reservar: sin la cuenta de la empresa no se puede preguntar y el intento queda como estaba.
-  const cuenta = await cuentaPayphone(intento.tenant_id);
-  if (!cuenta) return { estado: 'POR_VERIFICAR', mensaje: 'La cuenta de PayPhone no está conectada.' };
-  const reserva = await reservar(intento, payphoneId);
-  if ('estado' in reserva) return reserva;
-
-  let pago: ConfirmPaymentResult;
-  try {
-    pago = await confirmarPagoCon(cuenta, { id: payphoneId, clientTxId: intento.client_transaction_id });
-  } catch (error) {
-    console.error('[Link de cobro] confirmar', intento.id, error instanceof Error ? error.message : error);
-    return cerrarIntento(intento.id, 'POR_VERIFICAR', 'PayPhone no respondió. No sabemos si cobró: verifícalo antes de pedir otro pago.');
-  }
-  if (pago.statusCode === 2) return cerrarIntento(intento.id, 'RECHAZADO', 'PayPhone no aprobó el pago.');
-  if (pago.statusCode !== 3) return cerrarIntento(intento.id, 'POR_VERIFICAR', 'PayPhone todavía no aprueba el pago.');
-  if (pago.clientTransactionId !== intento.client_transaction_id || Number(pago.amount) !== toCentavos(reserva.monto)) {
-    return cerrarIntento(intento.id, 'POR_VERIFICAR', 'PayPhone aprobó un pago con otros datos. Revísalo en tu cuenta de PayPhone.');
-  }
+  if (abierta) return abierta;
 
   try {
-    await db.transaction(async (tx) => {
-      const [actual] = await ejecutar<{ estado: string }>(tx, 'SELECT estado FROM cobro_intentos WHERE id = $1 FOR UPDATE', [intento.id]);
-      if (actual.estado === 'PAGADO') return;
-      const ahora = new Date();
-      await aplicarPagoCobrar(tx, intento.tenant_id, reserva.cuentaId, {
-        fecha: hoyEcuador(), monto: reserva.monto, metodoPago: 'PAYPHONE', referencia: String(pago.transactionId ?? payphoneId).slice(0, 100),
-        notas: `Link de cobro. Autorización ${pago.authorizationCode ?? 'sin código'}.`,
-      }, { exacto: true });
-      await ejecutar(tx, "UPDATE cobro_intentos SET estado = 'PAGADO', autorizacion = $1, detalle = NULL, updated_at = $2 WHERE id = $3", [pago.authorizationCode?.slice(0, 50) ?? null, ahora, intento.id]);
-      await ejecutar(tx, "UPDATE cobro_links SET estado = 'PAGADO', pagado_en = $1 WHERE id = $2", [ahora, intento.link_id]);
-    });
+    const { paymentLinkId, checkoutUrl } = await createBendoPaymentLink({
+      pagoId: nuevo.id, appUrl: base, subtotalCentavos: Math.round(Number(datos.monto) * 100), ivaCentavos: 0, minutos: MINUTOS_CHECKOUT,
+      descripcion: `Pago ${datos.numero_documento ?? ''} a ${datos.empresa}`.replace(/\s+/g, ' ').slice(0, 100),
+      webhookUrl: `${base}/api/pagos/aviso/${nuevo.aviso}`,
+    }, cuenta);
+    // Se cuenta desde ahora: la página de BENDO empezó a correr al crearse.
+    const ahora = new Date();
+    await db.query("UPDATE cobro_intentos SET estado = 'ABIERTO', bendo_link_id = $1, checkout_url = $2, vence_en = $3, updated_at = $4 WHERE id = $5",
+      [paymentLinkId, checkoutUrl, new Date(ahora.getTime() + MINUTOS_CHECKOUT * 60_000), ahora, nuevo.id]);
+    return checkoutUrl;
   } catch (error) {
-    console.error('[Link de cobro] registrar', intento.id, error instanceof Error ? error.message : error);
-    return cerrarIntento(intento.id, 'POR_VERIFICAR', 'PayPhone cobró el pago, pero la cuenta cambió y no se pudo registrar. Revisa el saldo y la transacción en PayPhone.');
+    await cambiar(nuevo.id, 'CERRADO', 'No se pudo abrir la página de pago.').catch((e: unknown) => anotar('cerrar', e));
+    throw error;
   }
-  return { estado: 'PAGADO', mensaje: 'Pago confirmado y registrado en la cuenta.' };
+}
+
+/** Aviso de BENDO. `null` si no corresponde a ningún pago. */
+export async function recibirAviso(aviso: string): Promise<Resultado | null> {
+  if (!esToken(aviso) || !await linksDisponibles()) return null;
+  const [intento] = await buscarIntentos('i.aviso = $1', [aviso]);
+  return intento ? revisar(intento) : null;
 }

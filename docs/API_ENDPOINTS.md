@@ -263,7 +263,7 @@
 | Métodos | Ruta | Implementación |
 |---|---|---|
 | POST | `/api/pagos/:token` | [route.ts](../src/app/api/pagos/%5Btoken%5D/route.ts) |
-| GET | `/api/pagos/respuesta` | [route.ts](../src/app/api/pagos/respuesta/route.ts) |
+| POST | `/api/pagos/aviso/:aviso` | [route.ts](../src/app/api/pagos/aviso/%5Baviso%5D/route.ts) |
 
 ## sri
 

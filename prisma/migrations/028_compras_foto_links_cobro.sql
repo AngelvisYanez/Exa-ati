@@ -18,13 +18,14 @@ CREATE TABLE IF NOT EXISTS compras_foto (
   PRIMARY KEY (tenant_id, clave)
 );
 
--- Cuenta de PayPhone de cada empresa. El token se guarda cifrado y nunca se devuelve.
+-- Cuenta BENDO de cada empresa. El secreto se guarda cifrado y nunca se devuelve.
 CREATE TABLE IF NOT EXISTS pasarela_cobro (
-  tenant_id      UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
-  store_id       VARCHAR(100) NOT NULL,
-  token_cifrado  TEXT NOT NULL,
-  usuario_id     VARCHAR(64),
-  updated_at     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  tenant_id        UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  client_id        VARCHAR(200) NOT NULL,
+  secreto_cifrado  TEXT NOT NULL,
+  punto_venta      VARCHAR(120) NOT NULL,
+  usuario_id       VARCHAR(64),
+  updated_at       TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- estado: ACTIVO, PAGADO o ANULADO. «Vencido» se calcula.
@@ -42,16 +43,19 @@ CREATE TABLE IF NOT EXISTS cobro_links (
 );
 CREATE INDEX IF NOT EXISTS cobro_links_cuenta_idx ON cobro_links (tenant_id, cuenta_id, created_at);
 
--- Un intento por cada vez que el cliente abre la pasarela.
--- estado: PREPARADO, CONFIRMANDO, PAGADO, RECHAZADO o POR_VERIFICAR.
+-- Página de pago de BENDO abierta por el cliente. `aviso` identifica su webhook.
+-- estado: PREPARANDO, ABIERTO, PAGADO, CERRADO, POR_VERIFICAR o DESCARTADO.
 CREATE TABLE IF NOT EXISTS cobro_intentos (
   id                     UUID PRIMARY KEY,
   tenant_id              UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   link_id                UUID NOT NULL REFERENCES cobro_links(id) ON DELETE CASCADE,
-  client_transaction_id  VARCHAR(30) NOT NULL UNIQUE,
-  payphone_id            VARCHAR(30),
-  autorizacion           VARCHAR(50),
-  estado                 VARCHAR(15) NOT NULL DEFAULT 'PREPARADO',
+  aviso                  VARCHAR(48) NOT NULL UNIQUE,
+  bendo_link_id          VARCHAR(120),
+  checkout_url           TEXT,
+  vence_en               TIMESTAMP(3) NOT NULL,
+  transaccion            VARCHAR(120),
+  autorizacion           VARCHAR(120),
+  estado                 VARCHAR(15) NOT NULL DEFAULT 'PREPARANDO',
   detalle                VARCHAR(300),
   created_at             TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at             TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -34,3 +34,13 @@ Migraciones: `024_bendo_pagos.sql`. (`025_bendo_config.sql` agregó columnas her
    activa la cuenta (el webhook responde 200 para evitar reintentos infinitos). Responde 503 mientras la API
    no confirme, para que Geopagos reintente. `IntentCancelled` marca cancelado/expirado.
 5. `aprobarPagoPlanUnico` activa la cuenta y extiende la vigencia. Es idempotente.
+
+## Links de cobro de cada empresa
+
+Las empresas cobran a sus propios clientes desde **Cuentas por Cobrar → Link de cobro**. Cada una conecta **su** Client ID y Client Secret, que se comprueban con BENDO y se guardan cifrados en `pasarela_cobro` (migración `028_compras_foto_links_cobro`). `BENDO_CLIENT_ID` y `BENDO_CLIENT_SECRET` son de la plataforma y nunca se usan aquí. Sí se comparten `BENDO_ENV` y `BENDO_CHECKOUT_BASE_URL`. Solo un administrador cambia la cuenta. Se usa el primer punto de venta del comercio.
+
+1. El cliente abre `/pagar/{token}` y pulsa Pagar. En ese momento se crea el link de BENDO: un solo pago, 30 minutos. Si vuelve a pulsar, se abre la misma página.
+2. BENDO avisa a `/api/pagos/aviso/{aviso}`, una dirección secreta y única por pago. ATI consulta `GET /api/v4/payments/links/{id}` y registra el cobro una sola vez. Responde 503 mientras BENDO no lo confirme.
+3. Si el aviso no llega, el pago se comprueba al abrir la página del cliente, el panel de la empresa o al crear otro link.
+
+BENDO cobra en el momento y ATI no puede deshacerlo. Mientras el cliente tiene abierta la página de pago no se puede crear otro link para esa cuenta. Si se anula el link, un pago ya abierto se registra igual. Si la cuenta se pagó por otro medio o el monto no coincide, el pago queda por verificar: la empresa lo resuelve o devuelve el dinero desde BENDO. El total se envía sin desglose de IVA.

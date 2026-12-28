@@ -12,18 +12,6 @@ Los cupos de emisión y WhatsApp se aplican por cuenta y mes calendario de Ecuad
 
 Las migraciones PostgreSQL `022_plan_unico.sql` y `023_planes_ati.sql` preparan los cobros y consumos. Probar el Botón de Pago con el comercio y el dominio configurados antes de publicar la oferta.
 
-## Links de cobro de cada empresa
-
-Las empresas cobran a sus propios clientes desde **Cuentas por Cobrar → Link de cobro**. Usan el Botón de Pago con **su** token y StoreId, guardados cifrados en `pasarela_cobro`. Las variables `PAYPHONE_TOKEN` y `PAYPHONE_STORE_ID` son de la plataforma y nunca se usan aquí. Solo un administrador cambia la cuenta.
-
-Cada empresa crea en PayPhone Developer una aplicación WEB con el dominio de ATI y la URL de respuesta `{APP_URL}/api/pagos/respuesta`. El origen sale de `PAYPHONE_APP_URL`.
-
-1. El cliente abre `/pagar/{token}` y pulsa Pagar. El pago se prepara en ese momento, no al abrir la página.
-2. PayPhone lo devuelve a `/api/pagos/respuesta`. ATI comprueba que el link y el saldo sigan vigentes, confirma por servidor y registra el cobro en la cuenta.
-3. Si el link se anuló o la cuenta ya se pagó, ATI no confirma y PayPhone revierte el cobro.
-
-Si PayPhone no responde o devuelve otros datos, el pago queda por verificar, el link se bloquea y la empresa puede verificarlo o descartarlo. Si el cliente cierra el navegador antes de volver, el pago no se confirma y PayPhone lo revierte. El total se envía sin desglose de IVA. ATI no devuelve pagos: se hace desde PayPhone.
-
 ## Planes anteriores
 
 Integración alineada con **exacontable**: [Payment Links](https://docs.payphone.app) (`POST /api/Links`) + webhook notify + polling.

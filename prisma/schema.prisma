@@ -999,11 +999,12 @@ model CompraFoto {
 }
 
 model PasarelaCobro {
-  tenantId     String   @id @map("tenant_id") @db.Uuid
-  storeId      String   @map("store_id") @db.VarChar(100)
-  tokenCifrado String   @map("token_cifrado") @db.Text
-  usuarioId    String?  @map("usuario_id") @db.VarChar(64)
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+  tenantId       String   @id @map("tenant_id") @db.Uuid
+  clientId       String   @map("client_id") @db.VarChar(200)
+  secretoCifrado String   @map("secreto_cifrado") @db.Text
+  puntoVenta     String   @map("punto_venta") @db.VarChar(120)
+  usuarioId      String?  @map("usuario_id") @db.VarChar(64)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1033,10 +1034,13 @@ model CobroIntento {
   id                  String   @id @default(uuid()) @db.Uuid
   tenantId            String   @map("tenant_id") @db.Uuid
   linkId              String   @map("link_id") @db.Uuid
-  clientTransactionId String   @unique @map("client_transaction_id") @db.VarChar(30)
-  payphoneId          String?  @map("payphone_id") @db.VarChar(30)
-  autorizacion        String?  @db.VarChar(50)
-  estado              String   @default("PREPARADO") @db.VarChar(15) // PREPARADO, CONFIRMANDO, PAGADO, RECHAZADO, POR_VERIFICAR
+  aviso               String   @unique @db.VarChar(48)
+  bendoLinkId         String?  @map("bendo_link_id") @db.VarChar(120)
+  checkoutUrl         String?  @map("checkout_url") @db.Text
+  venceEn             DateTime @map("vence_en")
+  transaccion         String?  @db.VarChar(120)
+  autorizacion        String?  @db.VarChar(120)
+  estado              String   @default("PREPARANDO") @db.VarChar(15) // PREPARANDO, ABIERTO, PAGADO, CERRADO, POR_VERIFICAR, DESCARTADO
   detalle             String?  @db.VarChar(300)
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")

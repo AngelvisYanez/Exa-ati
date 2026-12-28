@@ -6,7 +6,7 @@ import { anularLink, descartarDuda, verificarLink } from '@/services/sri-api/lin
 
 type Contexto = { params: Promise<{ id: string; linkId: string }> };
 
-/** `verificar` vuelve a preguntar a PayPhone. `descartar` cierra un pago en duda sin registrar un cobro. */
+/** `verificar` vuelve a preguntar a BENDO. `descartar` cierra un pago en duda sin registrar un cobro. */
 export async function POST(req: Request, { params }: Contexto) {
   try {
     const { tenantId } = await acceso(req, 'cuentas-por-cobrar');
@@ -24,8 +24,7 @@ export async function POST(req: Request, { params }: Contexto) {
 export async function DELETE(req: Request, { params }: Contexto) {
   try {
     const { tenantId } = await acceso(req, 'cuentas-por-cobrar');
-    await anularLink(tenantId, (await params).linkId);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, aviso: await anularLink(tenantId, (await params).linkId) });
   } catch (error) {
     return respuestaCatalogo(error, 'Payment Links Void Error');
   }
