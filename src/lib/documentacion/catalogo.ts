@@ -128,11 +128,12 @@ export const guides: readonly Guide[] = [
   {
     slug: "inventario", group: sales, title: "Inventario y kardex",
     summary: "Consulta existencias y registra o revisa movimientos de productos.",
-    keywords: "stock SKU producto categoría catálogo entrada salida ajuste kardex",
+    keywords: "stock SKU producto categoría catálogo entrada salida ajuste kardex compra foto factura",
     links: [{ href: "/inventario", label: "Abrir Inventario", module: "inventario", roles: admins }],
     sections: [
       { id: "productos", title: "Buscar productos y revisar existencias", body: "Usa el código o nombre para ubicar el producto. Revisa su estado y stock en la empresa activa. Si trabajas con artículos inactivos, activa el filtro correspondiente." },
       { id: "kardex", title: "Consultar el kardex y registrar movimientos", body: "El kardex muestra movimientos que explican el saldo. Verifica el producto y la unidad antes de registrar un ajuste.", steps: ["Selecciona el producto y revisa los movimientos existentes.", "Si tu acceso lo permite, registra el tipo de movimiento y la cantidad, con una referencia que permita identificar el origen.", "Confirma que el movimiento aparezca en el kardex y que el stock resultante sea el esperado."] },
+      { id: "compra-foto", title: "Registrar una compra con una foto", body: "Úsala para facturas o notas de venta que no tienes en XML. La foto se envía al proveedor de IA de tu empresa y ATI no la guarda.", steps: ["Pulsa Registrar compra y luego Usar una foto. También puedes usar la cámara del Asistente IA.", "Compara cada dato con tu factura y corrige lo que esté mal.", "Asigna cada línea a un producto y pulsa Registrar compra."] },
     ],
   },
   {
@@ -154,17 +155,17 @@ export const guides: readonly Guide[] = [
   {
     slug: "gastos", group: finance, title: "Gastos del negocio",
     summary: "Registra arriendo, servicios, sueldos y otros gastos para conocer tu ganancia.",
-    keywords: "gasto egreso arriendo luz agua sueldo combustible ganancia neta caja chica",
+    keywords: "foto factura gasto egreso arriendo luz agua sueldo combustible ganancia neta caja chica",
     links: [{ href: "/gastos", label: "Abrir Gastos", module: "cuentas-por-pagar", roles: admins }],
     sections: [
-      { id: "registrar-gasto", title: "Registrar un gasto", body: "La mercadería para vender se registra en Inventario, no aquí. Una factura puede ser inventario o gasto, no ambos.", steps: ["Pulsa Registrar gasto. Si tienes la factura en el sistema, elígela para llenar los datos.", "Escribe en qué se gastó, elige la categoría y cómo se pagó.", "Revisa el IVA y pulsa Guardar gasto. Si pagaste con efectivo de tu caja, se descuenta del turno abierto."] },
+      { id: "registrar-gasto", title: "Registrar un gasto", body: "La mercadería para vender se registra en Inventario, no aquí. Una factura puede ser inventario o gasto, no ambos.", steps: ["Pulsa Registrar gasto. Si tienes la factura en el sistema, elígela para llenar los datos. Si no, usa una foto y revisa lo leído.", "Escribe en qué se gastó, elige la categoría y cómo se pagó.", "Revisa el IVA y pulsa Guardar gasto. Si pagaste con efectivo de tu caja, se descuenta del turno abierto."] },
       { id: "anular-gasto", title: "Anular un gasto", body: "Pulsa Anular junto al gasto. Si salió de una caja que ya se cerró no se puede anular: registra la devolución como un ingreso en tu caja." },
     ],
   },
   {
     slug: "cuentas-por-cobrar-y-pagar", group: finance, title: "Cuentas por cobrar y por pagar",
     summary: "Controla vencimientos, saldos, cobros y pagos a proveedores.",
-    keywords: "cartera CxC CxP aging morosidad abono vencido deuda saldo historial forma pago",
+    keywords: "link de cobro PayPhone tarjeta cartera CxC CxP aging morosidad abono vencido deuda saldo historial forma pago",
     links: [
       { href: "/cuentas-por-cobrar", label: "Abrir Cuentas por Cobrar", module: "cuentas-por-cobrar", roles: admins },
       { href: "/cuentas-por-pagar", label: "Abrir Cuentas por Pagar", module: "cuentas-por-pagar", roles: admins },
@@ -172,6 +173,7 @@ export const guides: readonly Guide[] = [
     sections: [
       { id: "vencimientos", title: "Consultar saldos y vencimientos", body: "Usa Cuentas por Cobrar para saldos de clientes y Cuentas por Pagar para saldos de proveedores. Consulta los vencimientos por cuenta y el resumen por antigüedad. Una factura a crédito puede originar una cuenta por cobrar desde el flujo de emisión." },
       { id: "registrar-abono", title: "Registrar un cobro, pago o abono", body: "Localiza primero la cuenta y verifica el tercero y el saldo. El registro actualiza el saldo de la cuenta seleccionada.", steps: ["Abre la cuenta correspondiente y elige la acción para registrar el cobro o pago.", "Ingresa importe, fecha, método y referencia cuando corresponda.", "Verifica el nuevo saldo y el historial antes de registrar otro movimiento."] },
+      { id: "link-cobro", title: "Cobrar con un link", body: "Tu cliente paga con tarjeta y el dinero entra a la cuenta de PayPhone de tu empresa. Un administrador la conecta la primera vez.", steps: ["En Cuentas por Cobrar pulsa el icono de link junto a la cuenta.", "Revisa el monto y la vigencia y pulsa Crear link.", "Cópialo o envíalo por WhatsApp. Al pagarse, el cobro se registra solo.", "Si un pago queda por verificar, pulsa Verificar en PayPhone antes de pedir otro."] },
     ],
   },
   {

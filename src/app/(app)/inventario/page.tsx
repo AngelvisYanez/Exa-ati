@@ -10,6 +10,7 @@ import { ViewModeToggle } from "@/components/lists/ListToolbar";
 import { useViewMode } from "@/components/lists/useViewMode";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/apiFetch";
+import { dejarFoto, useFotoPendiente } from "@/lib/foto-factura";
 import { cn } from "@/lib/utils";
 import { posFont } from "../punto-de-venta/_lib/pos-font";
 import CategoriasPanel from "./_components/CategoriasPanel";
@@ -53,6 +54,7 @@ export default function InventarioPage() {
 
   const [drawer, setDrawer] = useState<{ clave: number; producto: Producto | null } | null>(null);
   const [comprasAbiertas, setComprasAbiertas] = useState(false);
+  const foto = useFotoPendiente("compra");
   const [seleccionado, setSeleccionado] = useState<Producto | null>(null);
 
   useEffect(() => {
@@ -350,11 +352,13 @@ export default function InventarioPage() {
         </div>
       </main>
 
-      {comprasAbiertas && (
+      {(comprasAbiertas || foto) && (
         <ComprasDrawer
+          foto={foto}
           categorias={categorias}
           onClose={() => {
             setComprasAbiertas(false);
+            if (foto) dejarFoto(null);
             refrescar();
           }}
           onRegistrada={(mensaje) => {

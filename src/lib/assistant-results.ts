@@ -51,7 +51,7 @@ const labels: Record<string, string> = {
   unreadCount: 'Sin leer', updated: 'Actualizadas', label: 'Tramo', total: 'Total', totalLiquido: 'Total líquido',
   message: 'Detalle', currency: 'Moneda', clave_acceso: 'Clave de acceso', compras: 'Compras deducibles', ventas: 'Ventas',
   fecha_desde: 'Desde', fecha_hasta: 'Hasta', updated_at: 'Última actualización', saludTributariaPct: 'Salud tributaria (%)',
-  variacion: 'Variación', ventasSinImpuestos: 'Ventas sin impuestos', ventasConCosto: 'Ventas con costo', costoVendido: 'Costo', gananciaBruta: 'Ganancia bruta', gananciaNeta: 'Ganancia neta', gastosDelMes: 'Gastos sin IVA', gastosSinIva: 'Sin IVA', ivaDeGastos: 'IVA', totalGastado: 'Total gastado', registrados: 'Gastos registrados', ventasEfectivo: 'Ventas en efectivo', efectivoEsperado: 'Debería haber', validaHasta: 'Válida hasta', numero: 'Número', comparadoCon: 'Comparado con', anio: 'Año', periodo: 'Período', fechaDesde: 'Desde', fechaHasta: 'Hasta', posItems: 'Productos', items: 'Artículos',
+  variacion: 'Variación', venceEn: 'Vence', ventasSinImpuestos: 'Ventas sin impuestos', ventasConCosto: 'Ventas con costo', costoVendido: 'Costo', gananciaBruta: 'Ganancia bruta', gananciaNeta: 'Ganancia neta', gastosDelMes: 'Gastos sin IVA', gastosSinIva: 'Sin IVA', ivaDeGastos: 'IVA', totalGastado: 'Total gastado', registrados: 'Gastos registrados', ventasEfectivo: 'Ventas en efectivo', efectivoEsperado: 'Debería haber', validaHasta: 'Válida hasta', numero: 'Número', comparadoCon: 'Comparado con', anio: 'Año', periodo: 'Período', fechaDesde: 'Desde', fechaHasta: 'Hasta', posItems: 'Productos', items: 'Artículos',
 };
 
 export function resultLabel(key: string) {

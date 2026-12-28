@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
+import { dejarFoto, useFotoPendiente } from "@/lib/foto-factura";
 import { nombreCategoria, nombrePago } from "@/lib/gastos";
 import type { Gasto, ResumenGastos } from "@/services/sri-api/gastos";
 import { Campo, Cifra, Pagina, enviar, fechaCorta, hoyLocal, mensajeDe, usd, useDatos } from "../_components/operacion";
@@ -17,6 +18,8 @@ export default function GastosPage() {
   const [mes, setMes] = useState(() => hoyLocal().slice(0, 7));
   const { datos, error, cargando, recargar } = useDatos<{ gastos: Gasto[]; resumen: ResumenGastos }>(`/api/gastos?mes=${mes}`, "No se pudieron cargar los gastos");
   const [nuevo, setNuevo] = useState(false);
+  const foto = useFotoPendiente("gasto");
+  const cerrar = () => { setNuevo(false); if (foto) dejarFoto(null); };
   const [anular, setAnular] = useState<Gasto | null>(null);
   const [anulando, setAnulando] = useState(false);
 
@@ -79,7 +82,7 @@ export default function GastosPage() {
           {datos!.gastos.length < datos!.resumen.cantidad && <p className="text-sm text-pos-muted">Se muestran los {datos!.gastos.length} más recientes de {datos!.resumen.cantidad}. Los totales incluyen todos.</p>}
         </>
       )}
-      {nuevo && <GastoDrawer onClose={() => setNuevo(false)} onGuardado={(mensaje) => { toast.success(mensaje); setNuevo(false); recargar(); }} />}
+      {(nuevo || foto) && <GastoDrawer foto={foto} onClose={cerrar} onGuardado={(mensaje) => { toast.success(mensaje); cerrar(); recargar(); }} />}
       <ConfirmDialog open={!!anular} title="Anular gasto" variant="danger" confirmLabel="Anular gasto" loading={anulando} onConfirm={confirmarAnular} onCancel={() => setAnular(null)}
         message={anular ? `«${anular.descripcion}» por ${usd.format(anular.total)} dejará de sumar en tus gastos.${anular.pagadoCon === "CAJA" ? " El efectivo volverá a tu caja si sigue abierta." : ""}${anular.conFactura ? " La factura quedará disponible para registrarla de nuevo." : ""}` : ""} />
     </Pagina>

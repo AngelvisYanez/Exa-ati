@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**179 rutas; 282 operaciones HTTP declaradas.**
+**186 rutas; 294 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -167,8 +167,11 @@
 |---|---|---|
 | GET, POST | `/api/cuentas-por-cobrar` | [route.ts](../src/app/api/cuentas-por-cobrar/route.ts) |
 | GET, PUT, DELETE | `/api/cuentas-por-cobrar/:id` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/route.ts) |
+| GET, POST | `/api/cuentas-por-cobrar/:id/links` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/links/route.ts) |
+| POST, DELETE | `/api/cuentas-por-cobrar/:id/links/:linkId` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/links/%5BlinkId%5D/route.ts) |
 | GET, POST | `/api/cuentas-por-cobrar/:id/pagos` | [route.ts](../src/app/api/cuentas-por-cobrar/%5Bid%5D/pagos/route.ts) |
 | GET | `/api/cuentas-por-cobrar/aging` | [route.ts](../src/app/api/cuentas-por-cobrar/aging/route.ts) |
+| GET, PUT, DELETE | `/api/cuentas-por-cobrar/pasarela` | [route.ts](../src/app/api/cuentas-por-cobrar/pasarela/route.ts) |
 
 ## cuentas-por-pagar
 
@@ -205,6 +208,7 @@
 | GET, POST | `/api/gastos` | [route.ts](../src/app/api/gastos/route.ts) |
 | DELETE | `/api/gastos/:id` | [route.ts](../src/app/api/gastos/%5Bid%5D/route.ts) |
 | GET | `/api/gastos/facturas` | [route.ts](../src/app/api/gastos/facturas/route.ts) |
+| POST | `/api/gastos/foto` | [route.ts](../src/app/api/gastos/foto/route.ts) |
 
 ## health
 
@@ -221,6 +225,7 @@
 | GET | `/api/inventario/codigo-sugerido` | [route.ts](../src/app/api/inventario/codigo-sugerido/route.ts) |
 | GET, POST | `/api/inventario/compras` | [route.ts](../src/app/api/inventario/compras/route.ts) |
 | GET | `/api/inventario/compras/:claveAcceso` | [route.ts](../src/app/api/inventario/compras/%5BclaveAcceso%5D/route.ts) |
+| POST, PUT | `/api/inventario/compras/foto` | [route.ts](../src/app/api/inventario/compras/foto/route.ts) |
 | GET, POST | `/api/inventario/costos` | [route.ts](../src/app/api/inventario/costos/route.ts) |
 | GET, POST | `/api/inventario/movimientos` | [route.ts](../src/app/api/inventario/movimientos/route.ts) |
 
@@ -252,6 +257,13 @@
 | Métodos | Ruta | Implementación |
 |---|---|---|
 | GET, PATCH | `/api/notificaciones` | [route.ts](../src/app/api/notificaciones/route.ts) |
+
+## pagos
+
+| Métodos | Ruta | Implementación |
+|---|---|---|
+| POST | `/api/pagos/:token` | [route.ts](../src/app/api/pagos/%5Btoken%5D/route.ts) |
+| GET | `/api/pagos/respuesta` | [route.ts](../src/app/api/pagos/respuesta/route.ts) |
 
 ## sri
 

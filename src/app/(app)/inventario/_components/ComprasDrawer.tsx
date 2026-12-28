@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Plus, Search, ShoppingCart } from "lucide-react";
+import { ArrowLeft, Camera, ChevronRight, Plus, Search, ShoppingCart } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { apiFetch } from "@/lib/apiFetch";
 import { CODIGO_MAX, etiquetaStock } from "@/lib/inventario/catalogo";
 import { cn } from "@/lib/utils";
 import type { Compra, LineaCompra } from "@/services/sri-api/compras";
+import CompraFoto from "./CompraFoto";
 import Drawer from "./Drawer";
 import { botonPrimario, botonSecundario, campoClase } from "./ProductoDrawer";
 import { leerError, productoDesdeApi, type Categoria, type Producto } from "../_lib/inventario";
@@ -16,24 +17,26 @@ const usd = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" 
 const usdCosto = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 const fechaCorta = (fecha: string) => fecha.split("-").reverse().join("/");
 const numero = (valor: string) => (valor.trim() ? Number(valor.replace(",", ".")) : NaN);
-const OMITIR = "omitir";
+export const OMITIR = "omitir";
 const etiqueta = "mb-1 block text-xs font-medium";
 
 type Asignacion = { destino: string; unidades: string };
 type Detalle = { compra: Compra; sumaStock: boolean | null; lineas: LineaCompra[] };
 
 interface ComprasDrawerProps {
+  /** Foto elegida en el asistente. */
+  foto?: File | null;
   categorias: Categoria[];
   onClose: () => void;
   onRegistrada: (mensaje: string) => void;
 }
 
-function unidadesValidas(texto: string) {
+export function unidadesValidas(texto: string) {
   const n = numero(texto);
   return n >= 0.01 && Math.abs(Number(n.toFixed(2)) - n) < 1e-9;
 }
 
-export default function ComprasDrawer({ categorias, onClose, onRegistrada }: ComprasDrawerProps) {
+export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada }: ComprasDrawerProps) {
   const ids = useId();
   const [termino, setTermino] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -41,6 +44,10 @@ export default function ComprasDrawer({ categorias, onClose, onRegistrada }: Com
   const [lista, setLista] = useState<{ consulta: string; compras: Compra[]; error: string | null } | null>(null);
   const [intento, setIntento] = useState(0);
 
+  const [conFoto, setConFoto] = useState(!!foto);
+  // Solo la primera vez: después de volver o de registrarla no se carga de nuevo.
+  const [fotoInicial, setFotoInicial] = useState(foto);
+  const salirDeFoto = () => { setConFoto(false); setFotoInicial(null); };
   const [clave, setClave] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -150,6 +157,19 @@ export default function ComprasDrawer({ categorias, onClose, onRegistrada }: Com
   const mensajeError = error && (
     <p ref={errorRef} tabIndex={-1} role="alert" className="mb-3 rounded-[10px] bg-pos-brand-soft px-3 py-2 text-sm text-pos-brand focus:outline-none">{error}</p>
   );
+
+  if (conFoto) {
+    return (
+      <CompraFoto
+        foto={fotoInicial}
+        categorias={categorias}
+        onClose={onClose}
+        onVolver={salirDeFoto}
+        onDelSistema={(claveAcceso) => { salirDeFoto(); abrir(claveAcceso); }}
+        onRegistrada={(mensaje) => { onRegistrada(mensaje); salirDeFoto(); setIntento((n) => n + 1); }}
+      />
+    );
+  }
 
   if (clave) {
     return (
@@ -283,7 +303,12 @@ export default function ComprasDrawer({ categorias, onClose, onRegistrada }: Com
           </label>
         </div>
       }
-      pie={<p className="text-xs text-pos-muted">¿Falta una factura? Importa su XML o sincroniza el SRI desde Documentos.</p>}
+      pie={
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-pos-muted">¿Falta una factura? Importa su XML desde Documentos. Si no lo tienes, usa una foto.</p>
+          <button type="button" onClick={() => setConFoto(true)} className={cn(botonSecundario, "shrink-0")}><Camera className="size-4" aria-hidden /> Usar una foto</button>
+        </div>
+      }
     >
       {cargando ? <TableSkeleton rows={5} columns={3} /> : lista.error ? (
         <EmptyState icon={<ShoppingCart className="size-5" />} title="No se pudieron cargar las compras" description={lista.error}
@@ -310,7 +335,8 @@ export default function ComprasDrawer({ categorias, onClose, onRegistrada }: Com
   );
 }
 
-function CrearProducto({ linea, categorias, onCancelar, onCreado }: { linea: LineaCompra; categorias: Categoria[]; onCancelar: () => void; onCreado: (producto: Producto) => void }) {
+/** `linea` puede venir de un XML o de una foto. */
+export function CrearProducto({ linea, categorias, onCancelar, onCreado }: { linea: Pick<LineaCompra, "linea" | "codigo" | "descripcion" | "ivaPorcentaje">; categorias: Categoria[]; onCancelar: () => void; onCreado: (producto: Producto) => void }) {
   const ids = useId();
   const [nombre, setNombre] = useState(linea.descripcion);
   const [codigo, setCodigo] = useState(linea.codigo.slice(0, CODIGO_MAX));

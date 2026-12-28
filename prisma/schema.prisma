@@ -124,6 +124,10 @@ model Tenant {
   cajaMovimientos    CajaMovimiento[]
   gastos             Gasto[]
   cotizaciones       Cotizacion[]
+  comprasFoto        CompraFoto[]
+  pasarelaCobro      PasarelaCobro?
+  cobroLinks         CobroLink[]
+  cobroIntentos      CobroIntento[]
   controlMensual     ControlTributarioMensual[]
   resumenIr          ResumenIR[]
   planillasIess      PlanillaIESS[]
@@ -973,6 +977,75 @@ model CotizacionLinea {
 
   @@id([cotizacionId, linea])
   @@map("cotizacion_lineas")
+}
+
+/// Compras por foto y links de cobro: 028_compras_foto_links_cobro.sql.
+model CompraFoto {
+  tenantId        String   @map("tenant_id") @db.Uuid
+  clave           String   @db.VarChar(49)
+  proveedorRuc    String   @map("proveedor_ruc") @db.VarChar(13)
+  proveedorNombre String   @map("proveedor_nombre") @db.VarChar(255)
+  numero          String   @db.VarChar(17)
+  fecha           DateTime @db.Date
+  iva             Decimal  @db.Decimal(14, 2)
+  total           Decimal  @db.Decimal(14, 2)
+  lineas          String   @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, clave])
+  @@map("compras_foto")
+}
+
+model PasarelaCobro {
+  tenantId     String   @id @map("tenant_id") @db.Uuid
+  storeId      String   @map("store_id") @db.VarChar(100)
+  tokenCifrado String   @map("token_cifrado") @db.Text
+  usuarioId    String?  @map("usuario_id") @db.VarChar(64)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("pasarela_cobro")
+}
+
+model CobroLink {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  cuentaId  String    @map("cuenta_id") @db.Uuid
+  token     String    @unique @db.VarChar(48)
+  monto     Decimal   @db.Decimal(14, 2)
+  estado    String    @default("ACTIVO") @db.VarChar(10) // ACTIVO, PAGADO, ANULADO
+  venceEn   DateTime  @map("vence_en")
+  pagadoEn  DateTime? @map("pagado_en")
+  usuarioId String?   @map("usuario_id") @db.VarChar(64)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  intentos CobroIntento[]
+
+  @@index([tenantId, cuentaId, createdAt])
+  @@map("cobro_links")
+}
+
+model CobroIntento {
+  id                  String   @id @default(uuid()) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  linkId              String   @map("link_id") @db.Uuid
+  clientTransactionId String   @unique @map("client_transaction_id") @db.VarChar(30)
+  payphoneId          String?  @map("payphone_id") @db.VarChar(30)
+  autorizacion        String?  @db.VarChar(50)
+  estado              String   @default("PREPARADO") @db.VarChar(15) // PREPARADO, CONFIRMANDO, PAGADO, RECHAZADO, POR_VERIFICAR
+  detalle             String?  @db.VarChar(300)
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  link   CobroLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, estado])
+  @@map("cobro_intentos")
 }
 
 /// Unicidad del nombre por empresa sin distinguir mayúsculas: índice

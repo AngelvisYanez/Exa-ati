@@ -28,7 +28,7 @@ export class CatalogoSinMigrar extends Error {
 }
 
 export class CatalogoInvalido extends Error {
-  constructor(message: string, readonly status: 400 | 404 | 409 = 400) {
+  constructor(message: string, readonly status: 400 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 503 | 504 = 400) {
     super(message);
   }
 }

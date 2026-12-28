@@ -1,4 +1,7 @@
+import { CatalogoInvalido } from './catalogo-productos';
 import { getTenantLlmConfig, type TenantLlmConfig } from './tenant-llm-config';
+
+const MAX_TOKENS_IMAGEN = 16_000;
 
 export type ChatMessage = {
   role: 'user' | 'assistant';
@@ -984,6 +987,70 @@ async function callClaude(
   }
 
   return { text, toolCall };
+}
+
+type TipoCampo = 'string' | 'number';
+/** Un objeto anidado describe los elementos de una lista. */
+export type CampoImagen = TipoCampo | Record<string, TipoCampo>;
+
+function esquemaGemini(campos: Record<string, CampoImagen>): Record<string, unknown> {
+  return {
+    type: 'OBJECT', required: Object.keys(campos),
+    properties: Object.fromEntries(Object.entries(campos).map(([nombre, campo]) => [nombre, typeof campo === 'string'
+      ? { type: campo.toUpperCase(), nullable: true } : { type: 'ARRAY', items: esquemaGemini(campo) }])),
+  };
+}
+
+function esquemaClaude(campos: Record<string, CampoImagen>): Record<string, unknown> {
+  return {
+    type: 'object', required: Object.keys(campos), additionalProperties: false,
+    properties: Object.fromEntries(Object.entries(campos).map(([nombre, campo]) => [nombre, typeof campo === 'string'
+      ? { type: [campo, 'null'] } : { type: 'array', items: esquemaClaude(campo) }])),
+  };
+}
+
+/** Extrae datos de una imagen con el proveedor de la empresa. Sin herramientas: el modelo no puede ejecutar nada. */
+export async function leerImagenComoJson({ tenantId, instrucciones, tipo, base64, campos }: {
+  tenantId: string; instrucciones: string; tipo: string; base64: string; campos: Record<string, CampoImagen>;
+}): Promise<unknown> {
+  const { provider, model, geminiKey, claudeKey } = await resolveLlmForTenant(tenantId);
+  if (!provider) throw new CatalogoInvalido('Para leer fotos configura un proveedor en Configuración → Inteligencia IA.', 503);
+  const gemini = provider === 'gemini';
+  const [url, headers, body] = gemini ? [
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    { 'x-goog-api-key': geminiKey! },
+    { systemInstruction: { parts: [{ text: instrucciones }] },
+      contents: [{ role: 'user', parts: [{ inlineData: { mimeType: tipo, data: base64 } }, { text: 'Transcribe este documento.' }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: MAX_TOKENS_IMAGEN, responseMimeType: 'application/json', responseSchema: esquemaGemini(campos) } },
+  ] as const : [
+    'https://api.anthropic.com/v1/messages',
+    { 'x-api-key': claudeKey!, 'anthropic-version': '2023-06-01' },
+    { model, max_tokens: MAX_TOKENS_IMAGEN, system: instrucciones,
+      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: tipo, data: base64 } }, { type: 'text', text: 'Transcribe este documento.' }] }],
+      output_config: { format: { type: 'json_schema', schema: esquemaClaude(campos) } } },
+  ] as const;
+
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) });
+  } catch {
+    throw new CatalogoInvalido('El proveedor de IA no respondió a tiempo. Inténtalo de nuevo.', 504);
+  }
+  if (!respuesta.ok) {
+    console.error('[Leer imagen]', provider, model, respuesta.status);
+    throw new CatalogoInvalido(respuesta.status === 429 ? 'El proveedor de IA está saturado o sin cupo. Inténtalo en unos minutos.'
+      : 'El proveedor de IA rechazó la foto. Revisa la clave y el modelo en Configuración → Inteligencia IA.', 502);
+  }
+  const data = await respuesta.json();
+  const fin = gemini ? data?.candidates?.[0]?.finishReason : data?.stop_reason;
+  const partes: { text?: string; thought?: boolean; type?: string }[] = (gemini ? data?.candidates?.[0]?.content?.parts : data?.content) ?? [];
+  // Una respuesta cortada perdería líneas de la factura: no se aprovecha.
+  if (fin === (gemini ? 'STOP' : 'end_turn')) {
+    try {
+      return JSON.parse(partes.filter((p) => (gemini ? !p.thought : p.type === 'text')).map((p) => p.text ?? '').join(''));
+    } catch { /* cae al error común */ }
+  }
+  throw new CatalogoInvalido('No se pudo leer la foto completa. Prueba con otra más nítida o registra los datos a mano.', 422);
 }
 
 export async function testLlmConnection(provider: LlmProvider, apiKey: string, model: string) {

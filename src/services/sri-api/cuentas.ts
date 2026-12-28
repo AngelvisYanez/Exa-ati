@@ -9,6 +9,7 @@
 
 import { randomUUID } from 'crypto';
 import { db } from './db';
+import { ejecutar, redondear, type Tx } from './sql-tx';
 
 export type TipoCuenta = 'COBRAR' | 'PAGAR';
 
@@ -336,54 +337,34 @@ export async function registrarPagoCobrar(
   tenantId: string,
   cuentaId: string,
   pago: PagoDatos
-): Promise<any> {
+): Promise<{ cuentaId: string; saldoPendiente: number; estado: string; montoAplicado: number }> {
   await ensureCuentasTables();
   if (!pago.monto || pago.monto <= 0) {
     throw new Error('El monto del pago debe ser mayor a cero');
   }
+  return db.transaction((tx) => aplicarPagoCobrar(tx, tenantId, cuentaId, pago));
+}
 
-  const cuenta = await obtenerCuentaPorCobrar(tenantId, cuentaId);
+/** Bloquea la cuenta mientras descuenta el saldo: un cobro manual y uno en línea a la vez no se pisan. */
+export async function aplicarPagoCobrar(tx: Tx, tenantId: string, cuentaId: string, pago: PagoDatos, { exacto = false } = {}) {
+  const [cuenta] = await ejecutar<{ estado: string; saldo_pendiente: string | number; fecha_vencimiento: string | Date | null }>(tx,
+    'SELECT estado, saldo_pendiente, fecha_vencimiento FROM cuentas_por_cobrar WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, cuentaId]);
   if (!cuenta) throw new Error('Cuenta por cobrar no encontrada');
   if (cuenta.estado === 'ANULADO') throw new Error('La cuenta está anulada');
   if (cuenta.estado === 'PAGADO') throw new Error('La cuenta ya está pagada');
+  const saldo = Number(cuenta.saldo_pendiente);
+  if (exacto && Number(pago.monto) > saldo + 0.004) throw new Error('El pago supera el saldo pendiente');
 
-  const monto = Math.min(Number(pago.monto), Number(cuenta.saldo_pendiente));
-  const nuevoSaldo = Math.max(0, Number(cuenta.saldo_pendiente) - monto);
-
+  const monto = Math.min(Number(pago.monto), saldo);
+  const saldoPendiente = redondear(Math.max(0, saldo - monto), 2);
+  const estado = saldoPendiente <= 0.004 ? 'PAGADO' : esVencida(cuenta.fecha_vencimiento) ? 'VENCIDO' : 'PARCIAL';
   const ahora = new Date();
-  await db.insert(
-    TABLA_PAGOS,
-    {
-      id: randomUUID(),
-      tenant_id: tenantId,
-      tipo_cuenta: 'COBRAR',
-      cuenta_cobrar_id: cuentaId,
-      cuenta_pagar_id: null,
-      fecha: aFecha(pago.fecha),
-      monto,
-      metodo_pago: pago.metodoPago || null,
-      referencia: pago.referencia || null,
-      notas: pago.notas || null,
-      created_at: ahora,
-      updated_at: ahora,
-    },
-    'id'
-  );
-
-  const estado = nuevoSaldo <= 0.004
-    ? 'PAGADO'
-    : esVencida(cuenta.fecha_vencimiento)
-      ? 'VENCIDO'
-      : 'PARCIAL';
-
-  await db.update(
-    TABLA_CXC,
-    { saldo_pendiente: nuevoSaldo, estado, updated_at: ahora },
-    'tenant_id = $1 AND id = $2',
-    [tenantId, cuentaId]
-  );
-
-  return { cuentaId, saldoPendiente: nuevoSaldo, estado, montoAplicado: monto };
+  await ejecutar(tx, `INSERT INTO pagos_cuentas (id, tenant_id, tipo_cuenta, cuenta_cobrar_id, fecha, monto, metodo_pago, referencia, notas, created_at, updated_at)
+    VALUES ($1,$2,'COBRAR',$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [randomUUID(), tenantId, cuentaId, aFecha(pago.fecha), monto, pago.metodoPago || null, pago.referencia || null, pago.notas || null, ahora, ahora]);
+  await ejecutar(tx, 'UPDATE cuentas_por_cobrar SET saldo_pendiente = $1, estado = $2, updated_at = $3 WHERE tenant_id = $4 AND id = $5',
+    [saldoPendiente, estado, ahora, tenantId, cuentaId]);
+  return { cuentaId, saldoPendiente, estado, montoAplicado: monto };
 }
 
 export async function anularCuentaPorCobrar(tenantId: string, id: string): Promise<void> {

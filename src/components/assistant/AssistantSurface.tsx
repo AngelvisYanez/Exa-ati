@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, Bot, ListChecks, MessageSquarePlus, Send, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowDownLeft, ArrowUpRight, Bot, Camera, ListChecks, MessageSquarePlus, Send, X } from 'lucide-react';
+import { dejarFoto, type DestinoFoto } from '@/lib/foto-factura';
 import { moduleFromPath } from '@/lib/modules-catalog';
 import { downloadLink, moduleLink, type AssistantCapability } from '@/lib/assistant-results';
 import { useAssistant } from './AssistantProvider';
@@ -24,6 +26,8 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
   const { mode, messages, busy, proposal, error, providerIssue, company, pathname, capabilities, home } = assistant;
   const [draft, setDraft] = useState(initialQuestion ?? '');
   const [showActions, setShowActions] = useState(false);
+  const [foto, setFoto] = useState<File | null>(null);
+  const router = useRouter();
   const end = useRef<HTMLDivElement>(null);
   const inputId = useId();
   const headingId = useId();
@@ -31,6 +35,19 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
   const relevant = [...new Set([...capabilities.filter((item) => item.module === currentModule), ...capabilities])].filter(({ name }) => name !== 'comparar_meses' && name !== 'consultar_ganancia').slice(0, 3);
   const canCompare = capabilities.some(({ name }) => name === 'comparar_meses');
   const canProfit = capabilities.some(({ name }) => name === 'consultar_ganancia');
+
+  const destinosFoto = ([
+    { destino: 'gasto', accion: 'registrar_gasto', href: '/gastos', texto: 'Es un gasto' },
+    { destino: 'compra', accion: 'registrar_compra', href: '/inventario', texto: 'Es mercadería para vender' },
+  ] satisfies { destino: DestinoFoto; accion: string; href: string; texto: string }[]).filter(({ accion }) => capabilities.some(({ name }) => name === accion));
+
+  /** La foto no pasa por la conversación: se lee y se revisa en el formulario del módulo. */
+  function registrarFoto(destino: DestinoFoto, href: string) {
+    dejarFoto({ archivo: foto!, destino });
+    setFoto(null);
+    router.push(href);
+    onClose?.();
+  }
 
   /** Las consultas completas se ejecutan al pulsar. Las demás quedan escritas para añadir los datos. */
   function pick({ name, kind, label, schema, preset }: AssistantCapability) {
@@ -116,7 +133,23 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
 
       {(mode === 'operational' || mode === 'public') && (
         <div className="shrink-0 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          {foto && (
+            <div role="group" aria-label="Foto elegida" className="mx-auto mb-3 max-w-3xl rounded-xl border border-border p-3">
+              <p className="text-sm font-semibold">¿Qué compraste en esta factura?</p>
+              <p className="truncate text-xs text-muted-foreground">{foto.name}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {destinosFoto.map(({ destino, href, texto }) => <button type="button" key={destino} className={`${buttonClass} border border-border hover:bg-muted`} onClick={() => registrarFoto(destino, href)}>{texto}</button>)}
+                <button type="button" className={`${buttonClass} text-muted-foreground`} onClick={() => setFoto(null)}>Quitar foto</button>
+              </div>
+            </div>
+          )}
           <form className="mx-auto flex max-w-3xl items-end gap-2" onSubmit={submit}>
+            {destinosFoto.length > 0 && (
+              <>
+                <input id={`${inputId}-foto`} type="file" accept="image/*" className="peer sr-only" aria-label="Registrar una factura desde una foto" onChange={(event) => { setFoto(event.target.files?.[0] ?? null); event.target.value = ''; }} />
+                <label htmlFor={`${inputId}-foto`} title="Registrar una factura desde una foto" className={`${buttonClass} cursor-pointer border border-border hover:bg-muted peer-focus-visible:ring-2 peer-focus-visible:ring-brand-red`}><Camera aria-hidden="true" className="size-4" /></label>
+              </>
+            )}
             <label className="sr-only" htmlFor={inputId}>Escribe tu consulta</label>
             <textarea id={inputId} rows={2} maxLength={mode === 'public' ? 1000 : 3000} className={`${fieldClass} max-h-32 min-w-0 flex-1 resize-none py-2`} placeholder="Escribe tu consulta" value={draft} onChange={(event) => setDraft(event.target.value)} />
             <button type="submit" aria-label="Enviar consulta" disabled={!draft.trim() || busy} className={`${buttonClass} bg-brand-red text-white`}><Send className="size-4" /></button>

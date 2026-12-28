@@ -57,6 +57,7 @@ export const PG_FILES = [
   '025_bendo_config.sql',
   '026_compras_costos.sql',
   '027_caja_gastos_cotizaciones.sql',
+  '028_compras_foto_links_cobro.sql',
 ];
 
 export const MYSQL_FILES = [
@@ -78,6 +79,7 @@ export const MYSQL_FILES = [
   '021_demos_mysql.sql',
   '026_compras_costos_mysql.sql',
   '027_caja_gastos_cotizaciones_mysql.sql',
+  '028_compras_foto_links_cobro_mysql.sql',
 ];
 
 export const EXPECTED_TABLES_PG = [
@@ -114,6 +116,10 @@ export const EXPECTED_TABLES_PG = [
   'gastos',
   'cotizaciones',
   'cotizacion_lineas',
+  'compras_foto',
+  'pasarela_cobro',
+  'cobro_links',
+  'cobro_intentos',
   'assistant_proposals',
   'demo_sesiones',
   'demo_reservas',
@@ -146,6 +152,10 @@ export const EXPECTED_TABLES_MYSQL = [
   'gastos',
   'cotizaciones',
   'cotizacion_lineas',
+  'compras_foto',
+  'pasarela_cobro',
+  'cobro_links',
+  'cobro_intentos',
   'assistant_proposals',
   'demo_sesiones',
   'demo_reservas',

@@ -9,6 +9,7 @@ import { hoyEcuador, rangoMes, tramo, type Range } from './assistant-insights';
 import { devolverGasto, retirarParaGasto } from './caja';
 import { CatalogoInvalido } from './catalogo-productos';
 import { COMPRAS_RECIBIDAS, exigirCostos, fechaDeClave } from './compras';
+import { claveFoto, claveFotoSql, estadoDocumento, normalizarNumero } from './documento-foto';
 import { db } from './db';
 import { esUuid, exigirOperacion, exigirTexto, leerFecha, leerMonto, leerTexto } from './operacion-diaria';
 import { ejecutar, esDuplicado, fechaIso, redondear } from './sql-tx';
@@ -66,12 +67,14 @@ export async function listarGastos(tenantId: string, mes: string): Promise<{ gas
 }
 
 type FilaFactura = { clave_acceso: string; serie: string | null; secuencial: string | null; emisor_ruc: string; emisor_razon_social: string | null; importe_total: string | number | null; total_iva: string | number | null; total_sin_impuesto: string | number | null };
+/** La factura por su clave de acceso o por la que tuvo al ingresarla por foto. */
+const MISMA = `IN (c.clave_acceso, ${claveFotoSql('c.clave_acceso')})`;
 /** Quedan fuera las que ya son gasto y las que ya dieron costo a un producto. */
 const FACTURAS_LIBRES = `SELECT c.clave_acceso, c.serie, c.secuencial, c.emisor_ruc, c.emisor_razon_social, c.importe_total, c.total_iva, c.total_sin_impuesto
   FROM comprobantes c WHERE ${COMPRAS_RECIBIDAS} AND c.importe_total > 0
-    AND NOT EXISTS (SELECT 1 FROM gastos g WHERE g.tenant_id = c.tenant_id AND g.clave_acceso = c.clave_acceso)
-    AND NOT EXISTS (SELECT 1 FROM producto_costos k WHERE k.tenant_id = c.tenant_id AND k.clave_acceso = c.clave_acceso)
-    AND NOT EXISTS (SELECT 1 FROM compras_inventario r WHERE r.tenant_id = c.tenant_id AND r.clave_acceso = c.clave_acceso AND r.suma_stock = true)`;
+    AND NOT EXISTS (SELECT 1 FROM gastos g WHERE g.tenant_id = c.tenant_id AND g.clave_acceso ${MISMA})
+    AND NOT EXISTS (SELECT 1 FROM producto_costos k WHERE k.tenant_id = c.tenant_id AND k.clave_acceso ${MISMA})
+    AND NOT EXISTS (SELECT 1 FROM compras_inventario r WHERE r.tenant_id = c.tenant_id AND r.clave_acceso ${MISMA} AND r.suma_stock = true)`;
 
 function facturaDesdeFila(f: FilaFactura): FacturaGasto {
   const total = Number(f.importe_total);
@@ -116,23 +119,34 @@ export async function registrarGasto(tenantId: string, usuarioId: string, body: 
   const fecha = factura?.fecha ?? leerFecha(body.fecha ?? hoy, 'La fecha');
   if (fecha > hoy) throw new CatalogoInvalido('La fecha no puede ser futura.');
 
+  // Con RUC y número se reconoce la factura aunque después llegue su XML.
+  const numero = !factura && body.rucProveedor ? normalizarNumero(body.documento) : null;
+  if (numero && !/^\d{13}$/.test(String(body.rucProveedor))) throw new CatalogoInvalido('El RUC del proveedor debe tener 13 dígitos.');
+  const clave = factura?.claveAcceso ?? (numero ? claveFoto(String(body.rucProveedor), numero) : null);
+  if (numero && clave) {
+    await exigirCostos();
+    const { facturaSistema, yaRegistrada } = await estadoDocumento(tenantId, await ruc().catch(() => null), clave);
+    if (facturaSistema) throw new CatalogoInvalido('Esa factura ya está en Documentos. Elígela en «Factura recibida».', 409);
+    if (yaRegistrada) throw new CatalogoInvalido('Esa factura ya está registrada en inventario o como gasto.', 409);
+  }
+
   const id = randomUUID();
   const ahora = new Date();
   try {
     await db.transaction(async (tx) => {
-      if (factura) {
-        const [registro] = await ejecutar(tx, 'SELECT id FROM compras_inventario WHERE tenant_id = $1 AND clave_acceso = $2 FOR UPDATE', [tenantId, factura.claveAcceso]);
+      if (clave) {
+        const [registro] = await ejecutar(tx, 'SELECT id FROM compras_inventario WHERE tenant_id = $1 AND clave_acceso = $2 FOR UPDATE', [tenantId, clave]);
         // Sale de las compras pendientes de inventario; su clave única también impide registrarla allí a la vez.
         if (!registro) {
           await ejecutar(tx, 'INSERT INTO compras_inventario (id, tenant_id, clave_acceso, suma_stock, usuario_id, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-            [randomUUID(), tenantId, factura.claveAcceso, false, usuarioId, ahora]);
+            [randomUUID(), tenantId, clave, false, usuarioId, ahora]);
         }
       }
       const movimiento = pagadoCon === 'CAJA' ? await retirarParaGasto(tx, tenantId, usuarioId, total, descripcion) : null;
       await ejecutar(tx, `INSERT INTO gastos (id, tenant_id, fecha, categoria, descripcion, proveedor, documento, clave_acceso, base, iva, total, pagado_con, caja_movimiento_id, usuario_id, created_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [id, tenantId, fecha, categoria, descripcion, factura?.proveedor.slice(0, 255) ?? leerTexto(body.proveedor, 255), factura?.numero.slice(0, 30) ?? leerTexto(body.documento, 30),
-          factura?.claveAcceso ?? null, redondear(total - iva, 2), iva, total, pagadoCon, movimiento, usuarioId, ahora]);
+        [id, tenantId, fecha, categoria, descripcion, factura?.proveedor.slice(0, 255) ?? leerTexto(body.proveedor, 255), factura?.numero.slice(0, 30) ?? numero ?? leerTexto(body.documento, 30),
+          clave, redondear(total - iva, 2), iva, total, pagadoCon, movimiento, usuarioId, ahora]);
     });
   } catch (error) {
     throw esDuplicado(error) ? new CatalogoInvalido('Esa factura acaba de registrarse en inventario o como gasto.', 409) : error;

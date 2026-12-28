@@ -174,7 +174,7 @@ function payphoneHttpsPost(
 }
 
 async function payphoneFetch(
-  config: PayphoneConfig,
+  config: Pick<PayphoneConfig, "token" | "apiBase">,
   path: string,
   body: unknown
 ): Promise<unknown> {
@@ -279,6 +279,7 @@ export function isPayphoneLinkApproved(status: string | null | undefined): boole
   );
 }
 
+/** Suscripciones de ATI: usa la cuenta de la plataforma. */
 export async function preparePayphonePayment(
   input: PreparePaymentInput
 ): Promise<PreparePaymentResult> {
@@ -293,7 +294,16 @@ export async function preparePayphonePayment(
       "Define PAYPHONE_APP_URL o NEXT_PUBLIC_APP_URL (dominio registrado en PayPhone)."
     );
   }
+  return prepararPagoCon(config, input);
+}
 
+/** Cuenta que recibe el dinero. Siempre explícita: nunca se completa con la de la plataforma. */
+export type CuentaPayphone = Pick<PayphoneConfig, "token" | "storeId" | "apiBase">;
+
+export async function prepararPagoCon(
+  config: CuentaPayphone,
+  input: PreparePaymentInput
+): Promise<PreparePaymentResult> {
   const payload = {
     amount: input.amountCents,
     amountWithoutTax: input.amountWithoutTax,
@@ -343,7 +353,13 @@ export async function confirmPayphonePayment(input: {
   if (!config) {
     throw new Error("PayPhone no está configurado");
   }
+  return confirmarPagoCon(config, input);
+}
 
+export async function confirmarPagoCon(
+  config: CuentaPayphone,
+  input: { id: number; clientTxId: string }
+): Promise<ConfirmPaymentResult> {
   const raw = await payphoneFetch(config, "/api/button/V2/Confirm", {
     id: input.id,
     clientTxId: input.clientTxId,
