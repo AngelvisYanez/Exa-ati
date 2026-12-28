@@ -18,6 +18,8 @@ Las ventas suman facturas autorizadas con impuestos y restan notas de crédito. 
 
 `mejores_clientes` ordena a los clientes por lo facturado. Solo cuenta facturas emitidas por la empresa y resta notas de crédito; las ventas a consumidor final se informan aparte. Sin fechas toma todo lo registrado.
 
+El inicio ofrece preguntas frecuentes (ganancia, deudas, mejores clientes, gastos) que se responden sin proveedor de IA. Enter envía y Mayús + Enter baja de línea; en pantallas táctiles se envía con el botón. Si una pregunta falla se puede reintentar; una confirmación nunca se reintenta, porque pudo haberse ejecutado.
+
 Las respuestas admiten negritas, listas y tablas. El HTML se muestra como texto, las imágenes se descartan y solo se enlaza a módulos de la aplicación.
 
 Las cuentas abiertas ofrecen **Registrar cobro total** o **Registrar pago total**, que preparan una propuesta y requieren confirmación.

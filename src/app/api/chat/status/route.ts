@@ -18,7 +18,8 @@ export async function GET(req: Request) {
       source: resolved?.tenantConfig ? 'tenant' : resolved?.provider ? 'env' : 'none',
       capabilities: availableAssistantActions(access).flatMap<AssistantCapability>(([name, action]) => {
         const base: AssistantCapability = { name, kind: action.kind, label: action.label, module: action.module, href: action.href, schema: (schemas.get(name) ?? {}) as ActionInput };
-        if (actionModule(name, action, { tipoCuenta: 'PAGAR' }) !== 'cuentas-por-pagar') return [base];
+        // Solo las cuentas se ofrecen por separado para cobrar y pagar; los gastos ya pertenecen a este módulo.
+        if (action.module === 'cuentas-por-pagar' || actionModule(name, action, { tipoCuenta: 'PAGAR' }) !== 'cuentas-por-pagar') return [base];
         const labels = name === 'registrar_pago' ? ['Registrar un cobro', 'Registrar un pago']
           : name === 'crear_cuenta' ? ['Crear una cuenta por cobrar', 'Crear una cuenta por pagar']
           : name === 'actualizar_cuenta' ? ['Editar una cuenta por cobrar', 'Editar una cuenta por pagar']

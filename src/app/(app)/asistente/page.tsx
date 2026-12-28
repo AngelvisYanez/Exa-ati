@@ -14,10 +14,10 @@ export default function AssistantPage() {
   return (
     <>
       <Topbar title="Asistente IA" />
-      <main className="h-[calc(100dvh-8rem)] min-h-80 md:h-[calc(100dvh-4.5rem)]">
-        <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Cargando asistente…</p>}>
+      <main className="relative min-h-96 flex-1">
+        <div className="absolute inset-0"><Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Cargando asistente…</p>}>
           <FullAssistant />
-        </Suspense>
+        </Suspense></div>
       </main>
     </>
   );

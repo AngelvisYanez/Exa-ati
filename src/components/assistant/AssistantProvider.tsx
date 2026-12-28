@@ -40,7 +40,7 @@ function useAssistantState() {
   const [pending, setPending] = useState<{ scope: string; proposal: Proposal } | null>(null);
   const [status, setStatus] = useState<{ scope: string; value: CapabilityStatus } | null>(null);
   const [home, setHome] = useState<{ scope: string; value: AssistantHome | null } | null>(null);
-  const [activity, setActivity] = useState<{ scope: string; busy?: boolean; error?: string }>({ scope });
+  const [activity, setActivity] = useState<{ scope: string; busy?: boolean; error?: string; retry?: string }>({ scope });
   const [open, setOpen] = useState(false);
   const [lastScope, setLastScope] = useState(scope);
   const request = useRef<AbortController | null>(null);
@@ -102,14 +102,14 @@ function useAssistantState() {
     changeHistory({ ...history, threads: history.threads.map((thread) => thread.id === history.active ? { ...thread, messages: next.slice(-60) } : thread) });
   }
 
-  async function send(text: string, decision?: 'confirm' | 'cancel', action?: { name: string; args: Record<string, unknown> }) {
+  async function send(text: string, decision?: 'confirm' | 'cancel', action?: { name: string; args: Record<string, unknown> }, previous = messages) {
     const value = text.trim();
     const proposal = pending?.scope === scope ? pending.proposal : null;
     if ((!value && !decision) || request.current || (decision && !proposal) || (mode !== 'public' && mode !== 'operational')) return false;
     const controller = new AbortController();
     request.current = controller;
     setActivity({ scope, busy: true });
-    const next: Message[] = value ? [...messages, { role: 'user', content: value }] : messages;
+    const next: Message[] = value ? [...previous, { role: 'user', content: value }] : previous;
     if (value && !action) writeMessages(next);
 
     try {
@@ -124,7 +124,7 @@ function useAssistantState() {
         result = await res.json();
         if (!res.ok) throw new Error((result as Reply & { message?: string }).message ?? 'La guía no está disponible.');
       } else {
-        const context = messages.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 4000) }));
+        const context = previous.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 4000) }));
         result = await sriClient.chat(value, context, { pathname, action, signal: controller.signal, ...(decision && proposal ? { proposalId: proposal.id, decision } : {}) });
       }
       if (controller.signal.aborted) return false;
@@ -135,11 +135,18 @@ function useAssistantState() {
     } catch (error) {
       if (controller.signal.aborted) return false;
       if (decision) setPending(null);
-      setActivity({ scope, error: error instanceof Error ? error.message : 'La consulta no se pudo completar.' });
+      setActivity({ scope, error: error instanceof Error ? error.message : 'La consulta no se pudo completar.', ...(value && !action ? { retry: value } : {}) });
       return false;
     } finally {
       if (request.current === controller) request.current = null;
     }
+  }
+
+  /** Repite la última pregunta sin duplicarla. Las confirmaciones nunca se reintentan: podrían haberse ejecutado. */
+  function retry() {
+    const text = activity.scope === scope ? activity.retry : undefined;
+    const last = messages.at(-1);
+    if (text) void send(text, undefined, undefined, last?.role === 'user' && last.content === text ? messages.slice(0, -1) : messages);
   }
 
   function selectConversation(id: string) {
@@ -155,7 +162,7 @@ function useAssistantState() {
     } else changeHistory({ ...history, active: id });
   }
 
-  return { mode, scope, open, setOpen, send, runAction: (name: string, args: Record<string, unknown>, label: string) => send(label, undefined, { name, args }), selectConversation, history, messages, proposal: pending?.scope === scope ? pending.proposal : null,
+  return { mode, scope, open, setOpen, send, retry, canRetry: activity.scope === scope && !!activity.retry, runAction: (name: string, args: Record<string, unknown>, label: string) => send(label, undefined, { name, args }), selectConversation, history, messages, proposal: pending?.scope === scope ? pending.proposal : null,
     home: home?.scope === scope ? home.value : undefined,
     capabilities: status?.scope === scope ? status.value.capabilities : [], providerIssue: status?.scope === scope && !status.value.available ? status.value.error ?? 'El chat de texto libre necesita un proveedor de IA. Puedes seguir operando desde Acciones.' : null,
     busy: activity.scope === scope && !!activity.busy, error: activity.scope === scope ? activity.error : undefined,

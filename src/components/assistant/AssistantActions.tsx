@@ -1,10 +1,16 @@
 import { useId, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, ListChecks, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, PenLine, Plus, Search, Trash2 } from 'lucide-react';
 import { resultLabel, type ActionInput, type AssistantCapability } from '@/lib/assistant-results';
 
 type Values = Record<string, unknown>;
 const inputClass = 'min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-red';
-const minorButton = 'inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50';
+const minorButton = 'inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50';
+const kindIcon = { read: Search, write: PenLine, guide: ArrowUpRight } as const;
+const moduleLabels: Record<string, string> = {
+  pos: 'Punto de venta', emitir: 'Emisión y cotizaciones', 'guias-remision': 'Guías de remisión', 'control-tributario': 'Control tributario', declaraciones: 'Declaraciones',
+  ecommerce: 'eCommerce', nomina: 'Nómina', 'auditoria-ia': 'Auditoría IA', configuracion: 'Configuración', 'cuentas-por-pagar': 'Cuentas por pagar y gastos', admin: 'Administración',
+};
+const moduleLabel = (code: string) => moduleLabels[code] ?? resultLabel(code.replace(/[-.]/g, ' '));
 const kindLabel = { read: 'Consultar', write: 'Preparar cambio', guide: 'Abrir módulo' } as const;
 
 export function AssistantActions({ capabilities, currentModule, busy, error, onRun, onClose }: {
@@ -15,25 +21,35 @@ export function AssistantActions({ capabilities, currentModule, busy, error, onR
   const [selected, setSelected] = useState<AssistantCapability | null>(null);
   const id = useId();
   const query = normalize(term);
-  const filtered = capabilities.filter((action) => normalize(`${action.label} ${action.module.replaceAll('-', ' ')} ${kindLabel[action.kind]}`).includes(query))
+  const filtered = capabilities.filter((action) => normalize(`${action.label} ${moduleLabel(action.module)} ${kindLabel[action.kind]}`).includes(query))
     .sort((a, b) => Number(b.module === currentModule) - Number(a.module === currentModule));
+  const modules = [...new Set(filtered.map(({ module }) => module))];
   return (
     <section aria-label="Acciones disponibles" className="flex min-h-0 flex-1 flex-col bg-card">
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+      <header className="shrink-0 border-b border-border px-2 py-1 sm:px-3"><div className="mx-auto flex max-w-5xl items-center gap-2">
         <button type="button" className={minorButton} onClick={() => selected ? setSelected(null) : onClose()}><ArrowLeft aria-hidden="true" className="size-4" />{selected ? 'Ver acciones' : 'Volver al chat'}</button>
-        <span className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><ListChecks className="size-4" aria-hidden="true" />Acciones disponibles</span>
-      </header>
+        <span className="ml-auto flex items-center gap-1.5 px-2 text-xs text-muted-foreground">{!selected && `${filtered.length} ${filtered.length === 1 ? 'acción' : 'acciones'}`}</span>
+      </div></header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         {selected ? <ActionForm key={`${selected.name}:${selected.module}`} capability={selected} busy={busy} error={error} onRun={async (values) => { if (await onRun(selected.name, values, selected.label)) onClose(); }} /> : <>
-          <div className="relative mb-3"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
-            <label htmlFor={id} className="sr-only">Buscar una acción</label><input id={id} className={`${inputClass} pl-9`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar por operación o módulo" />
+          <div className="mx-auto max-w-3xl">
+            <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">Buscar una acción</label>
+            <div className="relative mb-5"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+              <input id={id} type="search" className={`${inputClass} pl-9`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Por ejemplo, factura o inventario" />
+            </div>
+            {filtered.length ? <div className="space-y-6">{modules.map((module) => <section key={module} aria-label={moduleLabel(module)}>
+              <h3 className="mb-1 text-sm font-semibold">{moduleLabel(module)}{module === currentModule && <span className="font-normal text-muted-foreground"> · módulo actual</span>}</h3>
+              <ul className="-mx-3">{filtered.filter((capability) => capability.module === module).map((capability) => {
+                const Icon = kindIcon[capability.kind];
+                return <li key={`${capability.name}:${capability.label}`}><button type="button" disabled={busy} onClick={() => setSelected(capability)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50">
+                  <Icon aria-hidden="true" className="size-4 shrink-0 text-brand-red" />
+                  <span className="min-w-0 flex-1">{capability.label}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground max-sm:sr-only">{kindLabel[capability.kind]}</span>
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </button></li>;
+              })}</ul>
+            </section>)}</div> : <div className="py-3 text-sm"><p className="text-muted-foreground">No encontré acciones con «{term.trim()}».</p><button type="button" className={`${minorButton} mt-1 text-brand-red`} onClick={() => setTerm('')}>Borrar búsqueda</button></div>}
           </div>
-          {filtered.length ? <ul className="divide-y divide-border">{filtered.map((capability) => (
-            <li key={`${capability.name}:${capability.module}`}><button type="button" disabled={busy} onClick={() => setSelected(capability)} className="flex min-h-14 w-full items-center gap-3 rounded-lg p-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50">
-              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{capability.label}</span><span className="text-xs text-muted-foreground">{resultLabel(capability.module.replaceAll('-', ' '))} · {kindLabel[capability.kind]}</span></span>
-              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-brand-red" />
-            </button></li>
-          ))}</ul> : <p className="py-3 text-sm text-muted-foreground">No encontré acciones con esa búsqueda.</p>}
         </>}
       </div>
     </section>
