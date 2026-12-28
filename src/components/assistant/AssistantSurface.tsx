@@ -11,6 +11,7 @@ import { useAssistant } from './AssistantProvider';
 import { AssistantHomePanel } from './AssistantHomePanel';
 import { AssistantActions } from './AssistantActions';
 import { AssistantResultCard } from './AssistantResultCard';
+import { AssistantText } from './AssistantText';
 
 const publicSuggestions = ['¿Cuánto cuesta EXA ATI?', '¿Cómo creo una cuenta?', '¿Qué puedo hacer con EXA ATI?'];
 const fieldClass = 'min-h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-red';
@@ -107,7 +108,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           {messages.map(({ role, content, href, results }, index) => (
             <div key={index} className={role === 'user' ? 'ml-auto max-w-[90%] rounded-2xl bg-brand-red-subtle px-4 py-3' : results?.length ? 'min-w-0 space-y-3' : 'max-w-[95%] rounded-2xl bg-muted px-4 py-3'}>
               <span className="sr-only">{role === 'user' ? 'Tú' : 'Asistente'}</span>
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{content}</p>
+              {role === 'user' ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{content}</p> : <AssistantText onNavigate={onClose}>{content}</AssistantText>}
               {results?.map((result, index) => <AssistantResultCard key={`${result.title}-${index}`} result={result} busy={busy || !!proposal} onAction={({ name, args, label }) => void assistant.runAction(name, args, label)} onNavigate={onClose} />)}
               {!results?.length && href && downloadLink(href) && <a href={href} download className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-red underline">Descargar archivo</a>}
               {!results?.length && href && moduleLink(href) && <Link href={href} onClick={onClose} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-red underline">{mode === 'public' ? 'Ver información' : 'Abrir módulo'}<ArrowUpRight aria-hidden="true" className="size-4" /></Link>}

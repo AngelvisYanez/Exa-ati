@@ -443,6 +443,8 @@ model Comprobante {
   emisorRazonSocial      String?   @map("emisor_razon_social") @db.VarChar(500)
   categoria              String?   @db.VarChar(100)
   documentosRelacionados String?   @map("documentos_relacionados") @db.Text
+  /// Módulo que lo emitió: POS o ECOMMERCE. Vacío en el resto.
+  origen                 String?   @db.VarChar(20)
   createdAt              DateTime  @default(now()) @map("created_at")
   updatedAt              DateTime  @updatedAt @map("updated_at")
 

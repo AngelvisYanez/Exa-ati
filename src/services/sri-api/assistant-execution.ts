@@ -9,7 +9,7 @@ import { nombreCategoria, nombrePago } from '@/lib/gastos';
 import { catalogoDisponible, CatalogoInvalido, CatalogoSinMigrar } from './catalogo-productos';
 import { fetchTenantComprobantes, runAudit } from './audit-engine';
 import { calculateTaxSummary } from './tax-calculator';
-import { compararMeses } from './assistant-insights';
+import { compararMeses, mejoresClientes } from './assistant-insights';
 import { consultarCaja } from './caja';
 import { codigoIva } from './cotizaciones';
 import { consultarGanancia } from './ganancia';
@@ -212,6 +212,9 @@ export async function executeAssistantAction(request: Request, access: Assistant
   }
   if (name === 'comparar_meses' && issuer) {
     return { ...await compararMeses(access.tenantId, issuer, args), href };
+  }
+  if (name === 'mejores_clientes' && issuer) {
+    return { ...await mejoresClientes(access.tenantId, issuer, args), href };
   }
   if (name === 'consultar_ganancia' && issuer) {
     try {

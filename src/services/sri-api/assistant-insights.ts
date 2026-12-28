@@ -52,9 +52,10 @@ export async function perfilEmisor(tenantId: string, issuer: Issuer): Promise<Is
   return { ...issuer, ambiente: row?.ambiente ?? null, certificado: row?.certificado_valido_hasta ?? null };
 }
 
+const sinPruebas = ({ ambiente }: IssuerProfile) => String(ambiente) === '2' ? "AND (ambiente IS NULL OR ambiente <> '1')" : '';
+
 /** Solo documentos aceptados. Las notas de crédito restan. En producción se excluyen los de prueba. */
 async function totalesPeriodo(tenantId: string, emisor: IssuerProfile, { desde, hasta }: Range) {
-  const sinPruebas = String(emisor.ambiente) === '2' ? "AND (ambiente IS NULL OR ambiente <> '1')" : '';
   const row = await db.queryOne<Record<string, string | number | null>>(
     `SELECT
        COALESCE(SUM(CASE WHEN emisor_ruc = $1 AND tipo = '01' THEN importe_total WHEN emisor_ruc = $2 AND tipo = '04' THEN -importe_total ELSE 0 END), 0) AS ventas,
@@ -62,7 +63,7 @@ async function totalesPeriodo(tenantId: string, emisor: IssuerProfile, { desde, 
        COALESCE(SUM(CASE WHEN emisor_ruc <> $4 AND tipo = '01' THEN importe_total WHEN emisor_ruc <> $5 AND tipo = '04' THEN -importe_total ELSE 0 END), 0) AS compras
      FROM comprobantes
      WHERE tenant_id = $6 AND (emisor_ruc = $7 OR receptor_identificacion = $8)
-       AND estado IN ('AUTORIZADO', 'PROCESADO') AND fecha_emision >= $9 AND fecha_emision <= $10 ${sinPruebas}`,
+       AND estado IN ('AUTORIZADO', 'PROCESADO') AND fecha_emision >= $9 AND fecha_emision <= $10 ${sinPruebas(emisor)}`,
     [emisor.ruc, emisor.ruc, emisor.ruc, emisor.ruc, emisor.ruc, tenantId, emisor.ruc, emisor.ruc, desde, hasta],
   );
   return { ventas: Number(row?.ventas ?? 0), facturas: Number(row?.facturas ?? 0), compras: Number(row?.compras ?? 0) };
@@ -99,6 +100,49 @@ export async function compararMeses(tenantId: string, issuer: Issuer, args: { pe
       ],
       grafico: [{ label: tramo(rangos.actual), value: actual.ventas }, { label: tramo(rangos.base), value: base.ventas }],
       advertencias: ['Incluye impuestos y solo documentos autorizados. Las notas de crédito restan.', 'Ventas menos compras no equivale a la ganancia. Consulta «Ganancia bruta del mes» para estimarla con el costo de cada producto.'],
+    },
+  };
+}
+
+const CONSUMIDOR_FINAL = '9999999999999';
+const MAX_CLIENTES = 10;
+
+/** Solo facturas emitidas por la empresa: sus compras no la convierten en clienta. Sin fechas, toma todo lo registrado. */
+export async function mejoresClientes(tenantId: string, issuer: Issuer, args: { desde?: string; hasta?: string }, hoy = hoyEcuador()) {
+  const { desde, hasta = hoy } = args;
+  if (desde && desde > hasta) throw new AssistantError(422, 'Elige un período que ya haya empezado.');
+  const emisor = await perfilEmisor(tenantId, issuer);
+  const filas = await db.queryAll<{ identificacion: string; cliente: string | null; facturas: string | number; ventas: string | number }>(
+    `SELECT COALESCE(receptor_identificacion, '') AS identificacion, MAX(receptor_razon_social) AS cliente,
+       SUM(CASE WHEN tipo = '01' THEN 1 ELSE 0 END) AS facturas,
+       COALESCE(SUM(CASE WHEN tipo = '04' THEN -importe_total ELSE importe_total END), 0) AS ventas
+     FROM comprobantes
+     WHERE tenant_id = $1 AND emisor_ruc = $2 AND tipo IN ('01', '04') AND estado IN ('AUTORIZADO', 'PROCESADO')
+       AND fecha_emision >= $3 AND fecha_emision <= $4 ${sinPruebas(emisor)}
+     GROUP BY COALESCE(receptor_identificacion, '')
+     ORDER BY ventas DESC`,
+    [tenantId, emisor.ruc, desde ?? '1900-01-01', hasta],
+  );
+  const total = filas.reduce((suma, fila) => suma + Number(fila.ventas), 0);
+  const anonimo = (id: string) => !id || id === CONSUMIDOR_FINAL;
+  const sinNombre = filas.filter(({ identificacion }) => anonimo(identificacion)).reduce((suma, fila) => suma + Number(fila.ventas), 0);
+  const clientes = filas.filter(({ identificacion, ventas }) => !anonimo(identificacion) && Number(ventas) > 0);
+  const periodo = desde ? `del ${tramo({ desde, hasta })}` : `registradas hasta el ${dia(hasta)}`;
+  const [primero] = clientes;
+  return {
+    text: primero
+      ? `En las ventas ${periodo}, quien más te compró es ${primero.cliente ?? primero.identificacion}: ${usd.format(Number(primero.ventas))} en ${plural(Number(primero.facturas), 'factura', 'facturas')}.`
+      : `No hay ventas con un cliente identificado en las ventas ${periodo}.`,
+    data: {
+      data: clientes.slice(0, MAX_CLIENTES).map(({ identificacion, cliente, facturas, ventas }) => ({
+        cliente: cliente ?? 'Sin nombre', identificacion, facturas: Number(facturas), ventas: Number(ventas),
+        participacion: `${(Math.round((Number(ventas) / total) * 1000) / 10).toLocaleString('es-EC')} %`,
+      })),
+      advertencias: [
+        `Ventas ${periodo}. Incluye impuestos y solo documentos autorizados. Las notas de crédito restan.`,
+        ...(sinNombre > 0 ? [`${usd.format(sinNombre)} se vendieron a consumidor final y no se atribuyen a ningún cliente.`] : []),
+        ...(clientes.length > MAX_CLIENTES ? [`Se muestran los ${MAX_CLIENTES} primeros de ${clientes.length} clientes.`] : []),
+      ],
     },
   };
 }

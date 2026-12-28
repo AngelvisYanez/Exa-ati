@@ -16,6 +16,10 @@ Las ventas suman facturas autorizadas con impuestos y restan notas de crédito. 
 
 `comparar_meses` compara dos meses. Si uno está en curso, ambos se cortan en el mismo día. La diferencia entre ventas y compras no es la ganancia.
 
+`mejores_clientes` ordena a los clientes por lo facturado. Solo cuenta facturas emitidas por la empresa y resta notas de crédito; las ventas a consumidor final se informan aparte. Sin fechas toma todo lo registrado.
+
+Las respuestas admiten negritas, listas y tablas. El HTML se muestra como texto, las imágenes se descartan y solo se enlaza a módulos de la aplicación.
+
 Las cuentas abiertas ofrecen **Registrar cobro total** o **Registrar pago total**, que preparan una propuesta y requieren confirmación.
 
 ## Compras, costos y ganancia

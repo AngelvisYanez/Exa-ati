@@ -92,6 +92,7 @@ export const assistantActions: Readonly<Record<string, Action>> = {
     api('PATCH', '/api/sri/scraping', async () => (await import('@/app/api/sri/scraping/route')).PATCH)),
   descargar_comprobante: operation('documentos', 'Abrir la descarga del XML o RIDE de un comprobante de la empresa', '/documentos', 'read',
     z.strictObject({ claveAcceso: key, formato: z.enum(['xml', 'pdf']) })),
+  mejores_clientes: operation('documentos', 'Ver los clientes que más me han comprado', '/documentos', 'read', range, { issuer: true }),
   categorizar_comprobante: operation('documentos', 'Cambiar la categoría de un comprobante', '/documentos', 'write',
     z.strictObject({ claveAcceso: key, categoria: label }),
     api('PUT', '/api/sri/comprobantes/categorize', async () => async (request) => {

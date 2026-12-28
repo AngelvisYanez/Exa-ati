@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantAccess } from '@/services/sri-api/assistant-access';
-import { compararMeses, getAssistantHome, hoyEcuador, rangosComparacion } from '@/services/sri-api/assistant-insights';
+import { compararMeses, getAssistantHome, hoyEcuador, mejoresClientes, rangosComparacion } from '@/services/sri-api/assistant-insights';
 import { illustrateResult } from '@/services/sri-api/assistant-results';
 
 const state = vi.hoisted(() => ({ run: undefined as undefined | ((sql: string, params: unknown[]) => Promise<unknown[]>), fail: '' }));
@@ -27,7 +27,7 @@ beforeAll(async () => {
   state.run = async (sql, params) => (await pg.query(sql, params)).rows;
   await pg.exec(`
     CREATE TABLE emisores (id text, tenant_id text, ruc text, activo boolean, ambiente varchar(2), certificado_valido_hasta timestamp, created_at timestamp default now());
-    CREATE TABLE comprobantes (tenant_id text, emisor_ruc varchar(20), receptor_identificacion varchar(20), tipo varchar(5), estado varchar(50), ambiente varchar(2), fecha_emision date, importe_total numeric(10,2));
+    CREATE TABLE comprobantes (tenant_id text, emisor_ruc varchar(20), receptor_identificacion varchar(20), tipo varchar(5), estado varchar(50), ambiente varchar(2), fecha_emision date, importe_total numeric(10,2), receptor_razon_social varchar(500));
     CREATE TABLE cuentas_por_cobrar (tenant_id text, estado varchar(20), saldo_pendiente numeric(14,2), fecha_vencimiento date);
     CREATE TABLE cuentas_por_pagar (LIKE cuentas_por_cobrar);
     CREATE TABLE obligaciones_externas (tenant_id text, estado varchar(20), fecha_vencimiento date);
@@ -78,6 +78,40 @@ describe('comparación entre meses', () => {
   it('no inventa un porcentaje cuando el mes base está en cero', async () => {
     const { data } = await compararMeses('t1', issuer, { periodo: '2026-11', comparadoCon: '2026-10' }, hoy);
     expect(data.data[0].variacion).toBe('Sin base para comparar');
+  });
+});
+
+describe('mejores clientes', () => {
+  const venta = (tenant: string, emisor: string, cliente: string, nombre: string, tipo: string, estado: string, ambiente: string, importe: number) =>
+    `('${tenant}','${emisor}','${cliente}','${tipo}','${estado}','${ambiente}','2025-05-10',${importe},'${nombre}')`;
+  beforeAll(() => pg.exec(`INSERT INTO comprobantes VALUES ${[
+    venta('t1', RUC, 'ana', 'Ana', '01', 'AUTORIZADO', '2', 100), venta('t1', RUC, 'ana', 'Ana', '04', 'AUTORIZADO', '2', 70),
+    venta('t1', RUC, 'luis', 'Luis', '01', 'AUTORIZADO', '2', 40), venta('t1', RUC, 'luis', 'Luis', '01', 'AUTORIZADO', '2', 20),
+    venta('t1', RUC, '9999999999999', 'CONSUMIDOR FINAL', '01', 'AUTORIZADO', '2', 60),
+    venta('t1', RUC, 'ana', 'Ana', '01', 'RECHAZADO', '2', 900), venta('t1', RUC, 'ana', 'Ana', '01', 'AUTORIZADO', '1', 900),
+    venta('t1', 'proveedor', RUC, 'Mi Empresa', '01', 'AUTORIZADO', '2', 5000), venta('t2', RUC, 'otro', 'Otro', '01', 'AUTORIZADO', '2', 900),
+  ].join(',')}`));
+  afterAll(() => pg.exec("DELETE FROM comprobantes WHERE fecha_emision = '2025-05-10'"));
+  const mayo = { desde: '2025-05-01', hasta: '2025-05-31' };
+
+  it('ordena por ventas netas y nunca cuenta las compras de la propia empresa', async () => {
+    const { data, text } = await mejoresClientes('t1', issuer, mayo, hoy);
+    expect(data.data).toEqual([
+      { cliente: 'Luis', identificacion: 'luis', facturas: 2, ventas: 60, participacion: '40 %' },
+      { cliente: 'Ana', identificacion: 'ana', facturas: 1, ventas: 30, participacion: '20 %' },
+    ]);
+    expect(text).toContain('Luis');
+    expect(data.advertencias[1]).toMatch(/60.*consumidor final/);
+    const card = illustrateResult({ title: 'Clientes', name: 'mejores_clientes', kind: 'read', data });
+    expect(card.table?.headers).toEqual(['Cliente', 'Identificación', 'Facturas', 'Ventas', '% de tus ventas']);
+    expect(card.table?.rows[0][3]).toMatch(/60[.,]00/);
+  });
+  it('sin fechas toma todo lo registrado y explica cuando no hay ventas', async () => {
+    expect((await mejoresClientes('t1', issuer, {}, hoy)).data.data.map(({ identificacion }) => identificacion)).toEqual(['c', 'luis', 'ana']);
+    const vacio = await mejoresClientes('t1', issuer, { desde: '2024-01-01', hasta: '2024-01-31' }, hoy);
+    expect(vacio.data.data).toEqual([]);
+    expect(vacio.text).toMatch(/^No hay ventas/);
+    await expect(mejoresClientes('t1', issuer, { desde: '2027-01-01' }, hoy)).rejects.toThrow('ya haya empezado');
   });
 });
 
