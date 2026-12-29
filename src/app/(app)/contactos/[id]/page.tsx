@@ -36,7 +36,7 @@ export default function EditarContactoPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await apiFetch(`/api/contactos?id=${id}`);
+        const res = await apiFetch(`/api/contactos/${id}`);
         if (!res.ok) throw new Error("No encontrado");
         const data = await res.json();
         const c = data.contacto || data.data || data;
@@ -66,7 +66,7 @@ export default function EditarContactoPage() {
     }
     setSubmitting(true);
     try {
-      const res = await apiFetch(`/api/contactos?id=${id}`, {
+      const res = await apiFetch(`/api/contactos/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -112,15 +112,19 @@ export default function EditarContactoPage() {
       return;
     }
     try {
-      const res = await apiFetch(`/api/sri/contribuyente?ruc=${identificacion}`);
-      if (!res.ok) throw new Error("No encontrado");
+      const res = await apiFetch(`/api/sri/contribuyente?ruc=${encodeURIComponent(identificacion.trim())}`);
       const data = await res.json();
+      if (!res.ok) {
+        toast.warning(data.message || "No se pudo consultar el SRI.");
+        return;
+      }
       setRazonSocial(data.razonSocial || razonSocial);
       setNombreComercial(data.nombreComercial || nombreComercial);
       setDireccion(data.direccion || direccion);
-      if (data.razonSocial) toast.success("Datos actualizados desde el SRI");
+      if (data.fuente === "SRI") toast.success("Datos del SRI cargados. Guarda para conservarlos.");
+      else toast.info("El SRI no responde. Se usó la razón social de tus comprobantes.");
     } catch {
-      toast.error("No se pudo consultar el SRI");
+      toast.error("No se pudo consultar. Revisa tu conexión e inténtalo de nuevo.");
     }
   };
 

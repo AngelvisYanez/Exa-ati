@@ -110,7 +110,8 @@ export async function iniciarPagoPlanUnico(input: {
 
 export async function aprobarPagoPlanUnico(
   id: string,
-  confirmacion: { metodo: "BENDO"; transaccion?: string; autorizacion?: string }
+  /** BENDO con `revisor`: un administrador acepta un pago que quedó en revisión. Sin él, nunca se aprueba. */
+  confirmacion: { metodo: "BENDO"; transaccion?: string; autorizacion?: string; revisor?: string }
     | { metodo: "TRANSFERENCIA"; revisor: string; importe: number },
 ) {
   return db.transaction(async (client) => {
@@ -122,7 +123,10 @@ export async function aprobarPagoPlanUnico(
     if (!pago || pago.metodo_pago_codigo !== confirmacion.metodo) throw new Error("Pago no encontrado.");
     const resultado = { estado: "aprobado" as const, planCodigo: pago.plan_codigo as string, periodo: pago.periodo as PlanPeriod, pagoId: id };
     if (pago.estado === "aprobado") return { ...resultado, message: "Pago ya confirmado" };
-    if (!["pendiente", "preparado"].includes(pago.estado)) throw new Error("El pago ya no está pendiente.");
+    const enRevision = confirmacion.metodo === "BENDO" && Boolean(confirmacion.revisor);
+    if (!(enRevision ? ["en_revision"] : ["pendiente", "preparado"]).includes(pago.estado)) {
+      throw new Error(enRevision ? "El pago ya no está en revisión." : "El pago ya no está pendiente.");
+    }
     if (confirmacion.metodo === "TRANSFERENCIA" && confirmacion.importe !== Number(pago.monto_centavos)) {
       throw new Error("El importe verificado no coincide con el importe del pago.");
     }
@@ -158,13 +162,25 @@ export async function aprobarPagoPlanUnico(
     }
     await client.query(
       `UPDATE pagos_suscripcion SET estado = 'aprobado', confirmed_at = NOW(), updated_at = NOW(),
-       authorization_code = $2, revisado_por = $3,
+       authorization_code = COALESCE($2, authorization_code), revisado_por = $3,
        bendo_transaction_id = COALESCE($4, bendo_transaction_id) WHERE id = $1`,
       [id, confirmacion.metodo === "TRANSFERENCIA" ? null : confirmacion.autorizacion || null,
-        confirmacion.metodo === "TRANSFERENCIA" ? confirmacion.revisor : null,
+        confirmacion.revisor ?? null,
         confirmacion.metodo === "BENDO" ? confirmacion.transaccion || null : null],
     );
     return { ...resultado, message: pago.ruc_adicional ? "RUC adicional activado" : "Suscripción activada" };
+  });
+}
+
+/** Cierra un pago en revisión sin activar el plan. No devuelve el dinero. False si ya no estaba en revisión. */
+export async function cerrarPagoEnRevision(id: string, revisor: string) {
+  return db.transaction(async (client) => {
+    const pago = (await client.query(
+      "SELECT id FROM pagos_suscripcion WHERE id = $1 AND metodo_pago_codigo = 'BENDO' AND estado = 'en_revision' FOR UPDATE", [id],
+    )).rows[0];
+    if (!pago) return false;
+    await client.query("UPDATE pagos_suscripcion SET estado = 'cancelado', revisado_por = $2, updated_at = NOW() WHERE id = $1", [id, revisor]);
+    return true;
   });
 }
 

@@ -57,6 +57,8 @@ function validarRuc(numero: string): { valido: boolean; mensaje: string } {
 
   const tercerDigito = parseInt(numero[2], 10)
 
+  // El 6 lo comparten las entidades públicas y algunas personas naturales.
+  if (tercerDigito === 6 && cuadraEntidadPublica(numero)) return { valido: true, mensaje: '' }
   if (tercerDigito <= 6) {
     return validarCedula(numero.substring(0, 10))
   }
@@ -76,20 +78,19 @@ function validarRuc(numero: string): { valido: boolean; mensaje: string } {
   }
 
   if (tercerDigito === 8) {
-    const coeficientes = [3, 2, 7, 6, 5, 4, 3, 2]
-    let suma = 0
-    for (let i = 0; i < 8; i++) {
-      suma += parseInt(numero[i], 10) * coeficientes[i]
-    }
-    const residuo = suma % 11
-    const digitoVerificador = residuo === 0 ? 0 : 11 - residuo
-    if (parseInt(numero[8], 10) !== digitoVerificador) {
+    if (!cuadraEntidadPublica(numero)) {
       return { valido: false, mensaje: 'Dígito verificador del RUC (Extranjero) no coincide.' }
     }
     return { valido: true, mensaje: '' }
   }
 
   return { valido: false, mensaje: 'Tercer dígito del RUC inválido.' }
+}
+
+/** Módulo 11 con el verificador en el noveno dígito. */
+function cuadraEntidadPublica(numero: string): boolean {
+  const suma = [3, 2, 7, 6, 5, 4, 3, 2].reduce((total, c, i) => total + Number(numero[i]) * c, 0)
+  return Number(numero[8]) === (11 - (suma % 11)) % 11
 }
 
 function validarPasaporte(numero: string): { valido: boolean; mensaje: string } {

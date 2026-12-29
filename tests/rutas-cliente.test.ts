@@ -13,9 +13,6 @@ const existe = (partes: string[], dir = join('src', 'app', 'api')): boolean => {
     .some((n) => existe(n.startsWith('[...') ? [] : partes.slice(1), join(dir, n)));
 };
 
-/** Pendientes conocidos: Contactos llama a estas rutas y no existen. Quitar al implementarlas. */
-const PENDIENTES = ['sri/validar', 'sri/contribuyente'];
-
 describe('rutas que llama la interfaz', () => {
   it('cada ruta fija /api/… tiene su route.ts', () => {
     const rutas = new Set<string>();
@@ -25,6 +22,6 @@ describe('rutas que llama la interfaz', () => {
       if (f.endsWith('sriClient.ts')) for (const m of s.matchAll(/request\(\s*["'`]\/([\w\-/]+)["'?]/g)) rutas.add(m[1]);
     }
     expect(rutas.size).toBeGreaterThan(40);
-    expect([...rutas].filter((r) => !PENDIENTES.includes(r) && !existe(r.split('/').filter(Boolean)))).toEqual([]);
+    expect([...rutas].filter((r) => !existe(r.split('/').filter(Boolean)))).toEqual([]);
   });
 });

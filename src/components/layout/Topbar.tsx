@@ -285,9 +285,11 @@ export default function Topbar({ title, period = "Período actual", backLink, la
           ) : null}
           <span className="text-[15px] font-bold text-brand-gray-900 tracking-tight">{title}</span>
           
-          <span className="bg-brand-gray-100 border border-brand-gray-200/80 text-brand-gray-600 text-[11px] font-bold rounded-md px-2.5 py-0.5">
-            {period}
-          </span>
+          {period ? (
+            <span className="bg-brand-gray-100 border border-brand-gray-200/80 text-brand-gray-600 text-[11px] font-bold rounded-md px-2.5 py-0.5">
+              {period}
+            </span>
+          ) : null}
         </div>
       </div>
 

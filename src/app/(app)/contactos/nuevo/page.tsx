@@ -24,7 +24,7 @@ const TIPOS_ID = [
 export default function NuevoContactoPage() {
   const router = useRouter();
   const [buscandoSri, setBuscandoSri] = useState(false);
-  const [validacion, setValidacion] = useState<{ valido: boolean; mensaje: string } | null>(null);
+  const [validacion, setValidacion] = useState<{ valido: boolean; mensaje: string; advertencia?: string } | null>(null);
 
   const {
     register,
@@ -59,16 +59,12 @@ export default function NuevoContactoPage() {
     setValidacion(null);
     try {
       const res = await apiFetch(
-        `/api/sri/validar?identificacion=${identificacion}&tipo=${tipo}`
+        `/api/sri/validar?identificacion=${encodeURIComponent(identificacion.trim())}&tipo=${tipo}`
       );
-      const data = await res.json();
-      if (data.valido) {
-        setValidacion({ valido: true, mensaje: "Identificación válida" });
-      } else {
-        setValidacion({ valido: false, mensaje: data.mensaje || "Identificación no válida" });
-      }
+      if (!res.ok) return;
+      setValidacion(await res.json());
     } catch {
-      setValidacion({ valido: false, mensaje: "Error al validar" });
+      // Es solo una ayuda: sin conexión no se afirma nada del número.
     }
   };
 
@@ -80,20 +76,19 @@ export default function NuevoContactoPage() {
     }
     setBuscandoSri(true);
     try {
-      const res = await apiFetch(`/api/sri/contribuyente?ruc=${identificacion}`);
-      if (!res.ok) throw new Error("No encontrado");
+      const res = await apiFetch(`/api/sri/contribuyente?ruc=${encodeURIComponent(identificacion.trim())}`);
       const data = await res.json();
-      setValue("razonSocial", data.razonSocial || "");
-      setValue("nombreComercial", data.nombreComercial || "");
-      setValue("direccion", data.direccion || "");
-      setValue("email", data.email || "");
-      if (data.razonSocial) {
-        toast.success("Datos del contribuyente cargados desde el SRI");
-      } else {
-        toast.warning("Contribuyente encontrado sin datos completos");
+      if (!res.ok) {
+        toast.warning(data.message || "No se pudo consultar el SRI.");
+        return;
       }
+      for (const campo of ["razonSocial", "nombreComercial", "direccion"] as const) {
+        if (data[campo]) setValue(campo, data[campo], { shouldValidate: campo === "razonSocial" });
+      }
+      if (data.fuente === "SRI") toast.success("Datos cargados desde el SRI.");
+      else toast.info("El SRI no responde. Se usó la razón social de tus comprobantes.");
     } catch {
-      toast.error("No se encontró el contribuyente en el SRI");
+      toast.error("No se pudo consultar. Revisa tu conexión e inténtalo de nuevo.");
     } finally {
       setBuscandoSri(false);
     }
@@ -183,10 +178,10 @@ export default function NuevoContactoPage() {
                   </div>
                   {validacion && (
                     <span
-                      className={`text-[10px] font-semibold ${validacion.valido ? "text-success" : "text-destructive"}`}
+                      className={`text-xs font-semibold ${!validacion.valido ? "text-destructive" : validacion.advertencia ? "text-amber-800" : "text-success"}`}
                       role="status"
                     >
-                      {validacion.mensaje}
+                      {validacion.advertencia || validacion.mensaje}
                     </span>
                   )}
                   <FieldError errors={[errors.identificacion]} />

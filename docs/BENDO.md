@@ -33,6 +33,9 @@ Migraciones: `024_bendo_pagos.sql` y `029_pago_en_revision.sql` (sin ella, la ba
    de transacción. Si `total_amount` no coincide con `monto_centavos`, el pago queda en `en_revision` y no
    activa la cuenta (el webhook responde 200 para evitar reintentos infinitos). Responde 503 mientras la API
    no confirme, para que Geopagos reintente. `IntentCancelled` marca cancelado/expirado.
+   Un SUPERADMIN lo resuelve en **Administración → Pagos en revisión**: **Activar el plan** acepta el importe recibido
+   y extiende la vigencia; **Cerrar sin activar** deja el pago en `cancelado` y el cliente puede volver a pagar. Ninguna de
+   las dos mueve dinero: la devolución se hace en BENDO. Queda registrado quién lo resolvió (`revisado_por`).
 5. `aprobarPagoPlanUnico` activa la cuenta y extiende la vigencia. Es idempotente.
 
 ## Renovación con link por correo

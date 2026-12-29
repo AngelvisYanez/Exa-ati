@@ -76,19 +76,25 @@ export default function ContactosPage() {
     }
   };
 
-  const handleValidarSri = async (identificacion: string) => {
-    toast.info(`Validando ${identificacion} en el SRI...`);
+  /** El RUC se consulta en el SRI; en lo demás solo se revisa el número. */
+  const handleValidarSri = async ({ identificacion, tipoIdentificacion }: Contacto) => {
+    const esRuc = tipoIdentificacion === "04";
+    const aviso = toast.loading(esRuc ? `Consultando ${identificacion} en el SRI…` : `Revisando ${identificacion}…`);
     try {
-      const res = await apiFetch(`/api/sri/validar?identificacion=${identificacion}`);
-      if (!res.ok) throw new Error("Error");
+      const numero = encodeURIComponent(identificacion);
+      const res = esRuc
+        ? await apiFetch(`/api/sri/contribuyente?ruc=${numero}`)
+        : await apiFetch(`/api/sri/validar?identificacion=${numero}&tipo=${encodeURIComponent(tipoIdentificacion)}`);
       const data = await res.json();
-      if (data.valido) {
-        toast.success(`Contribuyente válido: ${data.razonSocial || identificacion}`);
-      } else {
-        toast.warning(`La identificación ${identificacion} no es válida según el SRI`);
-      }
+      if (!res.ok) toast.warning(data.message || "No se pudo consultar.", { id: aviso });
+      else if (!esRuc && !data.valido) toast.warning(`${identificacion}: ${data.mensaje}`, { id: aviso });
+      else if (!esRuc && data.advertencia) toast.warning(`${identificacion}: ${data.advertencia}`, { id: aviso });
+      else if (!esRuc) toast.success(`${identificacion}: el número es válido.`, { id: aviso });
+      else if (data.fuente !== "SRI") toast.info(`El SRI no responde. En tus comprobantes figura como ${data.razonSocial}.`, { id: aviso });
+      else if (data.estado && data.estado.toUpperCase() !== "ACTIVO") toast.warning(`${data.razonSocial}: RUC ${data.estado.toLowerCase()} en el SRI.`, { id: aviso });
+      else toast.success(`${data.razonSocial}: RUC ${data.estado ? "activo" : "registrado"} en el SRI.`, { id: aviso });
     } catch {
-      toast.error("Error al validar en SRI");
+      toast.error("No se pudo consultar. Revisa tu conexión e inténtalo de nuevo.", { id: aviso });
     }
   };
 
@@ -176,9 +182,9 @@ export default function ContactosPage() {
                       <TableCell className="py-3 px-4 text-xs text-brand-gray-500">{c.telefono || "—"}</TableCell>
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                         <button
-                          onClick={() => handleValidarSri(c.identificacion)}
+                          onClick={() => handleValidarSri(c)}
                           className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer"
-                          title="Validar en SRI"
+                          title={c.tipoIdentificacion === "04" ? "Consultar en el SRI" : "Revisar el número"}
                         >
                           <UserCheck className="w-3 h-3" /> SRI
                         </button>
@@ -225,9 +231,9 @@ export default function ContactosPage() {
                     actions={
                       <>
                         <button
-                          onClick={() => handleValidarSri(c.identificacion)}
+                          onClick={() => handleValidarSri(c)}
                           className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer"
-                          title="Validar en SRI"
+                          title={c.tipoIdentificacion === "04" ? "Consultar en el SRI" : "Revisar el número"}
                         >
                           <UserCheck className="w-3 h-3" /> SRI
                         </button>

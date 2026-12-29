@@ -105,6 +105,8 @@ const API_PREFIX_TO_MODULE: { prefix: string; modulo: ModuleCode }[] = [
   { prefix: "/api/contabilidad", modulo: "contabilidad" },
   { prefix: "/api/asientos", modulo: "contabilidad" },
   { prefix: "/api/contactos", modulo: "contactos" },
+  { prefix: "/api/sri/validar", modulo: "contactos" },
+  { prefix: "/api/sri/contribuyente", modulo: "contactos" },
   { prefix: "/api/cuentas-por-cobrar", modulo: "cuentas-por-cobrar" },
   { prefix: "/api/cuentas-por-pagar", modulo: "cuentas-por-pagar" },
   { prefix: "/api/gastos", modulo: "cuentas-por-pagar" },

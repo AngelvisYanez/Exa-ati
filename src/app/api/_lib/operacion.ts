@@ -4,8 +4,8 @@ import { CatalogoInvalido } from '@/services/sri-api/catalogo-productos';
 import { requireModule } from '@/services/sri-api/rbac';
 import { getUserRuc } from '@/services/sri-api/user-resolver';
 
-/** Sesión, empresa activa y permiso del módulo para caja, gastos y cotizaciones. */
-export async function acceso(req: Request, modulo: 'pos' | 'cuentas-por-pagar' | 'emitir') {
+/** Sesión, empresa activa y permiso del módulo. */
+export async function acceso(req: Request, modulo: 'pos' | 'cuentas-por-pagar' | 'emitir' | 'contactos') {
   const user = await verifyAuth(req);
   await requireModule(user, modulo);
   return { user, tenantId: requireTenantId(user) };

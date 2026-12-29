@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**178 rutas; 282 operaciones HTTP declaradas.**
+**181 rutas; 286 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -19,6 +19,7 @@
 | GET, PUT, DELETE | `/api/admin/metodos-pago/:codigo` | [route.ts](../src/app/api/admin/metodos-pago/%5Bcodigo%5D/route.ts) |
 | GET, POST | `/api/admin/metodos-pago/cuentas` | [route.ts](../src/app/api/admin/metodos-pago/cuentas/route.ts) |
 | PUT, DELETE | `/api/admin/metodos-pago/cuentas/:id` | [route.ts](../src/app/api/admin/metodos-pago/cuentas/%5Bid%5D/route.ts) |
+| GET, POST | `/api/admin/metodos-pago/pagos-en-revision` | [route.ts](../src/app/api/admin/metodos-pago/pagos-en-revision/route.ts) |
 | GET, POST | `/api/admin/metodos-pago/transferencias` | [route.ts](../src/app/api/admin/metodos-pago/transferencias/route.ts) |
 | GET | `/api/admin/modulos` | [route.ts](../src/app/api/admin/modulos/route.ts) |
 | GET, POST | `/api/admin/planes` | [route.ts](../src/app/api/admin/planes/route.ts) |
@@ -267,6 +268,7 @@
 | POST | `/api/sri/comprobantes/import` | [route.ts](../src/app/api/sri/comprobantes/import/route.ts) |
 | POST | `/api/sri/comprobantes/retry-pending` | [route.ts](../src/app/api/sri/comprobantes/retry-pending/route.ts) |
 | POST | `/api/sri/comprobantes/sync` | [route.ts](../src/app/api/sri/comprobantes/sync/route.ts) |
+| GET | `/api/sri/contribuyente` | [route.ts](../src/app/api/sri/contribuyente/route.ts) |
 | GET, POST | `/api/sri/declaraciones` | [route.ts](../src/app/api/sri/declaraciones/route.ts) |
 | POST | `/api/sri/desvincular` | [route.ts](../src/app/api/sri/desvincular/route.ts) |
 | GET, PATCH | `/api/sri/emisor` | [route.ts](../src/app/api/sri/emisor/route.ts) |
@@ -295,6 +297,7 @@
 | POST | `/api/sri/sync` | [route.ts](../src/app/api/sri/sync/route.ts) |
 | GET | `/api/sri/sync/status` | [route.ts](../src/app/api/sri/sync/status/route.ts) |
 | POST | `/api/sri/test-connection` | [route.ts](../src/app/api/sri/test-connection/route.ts) |
+| GET | `/api/sri/validar` | [route.ts](../src/app/api/sri/validar/route.ts) |
 | GET, POST | `/api/sri/validar-xsd` | [route.ts](../src/app/api/sri/validar-xsd/route.ts) |
 | GET | `/api/sri/verificar/:claveAcceso` | [route.ts](../src/app/api/sri/verificar/%5BclaveAcceso%5D/route.ts) |
 | POST | `/api/sri/vincular` | [route.ts](../src/app/api/sri/vincular/route.ts) |

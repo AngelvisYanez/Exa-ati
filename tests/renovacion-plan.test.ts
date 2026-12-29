@@ -14,6 +14,7 @@ const state = vi.hoisted(() => {
     pg: undefined as unknown as { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>; transaction: (cb: (tx: unknown) => Promise<unknown>) => Promise<unknown> },
     correos: [] as { to: string; vars: Record<string, string> }[],
     smtp: true,
+    usuario: { sub: '', rol: 'SUPERADMIN' },
   };
 });
 vi.mock('@/services/sri-api/db', () => {
@@ -23,6 +24,7 @@ vi.mock('@/services/sri-api/db', () => {
     transaction: (cb: (tx: unknown) => Promise<unknown>) => state.pg.transaction(cb) } };
 });
 vi.mock('@/services/sri-api/rbac', () => ({ invalidatePlanCache: () => undefined }));
+vi.mock('@/services/sri-api/auth-helper', () => ({ verifyAuth: async () => state.usuario }));
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: () => ({ ok: true }), clientKey: () => 'x' }));
 vi.mock('@/services/email/templates', () => ({
   sendTemplatedEmail: async (correo: (typeof state.correos)[number]) => {
@@ -35,7 +37,8 @@ vi.mock('@/services/email/templates', () => ({
 import { NextRequest } from 'next/server';
 import { proxy } from '@/proxy';
 import { POST as pagar } from '@/app/api/billing/bendo/renovar/[token]/route';
-import { iniciarPagoPlanUnico } from '@/services/billing/plan-unico';
+import { GET as listarRevision, POST as resolverRevision } from '@/app/api/admin/metodos-pago/pagos-en-revision/route';
+import { aprobarPagoPlanUnico, iniciarPagoPlanUnico, verificarPagoBendo } from '@/services/billing/plan-unico';
 import { linkRenovacion, pagarRenovacion, verRenovacion } from '@/services/billing/renovacion';
 import { processSubscriptionLifecycle } from '@/services/billing/subscription-lifecycle';
 
@@ -74,7 +77,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => (state.pg as unknown as PGlite).close());
 beforeEach(async () => {
-  ordenes = []; caido = false; espera = Promise.resolve(); state.correos = []; state.smtp = true;
+  ordenes = []; caido = false; espera = Promise.resolve(); state.correos = []; state.smtp = true; state.usuario = { sub: ANA, rol: 'SUPERADMIN' };
   vi.stubGlobal('fetch', geopagos);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -136,6 +139,57 @@ describe('sin PayPhone', () => {
     expect(await pagos()).toEqual([]);
     vi.unstubAllEnvs();
     expect(await iniciarPagoPlanUnico(pago)).toMatchObject({ paymentUrl: 'https://bendo.test/L1' });
+  });
+});
+
+describe('pagos en revisión', () => {
+  const resolver = async (id: string, activar: boolean) => (await resolverRevision(new Request('https://ati.test/x', { method: 'POST', body: JSON.stringify({ id, activar }) }))).status;
+  const lista = async () => (await (await listarRevision(new Request('https://ati.test/x'))).json()).data as Record<string, unknown>[];
+  const dejarEnRevision = async () => {
+    const token = await preparar('3 days');
+    await pagarRenovacion(token); ordenes[0].total = 1; cobrar();
+    expect((await verRenovacion(token))?.estado).toBe('EN_REVISION');
+    return { token, id: (await uno<{ id: string }>('SELECT id FROM pagos_suscripcion')).id, antes: await vigencia() };
+  };
+  it('activar extiende un solo periodo y registra quién lo hizo', async () => {
+    const { token, id, antes } = await dejarEnRevision();
+    expect(await lista()).toMatchObject([{ id, cuenta: 'Tienda Uno', esperado: 1829, periodo: 'mensual', adicional: false, transaccion: 'T1', otroPago: false, motivo: 'Importe recibido (1.00) distinto al esperado (18.29)' }]);
+    expect(await resolver(id, true)).toBe(200);
+    const despues = await vigencia();
+    expect((despues.getTime() - antes.getTime()) / 86_400_000).toBeGreaterThanOrEqual(28);
+    expect(await resolver(id, true)).toBe(200);
+    expect(await vigencia()).toEqual(despues);
+    expect(await resolver(id, false)).toBe(409);
+    expect(await uno('SELECT estado, revisado_por AS quien, bendo_transaction_id AS tx, monto_centavos AS monto FROM pagos_suscripcion')).toEqual({ estado: 'aprobado', quien: ANA, tx: 'T1', monto: 1829 });
+    expect((await verRenovacion(token))?.estado).toBe('RENOVADO');
+    expect(await lista()).toEqual([]);
+  });
+  it('cerrar no extiende, no se puede repetir y el cliente puede volver a pagar', async () => {
+    const { token, id, antes } = await dejarEnRevision();
+    expect(await resolver(id, false)).toBe(200);
+    expect(await resolver(id, false)).toBe(409);
+    expect(await resolver(id, true)).toBe(409);
+    expect(await vigencia()).toEqual(antes);
+    expect(await uno('SELECT estado, revisado_por AS quien FROM pagos_suscripcion')).toEqual({ estado: 'cancelado', quien: ANA });
+    expect((await verRenovacion(token))?.estado).toBe('DISPONIBLE');
+  });
+  it('un aviso de BENDO no aprueba solo lo que está en revisión, ni un revisor lo que sigue abierto', async () => {
+    const { id, antes } = await dejarEnRevision();
+    ordenes[0].total = 18.29;
+    expect(await verificarPagoBendo(id)).toEqual({ estado: 'en_revision' });
+    await expect(aprobarPagoPlanUnico(id, { metodo: 'BENDO', transaccion: 'T1' })).rejects.toThrow('pendiente');
+    await state.pg.query("UPDATE pagos_suscripcion SET estado = 'preparado'");
+    expect(await resolver(id, true)).toBe(409);
+    expect(await vigencia()).toEqual(antes);
+  });
+  it('avisa si después se aprobó otro pago, y solo entra el administrador general', async () => {
+    const { id, antes } = await dejarEnRevision();
+    await state.pg.query(`INSERT INTO pagos_suscripcion (tenant_id, cuenta_id, plan_codigo, monto_centavos, estado, client_transaction_id, confirmed_at) VALUES ($1,$2,'ati-negocio',1829,'aprobado','otro',NOW() + INTERVAL '1 minute')`, [T1, CUENTA]);
+    expect(await lista()).toMatchObject([{ id, otroPago: true }]);
+    state.usuario.rol = 'ADMIN';
+    expect((await listarRevision(new Request('https://ati.test/x'))).status).toBe(403);
+    expect(await resolver(id, true)).toBe(403);
+    expect(await vigencia()).toEqual(antes);
   });
 });
 

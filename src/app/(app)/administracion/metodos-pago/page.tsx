@@ -101,11 +101,18 @@ function AdminMetodosContent() {
               Catálogo para CxC/CxP (operativo) y canales de cobro de suscripción.
             </p>
           </div>
-          <Link href="/administracion/metodos-pago/nuevo">
-            <Button size="sm" className="bg-brand-red hover:bg-brand-red-bright text-white">
-              <Plus className="w-3.5 h-3.5" /> Nuevo método
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {user?.rol === "SUPERADMIN" && (
+              <Link href="/administracion/metodos-pago/pagos-en-revision">
+                <Button size="sm" variant="outline">Pagos en revisión</Button>
+              </Link>
+            )}
+            <Link href="/administracion/metodos-pago/nuevo">
+              <Button size="sm" className="bg-brand-red hover:bg-brand-red-bright text-white">
+                <Plus className="w-3.5 h-3.5" /> Nuevo método
+              </Button>
+            </Link>
+          </div>
         </div>
 
         <ListToolbar

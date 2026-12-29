@@ -391,6 +391,12 @@ const navGroups: NavGroup[] = [
             roles: ["SUPERADMIN"],
           },
           {
+            href: "/administracion/metodos-pago/pagos-en-revision",
+            label: "Pagos en revisión",
+            module: "admin.metodos-pago",
+            roles: ["SUPERADMIN"],
+          },
+          {
             href: "/administracion/demos",
             label: "Demos",
             module: "admin",
