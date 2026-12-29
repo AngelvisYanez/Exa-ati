@@ -48,6 +48,7 @@ function updateHashFromTree(digest, root, subdir) {
     assert(!item.isSymbolicLink(), 'Artefacto con enlace inesperado.');
     if (item.isDirectory()) updateHashFromTree(digest, root, name);
     else {
+      assert(item.isFile(), 'Artefacto con archivo especial inesperado.');
       digest.update('\0');
       digest.update(path.relative(root, name).split(path.sep).join('/'));
       digest.update('\0');
@@ -70,7 +71,7 @@ export function artifactHash(dir) {
   updateHashFromFile(digest, lockPath);
   for (const rel of ['.next/standalone', '.next/static']) {
     const abs = path.join(dir, rel);
-    assert(fs.existsSync(abs), `Falta ${rel}.`);
+    assert(fs.existsSync(abs) && fs.lstatSync(abs).isDirectory(), `Falta ${rel} o no es un directorio real.`);
     digest.update(`\0${rel}\0`);
     updateHashFromTree(digest, dir, abs);
   }
@@ -79,6 +80,23 @@ export function artifactHash(dir) {
 
 export function isAuthorizedRepo(url) {
   return AUTHORIZED_REPOS.includes(String(url || '').trim());
+}
+
+export function publicBuildEnv(values) {
+  return Object.fromEntries(Object.entries(values)
+    .filter(([name]) => name.startsWith('NEXT_PUBLIC_'))
+    .sort(([a], [b]) => a.localeCompare(b)));
+}
+
+export function validateImportedArtifact(staging, dir, { sha, values, nodeVersion }) {
+  const source = JSON.parse(fs.readFileSync(path.join(staging, 'external-build.json'), 'utf8'));
+  assert(source.sha === sha && source.nodeVersion === nodeVersion && source.platform === process.platform && source.arch === process.arch, 'SHA, plataforma o Node del artefacto incompatibles.');
+  assert(JSON.stringify(publicBuildEnv(source.publicEnv)) === JSON.stringify(publicBuildEnv(values)), 'Variables públicas del build distintas del entorno validado.');
+  assert(hash(fs.readFileSync(path.join(staging, 'package-lock.json'))) === hash(fs.readFileSync(path.join(dir, 'package-lock.json'))), 'Lockfile del artefacto distinto al de la release.');
+  assert(fs.lstatSync(path.join(staging, '.next', 'BUILD_ID')).isFile() && fs.lstatSync(path.join(staging, '.next', 'standalone', 'server.js')).isFile(), 'Artefacto sin BUILD_ID o servidor standalone válido.');
+  const digest = artifactHash(staging);
+  assert(source.artifactHash === digest, 'Huella del artefacto externo inválida.');
+  return digest;
 }
 
 export function parseEnv(raw) {
@@ -321,6 +339,31 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
     return { values, dir };
   }
   const manifestPath = sha => file('shared', 'logs', `build-${sha}.json`);
+  function importBuild(args) {
+    return withLock(root, () => {
+      const { values, dir } = validate(args);
+      const staging = file('private', `artifact-${args.sha}`);
+      const stagedNext = path.join(staging, '.next');
+      const next = path.join(dir, '.next');
+      assert(fs.realpathSync(staging) === staging && (fs.statSync(staging).mode & 0o077) === 0, 'Directorio de importación no protegido.');
+      assert(fs.realpathSync(stagedNext) === stagedNext, 'Directorio .next importado no válido.');
+      assert(!fs.existsSync(file('current')) || fs.realpathSync(file('current')) !== dir, 'No importar sobre la release activa.');
+      assert(!fs.existsSync(next) && !fs.existsSync(manifestPath(args.sha)), 'Ya existe un build o manifiesto para esta release.');
+
+      const nodeVersion = run(NODE, ['--version']);
+      const artifactDigest = validateImportedArtifact(staging, dir, { sha: args.sha, values, nodeVersion });
+
+      const manifest = { sha: args.sha, mode: args.mode, configHash: configHash(values), artifactHash: artifactDigest, nodeVersion, depsMode: 'external', completed: new Date().toISOString() };
+      fs.renameSync(stagedNext, next);
+      try {
+        fs.writeFileSync(manifestPath(args.sha), JSON.stringify(manifest), { flag: 'wx', mode: 0o600 });
+      } catch (error) {
+        fs.renameSync(next, stagedNext);
+        throw error;
+      }
+      return manifest;
+    });
+  }
   function build(args) {
     return withLock(root, () => {
       const { values, dir } = validate(args);
@@ -518,12 +561,12 @@ export function createDeployer({ root = ROOT, execute, sleep = () => execFileSyn
     assert(healthyHttp(run('curl', ['--fail', '--silent', '--max-time', '15', '--write-out', '\n%{http_code}', 'http://127.0.0.1:3101/api/health'])), 'Health o base no saludables.');
     return { sha: args.sha, mode: args.mode, result: 'LOCAL_CHECKS_OK', pending: 'Verificación externa y funcional obligatoria.' };
   }
-  return { validate, build, activate, status, validateRelease: release };
+  return { validate, build, 'import-build': importBuild, activate, status, validateRelease: release };
 }
 
 export function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
-  assert(['validate', 'build', 'activate', 'status'].includes(command), 'Uso: deploy.mjs validate|build|activate|status --mode production|test --sha <sha> [--approval <json>]');
+  assert(['validate', 'build', 'import-build', 'activate', 'status'].includes(command), 'Uso: deploy.mjs validate|build|import-build|activate|status --mode production|test --sha <sha> [--approval <json>]');
   const args = {};
   for (let i = 0; i < rest.length; i += 2) {
     assert(['--mode', '--sha', '--approval'].includes(rest[i]) && typeof rest[i + 1] === 'string' && !rest[i + 1].startsWith('--') && !(rest[i].slice(2) in args), 'Argumento desconocido, duplicado o incompleto.');

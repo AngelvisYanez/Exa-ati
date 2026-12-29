@@ -15,16 +15,20 @@ import { testearProxy, testearTodosLosProxies } from '@/services/scraping/proxy-
 
 export const dynamic = 'force-dynamic';
 
-/** El pool es de toda la plataforma y guarda credenciales: solo SUPERADMIN. */
 async function rechazarSiNoEsSuperadmin(req: Request): Promise<NextResponse | null> {
   try {
     const user = await verifyAuth(req);
     if (user.rol === 'SUPERADMIN') return null;
-    return NextResponse.json({ success: false, error: 'Acceso denegado' }, { status: 403 });
-  } catch (error: any) {
-    const status = error.message?.startsWith('No autorizado') ? 401 : 403;
-    return NextResponse.json({ success: false, error: error.message }, { status });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : '';
+    if (error instanceof URIError || message.startsWith('No autorizado')) {
+      return NextResponse.json({ success: false, error: 'No autorizado' }, { status: 401 });
+    }
+    if (!message.startsWith('Acceso denegado')) {
+      return NextResponse.json({ success: false, error: 'Error interno del servidor' }, { status: 500 });
+    }
   }
+  return NextResponse.json({ success: false, error: 'Acceso denegado' }, { status: 403 });
 }
 
 export async function GET(req: Request) {
