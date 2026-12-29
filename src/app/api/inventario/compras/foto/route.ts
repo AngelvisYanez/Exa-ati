@@ -3,7 +3,7 @@ import { leerCuerpo, limitarFotos } from '@/app/api/_lib/operacion';
 import { hoyEcuador } from '@/services/sri-api/assistant-insights';
 import { registrarCompraFoto, sugerirLineas } from '@/services/sri-api/compras';
 import { leerFacturaFoto } from '@/services/sri-api/factura-foto';
-import { accesoCompras } from '../../_lib/empresa';
+import { accesoCompras, exigirPermisoCredito } from '../../_lib/empresa';
 import { respuestaCatalogo } from '../../_lib/respuesta';
 
 /** Lee la foto de una factura y devuelve un borrador con productos sugeridos. No guarda la foto ni registra la compra. */
@@ -24,7 +24,9 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const { user, tenantId, ruc } = await accesoCompras(req);
-    return NextResponse.json({ data: await registrarCompraFoto(tenantId, ruc, user.sub, await leerCuerpo(req), hoyEcuador()) }, { status: 201 });
+    const body = await leerCuerpo(req);
+    await exigirPermisoCredito(user, body);
+    return NextResponse.json({ data: await registrarCompraFoto(tenantId, ruc, user.sub, body, hoyEcuador()) }, { status: 201 });
   } catch (error) {
     return respuestaCatalogo(error, 'Compras Photo Create Error');
   }

@@ -9,6 +9,7 @@
 
 import { randomUUID } from 'crypto';
 import { db } from './db';
+import { normalizarNumero } from './documento-foto';
 import { ejecutar, redondear, type Tx } from './sql-tx';
 
 export type TipoCuenta = 'COBRAR' | 'PAGAR';
@@ -410,6 +411,26 @@ export async function crearCuentaPorPagar(
   };
 
   return db.insert(TABLA_CXP, payload, 'id');
+}
+
+export type DeudaCompra = { comprobanteId: string | null; ruc: string; nombre: string; /** 001-001-000000123 */ numero: string; fecha: string; vence: string; total: number };
+
+/**
+ * Cuenta por pagar de una factura de compra, dentro de la transacción que registra la compra.
+ * Si esa factura ya tiene una cuenta, aunque esté pagada, no crea otra. Llama antes a `ensureCuentasTables`.
+ */
+export async function crearCuentaDeCompra(tx: Tx, tenantId: string, { comprobanteId, ruc, nombre, numero, fecha, vence, total }: DeudaCompra): Promise<{ id: string; creada: boolean }> {
+  const previas = await ejecutar<{ id: string; comprobante_id: string | null; numero_documento: string | null }>(tx,
+    "SELECT id, comprobante_id, numero_documento FROM cuentas_por_pagar WHERE tenant_id = $1 AND proveedor_identificacion = $2 AND tipo_documento = '01' AND estado <> 'ANULADO'", [tenantId, ruc]);
+  // El número escrito a mano puede venir como 1-2-123.
+  const previa = previas.find((c) => (comprobanteId !== null && c.comprobante_id === comprobanteId) || normalizarNumero(c.numero_documento) === numero);
+  if (previa) return { id: previa.id, creada: false };
+  const id = randomUUID();
+  const ahora = new Date();
+  await ejecutar(tx, `INSERT INTO cuentas_por_pagar (id, tenant_id, comprobante_id, proveedor_tipo_id, proveedor_identificacion, proveedor_nombre, tipo_documento, numero_documento, fecha_emision, fecha_vencimiento, monto_original, saldo_pendiente, estado, notas, created_at, updated_at)
+    VALUES ($1,$2,$3,'04',$4,$5,'01',$6,$7,$8,$9,$10,'PENDIENTE','Creada al registrar la compra en inventario.',$11,$12)`,
+    [id, tenantId, comprobanteId, ruc, nombre, numero, fecha, vence, total, total, ahora, ahora]);
+  return { id, creada: true };
 }
 
 export async function listarCuentasPorPagar(

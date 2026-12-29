@@ -178,15 +178,15 @@ async function main() {
 
   // Billing prepare sin auth
   {
-    const { status } = await req("/api/billing/payphone/prepare", {
+    const { status } = await req("/api/billing/pagos", {
       method: "POST",
       body: JSON.stringify({ planCodigo: "emprendedor", periodo: "mensual" }),
     });
     if (status === 401) {
-      ok("POST /api/billing/payphone/prepare no auth → 401", `status ${status}`);
+      ok("POST /api/billing/pagos no auth → 401", `status ${status}`);
     } else {
       fail(
-        "POST /api/billing/payphone/prepare no auth → 401",
+        "POST /api/billing/pagos no auth → 401",
         `status ${status}`
       );
     }

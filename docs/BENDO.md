@@ -21,7 +21,7 @@ Migraciones: `024_bendo_pagos.sql` y `029_pago_en_revision.sql` (sin ella, la ba
 ## Flujo
 
 1. **Pagar con tarjeta** en `/comprar` (paso 3) o `/suscripcion`.
-2. `POST /api/billing/payphone/prepare` con `metodo: "bendo"` crea el pago (`metodo_pago_codigo = 'BENDO'`)
+2. `POST /api/billing/pagos` con `metodo: "bendo"` crea el pago (`metodo_pago_codigo = 'BENDO'`)
    y el payment link: total con IVA incluido en `items[].unit_price` (sin `taxes`, porque BENDO devolvió
    solo `unit_price` como total al enviar `taxes` aparte), un solo pago, 24 h, webhook V4
    `https://<app>/api/billing/bendo/webhook?pago=<id>&proof=HMAC(BENDO_WEBHOOK_SECRET, id)`.
@@ -53,3 +53,16 @@ BENDO cobra solo el plan de EXA ATI y sus renovaciones. No cobra a los clientes 
 - El cliente paga cada renovación. No hay débito automático: la integración no guarda tarjetas y falta
   confirmar con BENDO si ofrece cobros recurrentes.
 - Los RUC adicionales se renuevan desde `/suscripcion`.
+
+## Transferencias, IVA y cupos
+
+- BENDO y la transferencia bancaria son las únicas formas de pagar el plan. PayPhone se retiró: ya no hay
+  código, rutas ni variables `PAYPHONE_*`. En la base quedan sus columnas y su método de pago por los pagos antiguos,
+  y las cuentas con `plan_origen = 'payphone'` siguen venciendo en su fecha.
+- Al precio del plan se le suma el IVA. La prueba gratis dura 15 días y no pide tarjeta.
+- Para transferir, el propietario registra la referencia bancaria. Un SUPERADMIN verifica la referencia y el importe
+  en **Administración → Métodos de pago**. Cada confirmación extiende solo el concepto pagado.
+- Los planes anteriores a ATI no se pagan en línea: el cliente ve las cuentas bancarias y administración los renueva
+  en **Usuarios** o **Empresas**.
+- Los cupos de emisión y WhatsApp se aplican por cuenta y mes calendario de Ecuador. La emisión cuenta una vez por
+  clave de acceso; descargar o importar no consume cupo.

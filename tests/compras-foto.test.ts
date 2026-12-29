@@ -9,6 +9,7 @@ const state = vi.hoisted(() => {
     pg: undefined as unknown as { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>; transaction: (cb: (tx: unknown) => Promise<unknown>) => Promise<unknown> },
     llm: { provider: 'claude' as string | null, model: 'modelo', geminiKey: 'g', claudeKey: 'c' },
     usuario: { sub: 'ana', tenantId: '', rol: 'USER' },
+    sinModulo: '',
   };
 });
 vi.mock('@/services/sri-api/db', () => {
@@ -20,7 +21,7 @@ vi.mock('@/services/sri-api/db', () => {
 vi.mock('@/services/sri-api/comprobante-xml-resolver', () => ({ resolveComprobanteXml: async () => null }));
 vi.mock('@/services/sri-api/tenant-llm-config', () => ({ getTenantLlmConfig: async () => state.llm.provider && { provider: state.llm.provider, model: state.llm.model, geminiKey: state.llm.geminiKey, claudeKey: state.llm.claudeKey } }));
 vi.mock('@/services/sri-api/auth-helper', () => ({ verifyAuth: async () => state.usuario, requireTenantId: () => state.usuario.tenantId }));
-vi.mock('@/services/sri-api/rbac', () => ({ requireModule: async () => undefined, forbiddenResponse: (message: string) => Response.json({ message }, { status: 403 }) }));
+vi.mock('@/services/sri-api/rbac', () => ({ requireModule: async (_: unknown, modulo: string) => { if (state.sinModulo === modulo) throw new Error('Acceso denegado al módulo'); }, forbiddenResponse: (message: string) => Response.json({ message }, { status: 403 }) }));
 
 vi.mock('@/services/sri-api/user-resolver', () => ({ getUserRuc: async () => '1790000000001' }));
 
@@ -76,8 +77,9 @@ it('sin la migración avisa, y se aplica, revierte y repite sin error', async ()
 describe('con la migración', () => {
   beforeEach(async () => {
     state.llm.provider = 'claude';
+    state.sinModulo = '';
     state.usuario = { sub: 'ana', tenantId: T1, rol: 'ADMIN' };
-    await exec(`TRUNCATE tenants CASCADE; TRUNCATE cuentas_por_cobrar; TRUNCATE pagos_cuentas;
+    await exec(`TRUNCATE tenants CASCADE; TRUNCATE cuentas_por_cobrar; TRUNCATE cuentas_por_pagar; TRUNCATE pagos_cuentas;
       INSERT INTO tenants (id, nombre, updated_at) VALUES ('${T1}','Uno',NOW()), ('${T2}','Dos',NOW());
       INSERT INTO emisores (id, tenant_id, ruc, razon_social, ambiente, updated_at) VALUES ('${EMISOR}','${T1}','${RUC}','Uno','2',NOW());
       INSERT INTO productos (id, tenant_id, codigo, nombre, precio_unitario, iva_porcentaje, stock, tipo, updated_at) VALUES ('${COLA}','${T1}','COLA','Cola',2,15,5,'producto',NOW());
@@ -160,7 +162,7 @@ describe('con la migración', () => {
 
   describe('compra por foto', () => {
     it('suma stock y costo sin IVA, y queda en las registradas', async () => {
-      expect(await compra()).toEqual({ productos: 1, omitidas: 0, sumaStock: true });
+      expect(await compra()).toEqual({ productos: 1, omitidas: 0, sumaStock: true, cuentaPorPagar: null });
       expect(Number((await uno<{ stock: string }>('SELECT stock FROM productos WHERE id = $1', [COLA])).stock)).toBe(53);
       expect(Number((await uno<{ c: string }>('SELECT costo_unitario AS c FROM producto_costos')).c)).toBeCloseTo(20 / 48, 5);
       const [fila] = await listarCompras(T1, RUC, { registradas: true, termino: 'proveedor' });
@@ -189,6 +191,50 @@ describe('con la migración', () => {
     ])('rechaza %j', async (cambio, mensaje) => {
       await expect(compra(cambio)).rejects.toThrow(mensaje);
       expect(await listarCompras(T1, RUC, { registradas: true })).toEqual([]);
+    });
+  });
+
+  describe('cuenta por pagar de la compra', () => {
+    const vence = '2999-01-31';
+    const credito = { pago: 'CREDITO', vence };
+    const cuentas = async () => (await state.pg.query(`SELECT proveedor_identificacion AS ruc, numero_documento AS numero, monto_original::float AS monto, saldo_pendiente::float AS saldo, estado, TO_CHAR(fecha_vencimiento, 'YYYY-MM-DD') AS vence FROM cuentas_por_pagar WHERE tenant_id = $1`, [T1])).rows;
+
+    it('a crédito la crea por el total con IVA; pagada, no', async () => {
+      expect(await compra({ pago: 'PAGADA' })).toMatchObject({ cuentaPorPagar: null });
+      expect(await cuentas()).toEqual([]);
+      expect(await compra({ ...credito, numero: '1-2-124' })).toMatchObject({ cuentaPorPagar: 'CREADA' });
+      expect(await cuentas()).toEqual([{ ruc: PROVEEDOR, numero: '001-002-000000124', monto: 23, saldo: 23, estado: 'PENDIENTE', vence }]);
+    });
+    it('no duplica la que ya se escribió a mano ni la que ya se pagó, pero sí repone una anulada', async () => {
+      const previa = (estado: string) => exec(`TRUNCATE compras_inventario CASCADE; TRUNCATE compras_foto; TRUNCATE cuentas_por_pagar;
+        INSERT INTO cuentas_por_pagar (id, tenant_id, proveedor_identificacion, numero_documento, fecha_emision, monto_original, saldo_pendiente, estado) VALUES (gen_random_uuid(),'${T1}','${PROVEEDOR}','1-2-123','${hoy}',23,0,'${estado}')`);
+      for (const [estado, resultado, total] of [['PENDIENTE', 'EXISTENTE', 1], ['PAGADO', 'EXISTENTE', 1], ['ANULADO', 'CREADA', 2]] as const) {
+        await previa(estado);
+        expect(await compra(credito)).toMatchObject({ cuentaPorPagar: resultado });
+        expect(await cuentas()).toHaveLength(total);
+      }
+    });
+    it('un segundo envío o un producto inválido no dejan otra cuenta', async () => {
+      await expect(compra({ ...credito, lineas: [{ codigo: 'X', descripcion: 'Caja', cantidad: 2, costoTotal: 20, productoId: uid(99), unidades: 1 }] })).rejects.toThrow('ya no está activo');
+      expect(await cuentas()).toEqual([]);
+      await Promise.allSettled([compra(credito), compra(credito)]);
+      expect(await cuentas()).toHaveLength(1);
+    });
+    it('no la crea si nada es inventario: esa factura se registra como gasto', async () => {
+      expect(await compra({ ...credito, lineas: [{ codigo: 'X', descripcion: 'Flete', cantidad: 1, costoTotal: 20, productoId: null }] })).toMatchObject({ cuentaPorPagar: null });
+      expect(await cuentas()).toEqual([]);
+    });
+    it.each([[{ pago: 'CREDITO' }, 'fecha de pago'], [{ pago: 'CREDITO', vence: '2020-01-01' }, 'anterior a la factura'], [{ pago: 'FIADO' }, 'a crédito']])('rechaza %j', async (cambio, mensaje) => {
+      await expect(compra(cambio)).rejects.toThrow(mensaje);
+      expect(await listarCompras(T1, RUC, { registradas: true })).toEqual([]);
+    });
+    it('sin el módulo Cuentas por pagar no se registra a crédito', async () => {
+      state.sinModulo = 'cuentas-por-pagar';
+      const enviar = (pago: object) => registrarFoto(new Request('https://ati.test/x', { method: 'PUT', body: JSON.stringify({ ruc: PROVEEDOR, proveedor: 'Proveedor SA', numero: NUMERO, fecha: hoy, total: 23, iva: 3, sumarStock: true,
+        lineas: [{ codigo: 'X', descripcion: 'Caja', cantidad: 2, costoTotal: 20, productoId: COLA, unidades: 48 }], ...pago }) }));
+      expect((await enviar(credito)).status).toBe(403);
+      expect(await cuentas()).toEqual([]);
+      expect((await enviar({ pago: 'PAGADA' })).status).toBe(201);
     });
   });
 

@@ -30,6 +30,8 @@ Requiere la migración `026_compras_costos` (o `026_compras_costos_mysql`), adit
 
 En **Inventario → Registrar compra** se revisan las facturas de proveedores de los últimos 90 días. Importar o sincronizar comprobantes nunca cambia el stock: el usuario asigna cada línea a un producto o la marca como «No es inventario», indica cuántas unidades entran y elige entre sumar al stock o registrar solo el costo. Una factura se registra una sola vez. Las asignaciones se recuerdan por proveedor y código.
 
+Al registrar una compra con mercadería se pregunta si la factura ya está pagada. Si se debe, se crea la cuenta por pagar por el total con impuestos y la fecha límite indicada, junto con la compra. Si esa factura ya tenía una cuenta por pagar, no se duplica. Requiere el módulo Cuentas por pagar; sin él no se pregunta. «Ya está pagada» no descuenta la caja. Las retenciones y notas de crédito no se restan de la cuenta.
+
 El costo unitario es el valor de la línea con descuentos, sin IVA e incluido el ICE, dividido para las unidades. También puede registrarse a mano desde el kardex del producto.
 
 `consultar_ganancia` estima la ganancia bruta del mes y exige los módulos Documentos e Inventario. Toma las líneas de las facturas emitidas, resta las notas de crédito y aplica a cada venta el último costo con fecha igual o anterior. Las ventas sin costo o sin detalle se informan aparte y nunca se calculan con costo cero. La primera consulta extrae el detalle de los XML guardados, hasta 300 documentos por vez.

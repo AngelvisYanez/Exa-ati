@@ -9,14 +9,14 @@ import { desglosePlanUnico, esSuscripcionAti, planAti, precioUsd, PLAN_UNICO } f
 import { rateLimit } from "@/lib/rate-limit";
 import { db } from "@/services/sri-api/db";
 import { getBendoConfig } from "./bendo";
-import type { PayphonePeriodo } from "./payphone";
+import type { PlanPeriod } from "@/lib/plans";
 import { iniciarPagoPlanUnico, verificarPagoBendo } from "./plan-unico";
 
 /** Lo que la página espera a BENDO antes de mostrar lo que ya se sabe. */
 const ESPERA_MS = 6_000;
 
 type Cuenta = {
-  id: string; nombre: string; codigo: string; periodo: PayphonePeriodo; origen: string | null;
+  id: string; nombre: string; codigo: string; periodo: PlanPeriod; origen: string | null;
   vence: string | Date | null; propietario: string | null; activo: boolean;
 };
 type Pago = { id: string; estado: string; url: string | null; plan_codigo: string; periodo: string; monto_centavos: number | string; reutilizable: boolean };
@@ -79,7 +79,7 @@ async function revisarPagos(cuentaId: string) {
 }
 
 export type EstadoRenovacion = "DISPONIBLE" | "ABIERTO" | "RENOVADO" | "EN_REVISION" | "EN_PRUEBA" | "NO_DISPONIBLE";
-export type Renovacion = { cuenta: string; plan: string; periodo: PayphonePeriodo; /** Centavos, con IVA. */ total: number; vence: string; estado: EstadoRenovacion; pruebas: boolean };
+export type Renovacion = { cuenta: string; plan: string; periodo: PlanPeriod; /** Centavos, con IVA. */ total: number; vence: string; estado: EstadoRenovacion; pruebas: boolean };
 
 function importe(cuenta: Cuenta) {
   const plan = planAti(cuenta.codigo) ?? PLAN_UNICO;

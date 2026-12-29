@@ -4,6 +4,9 @@ import { VENCIDO_ALLOWED_PREFIXES as UI_VENCIDO_PREFIXES } from "@/lib/subscript
 import { CODIGOS_SUSCRIPCION_ATI, esSuscripcionAti } from "@/lib/plan-unico";
 import { enviarLinkRenovacion } from "./renovacion";
 
+/** Origen guardado en las cuentas que pagaron con el proveedor anterior: siguen venciendo en su fecha. */
+const ORIGEN_ANTERIOR = "payphone";
+
 export type PlanEstado = "pendiente" | "activo" | "gracia" | "vencido" | "cancelado";
 
 export interface CuentaBillingStatus {
@@ -68,7 +71,7 @@ export async function getBillingStatusForTenant(
       vigente &&
       vigente.getTime() <= Date.now() &&
       (estado === "activo" || estado === "gracia") &&
-      (row.plan_origen === "payphone" || esSuscripcionAti(row.plan_codigo))
+      (row.plan_origen === ORIGEN_ANTERIOR || esSuscripcionAti(row.plan_codigo))
     ) {
       estado = "vencido";
     }
@@ -126,12 +129,12 @@ export async function processSubscriptionLifecycle(): Promise<{
   let notifications = 0;
   let emails = 0;
 
-  // Marcar vencidos (solo payphone con fecha)
+  // Marcar vencidos (planes ATI y cuentas del proveedor anterior, con fecha)
   try {
     const res = await db.query<{ id: string }>(
       `UPDATE cuentas
        SET plan_estado = 'vencido', updated_at = NOW()
-       WHERE (plan_origen = 'payphone' OR plan_codigo = ANY($1::text[]))
+       WHERE (plan_origen = '${ORIGEN_ANTERIOR}' OR plan_codigo = ANY($1::text[]))
          AND plan_vigente_hasta IS NOT NULL
          AND plan_vigente_hasta < NOW()
          AND plan_estado IN ('activo', 'gracia')
@@ -167,7 +170,7 @@ export async function processSubscriptionLifecycle(): Promise<{
                 c.plan_vigente_hasta, c.plan_origen
          FROM cuentas c
          INNER JOIN tenants t ON t.cuenta_id = c.id AND t.activo = true
-         WHERE (c.plan_origen = 'payphone' OR c.plan_codigo = ANY($2::text[]))
+         WHERE (c.plan_origen = '${ORIGEN_ANTERIOR}' OR c.plan_codigo = ANY($2::text[]))
            AND c.plan_estado = 'activo'
            AND c.plan_vigente_hasta IS NOT NULL
            AND c.plan_vigente_hasta::date = (CURRENT_DATE + $1::int)

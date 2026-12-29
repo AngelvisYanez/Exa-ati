@@ -15,14 +15,14 @@ function fallbackPlans(): PublicPlan[] {
  */
 export function usePublicPlans() {
   const [plans, setPlans] = useState<PublicPlan[]>(fallbackPlans);
-  const [payphoneConfigured, setPayphoneConfigured] = useState(false);
+  const [conTarjeta, setConTarjeta] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
 
-    fetch("/api/billing/payphone/prepare", {
+    fetch("/api/billing/pagos", {
       headers: { accept: "application/json" },
       signal: controller.signal,
     })
@@ -32,7 +32,7 @@ export function usePublicPlans() {
         if (Array.isArray(data.plans)) {
           setPlans(data.plans);
         }
-        setPayphoneConfigured(Boolean(data.configured));
+        setConTarjeta(Boolean(data.bendo));
       })
       .catch(() => {
         /* mantiene fallback */
@@ -47,5 +47,5 @@ export function usePublicPlans() {
     };
   }, []);
 
-  return { plans, payphoneConfigured, loading };
+  return { plans, conTarjeta, loading };
 }

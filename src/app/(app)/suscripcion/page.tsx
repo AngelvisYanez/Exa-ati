@@ -31,7 +31,6 @@ function SuscripcionContent() {
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [consumos, setConsumos] = useState<Consumos | null>(null);
-  const [configurado, setConfigurado] = useState(false);
   const [bendo, setBendo] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [periodo, setPeriodo] = useState<PlanPeriod>(() => params.get("periodo") === "anual" ? "anual" : "mensual");
@@ -44,13 +43,12 @@ function SuscripcionContent() {
     let active = true;
     async function cargar() {
       try {
-        const response = await apiFetch("/api/billing/payphone/prepare?cuenta=1");
+        const response = await apiFetch("/api/billing/pagos?cuenta=1");
         const data = await response.json();
         if (!response.ok) throw new Error(data.message);
         if (!active) return;
         setPlan(data.plans[0] ?? null);
         setCuenta(data.cuenta ?? null);
-        setConfigurado(data.configured);
         setBendo(Boolean(data.bendo));
         setPagos(data.pagos ?? []);
         setConsumos(data.consumos ?? null);
@@ -82,32 +80,26 @@ function SuscripcionContent() {
   const base = empresa ? PLAN_UNICO.rucCentavos : periodo === "anual" ? oferta.anualCentavos : oferta.mensualCentavos;
   const total = desglosePlanUnico(base).amount;
 
-  async function pagar(metodo: "tarjeta" | "transferencia") {
+  async function pagarTransferencia() {
     setPendiente(true);
     try {
-      const respuesta = await apiFetch("/api/billing/payphone/prepare", {
+      const respuesta = await apiFetch("/api/billing/pagos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planCodigo: planActual.codigo, periodo,
           empresaId: empresa || undefined,
-          referenciaBancaria: metodo === "transferencia" ? referencia : undefined,
+          metodo: "transferencia", referenciaBancaria: referencia,
         }),
       });
       const resultado = await respuesta.json();
-      if (!respuesta.ok) throw new Error(resultado.message || "No se pudo iniciar el pago.");
-      if (metodo === "tarjeta") {
-        const url = new URL(resultado.data.paymentUrl);
-        if (url.protocol !== "https:") throw new Error("No se pudo abrir el pago seguro.");
-        window.location.assign(url.href);
-        return;
-      }
+      if (!respuesta.ok) throw new Error(resultado.message || "No se pudo registrar la transferencia.");
       setPagos((prev) => [{ id: resultado.data.pagoId, estado: "pendiente",
         referencia: referencia.trim().toUpperCase(), importe: resultado.data.amountCents }, ...prev]);
       setReferencia("");
       toast.success("Transferencia registrada para verificación.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo iniciar el pago.");
+      toast.error(error instanceof Error ? error.message : "No se pudo registrar la transferencia.");
     } finally {
       setPendiente(false);
     }
@@ -191,13 +183,13 @@ function SuscripcionContent() {
                 empresaId={empresa || undefined} etiqueta={`Pagar ${precioUsd(total)} con tarjeta`}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-red px-4 font-bold text-white disabled:opacity-60" />
             )}
-            {configurado && !(bendo && esPlanUnico) && <Button type="button" disabled={pendiente} onClick={() => void pagar("tarjeta")}>Pagar con tarjeta</Button>}
             <details className="rounded-lg border p-3">
               <summary className="cursor-pointer text-sm font-bold">Pagar por transferencia bancaria</summary>
               <div className="mt-3 space-y-3">
                 <BankAccountsForPayment />
+                {!esPlanUnico && <p className="text-sm text-brand-gray-600">Después de transferir, envíanos el comprobante para renovar tu plan.</p>}
                 {esPlanUnico && (
-                  <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void pagar("transferencia"); }}>
+                  <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void pagarTransferencia(); }}>
                     <label className="block text-sm font-semibold">
                       Referencia bancaria
                       <input className="mt-1 block min-h-11 w-full rounded-md border px-2" required minLength={4} maxLength={100}

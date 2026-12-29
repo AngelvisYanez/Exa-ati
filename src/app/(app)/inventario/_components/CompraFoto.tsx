@@ -12,6 +12,7 @@ import { Campo, MensajeError, enviar, hoyLocal, mensajeDe, numero, usd } from ".
 import { productoDesdeApi, type Categoria, type Producto } from "../_lib/inventario";
 import { CrearProducto, OMITIR, unidadesValidas } from "./ComprasDrawer";
 import Drawer from "./Drawer";
+import PagoCompra, { PAGO_INICIAL, cuerpoPago, errorPago, resultadoCompra, usePuedeCuentasPorPagar, type CuentaCreada } from "./PagoCompra";
 import { botonPrimario, botonSecundario, campoClase } from "./ProductoDrawer";
 
 type Borrador = Omit<BorradorFoto, "lineas"> & { lineas: (LineaFoto & { sugerencia: LineaCompra["sugerencia"] })[] };
@@ -37,6 +38,8 @@ export default function CompraFoto({ foto, categorias, onClose, onVolver, onDelS
   const [lineas, setLineas] = useState<Linea[] | null>(null);
   const [previa, setPrevia] = useState<{ facturaSistema: string | null; yaRegistrada: boolean } | null>(null);
   const [sumarStock, setSumarStock] = useState<boolean | null>(null);
+  const [pago, setPago] = useState(PAGO_INICIAL);
+  const puedeCredito = usePuedeCuentasPorPagar();
   const [creando, setCreando] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +59,7 @@ export default function CompraFoto({ foto, categorias, onClose, onVolver, onDelS
   const leida = useCallback((b: Borrador) => {
     setError(null);
     setPrevia(b);
+    setPago(PAGO_INICIAL);
     setDoc({ ruc: b.ruc, proveedor: b.proveedor, numero: b.numero, fecha: b.fecha, iva: b.iva === null ? "" : String(b.iva), total: b.total === null ? "" : String(b.total) });
     setLineas(b.lineas.length ? b.lineas.map((l) => ({
       clave: ++siguiente, codigo: l.codigo, descripcion: l.descripcion, cantidad: l.cantidad === null ? "" : String(l.cantidad), costo: l.importe === null ? "" : String(l.importe),
@@ -91,18 +95,19 @@ export default function CompraFoto({ foto, categorias, onClose, onVolver, onDelS
     if (sinUnidades >= 0) return setError(`Revisa las unidades de la línea ${sinUnidades + 1}: mayores a 0 y con hasta 2 decimales.`);
     if (descuadre) return setError(`Las líneas suman ${usd.format(suma)} y la factura sin IVA suma ${usd.format(base)}. Corrige el dato que no coincide.`);
     if (conProducto && sumarStock === null) return setError("Elige si la compra suma al stock o solo registra el costo.");
+    const faltaPago = conProducto ? errorPago(pago, doc.fecha, puedeCredito) : null;
+    if (faltaPago) return setError(faltaPago);
     setGuardando(true);
     setError(null);
     try {
-      const { data } = await enviar<{ data: { productos: number; sumaStock: boolean } }>("/api/inventario/compras/foto", "PUT", {
-        ...doc, iva, total: numero(doc.total), sumarStock: sumarStock ?? false,
+      const { data } = await enviar<{ data: { productos: number; sumaStock: boolean; cuentaPorPagar: CuentaCreada } }>("/api/inventario/compras/foto", "PUT", {
+        ...doc, iva, total: numero(doc.total), sumarStock: sumarStock ?? false, ...cuerpoPago(pago, puedeCredito),
         lineas: lineas.map((l) => ({
           codigo: l.codigo, descripcion: l.descripcion, cantidad: numero(l.cantidad), costoTotal: numero(l.costo),
           ...(l.destino === OMITIR ? { productoId: null } : { productoId: l.destino, unidades: numero(l.unidades) }),
         })),
       }, "No se pudo registrar la compra");
-      onRegistrada(!data.productos ? "Compra marcada como «No es inventario»"
-        : `Costo actualizado en ${data.productos} ${data.productos === 1 ? "producto" : "productos"}${data.sumaStock ? " y stock sumado" : ""}`);
+      onRegistrada(resultadoCompra(data));
     } catch (e) {
       setError(mensajeDe(e, "No se pudo registrar la compra"));
       setGuardando(false);
@@ -214,6 +219,7 @@ export default function CompraFoto({ foto, categorias, onClose, onVolver, onDelS
               ))}
             </fieldset>
           )}
+          {conProducto > 0 && puedeCredito && <PagoCompra pago={pago} fecha={doc.fecha} onChange={(p) => { setPago(p); setError(null); }} />}
         </div>
       )}
     </Drawer>

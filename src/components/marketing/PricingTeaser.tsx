@@ -33,7 +33,7 @@ function money(n: number) {
 
 export default function PricingTeaser() {
   const [periodo, setPeriodo] = useState<"mensual" | "anual">("mensual");
-  const { plans, payphoneConfigured } = usePublicPlans();
+  const { plans, conTarjeta } = usePublicPlans();
 
   return (
     <section id="planes" className="scroll-mt-24 py-12 sm:py-16">
@@ -48,8 +48,8 @@ export default function PricingTeaser() {
               <span className="mk-serif-accent text-brand-red">en dólares</span>
             </h2>
             <p className="mt-3 max-w-md text-sm text-brand-gray-500">
-              {payphoneConfigured
-                ? "Mensual o anual. Paga con tarjeta o PayPhone y activa tu plan al confirmar."
+              {conTarjeta
+                ? "Mensual o anual. Paga con tarjeta y activa tu plan al confirmar, o por transferencia bancaria."
                 : "Mensual o anual. Pago por transferencia bancaria; activamos tu plan al verificar el pago."}
             </p>
           </Reveal>

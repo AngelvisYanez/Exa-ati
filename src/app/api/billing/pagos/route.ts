@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyAuth, requireTenantId } from "@/services/sri-api/auth-helper";
 import { resolvePlan } from "@/services/sri-api/plans-service";
-import { isPayphoneConfigured, fromCentavos } from "@/services/billing/payphone";
 import { isBendoConfigured } from "@/services/billing/bendo";
-import { startSubscriptionCheckout } from "@/services/billing/subscription-checkout";
 import { toPublicPlan } from "@/lib/public-plans";
 import { z } from "zod";
 import { PLANES_ATI, esSuscripcionAti, planAti } from "@/lib/plan-unico";
@@ -17,10 +15,10 @@ const bodySchema = z.object({
   periodo: z.enum(["mensual", "anual"]).default("mensual"),
   empresaId: z.string().uuid().optional(),
   referenciaBancaria: z.string().trim().min(4).max(100).transform((v) => v.toUpperCase()).optional(),
-  metodo: z.enum(["payphone", "bendo", "transferencia"]).optional(),
+  metodo: z.enum(["bendo", "transferencia"]).optional(),
 });
 
-/** Inicia cobro PayPhone y devuelve URLs de pago. */
+/** Inicia el pago del plan: con tarjeta (BENDO) devuelve la dirección de pago; por transferencia lo deja en verificación. */
 export async function POST(req: Request) {
   try {
     const user = await verifyAuth(req);
@@ -49,29 +47,8 @@ export async function POST(req: Request) {
       });
       return NextResponse.json({ success: true, data });
     }
-    if (parsed.data.empresaId || parsed.data.referenciaBancaria || parsed.data.metodo === "bendo" || !isPayphoneConfigured()) {
-      return NextResponse.json({ message: "Método de pago no disponible para este plan." }, { status: 400 });
-    }
-    const checkout = await startSubscriptionCheckout({
-      tenantId,
-      userId: user.sub,
-      userEmail: user.email,
-      planCodigo: parsed.data.planCodigo,
-      periodo: parsed.data.periodo,
-    });
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        pagoId: checkout.pagoId,
-        clientTransactionId: checkout.clientTransactionId,
-        paymentUrl: checkout.paymentUrl,
-        payWithCard: checkout.payWithCard,
-        payWithPayPhone: checkout.payWithPayPhone,
-        amount: fromCentavos(checkout.amountCents),
-        amountCents: checkout.amountCents,
-      },
-    });
+    // Los planes anteriores a ATI no tienen cobro en línea: los renueva administración.
+    return NextResponse.json({ message: "Este plan no se paga en línea. Escríbenos para renovarlo." }, { status: 400 });
   } catch (error: unknown) {
     const duplicate = error && typeof error === "object" && "code" in error && error.code === "23505";
     const message = duplicate ? "Esta referencia bancaria ya está registrada."
@@ -87,7 +64,6 @@ export async function POST(req: Request) {
 
 /** La oferta pública lista los planes ATI. La cuenta autenticada renueva el suyo. */
 export async function GET(req: Request) {
-  const configured = isPayphoneConfigured();
   const bendo = isBendoConfigured();
   if (new URL(req.url).searchParams.get("cuenta") === "1") {
     try {
@@ -112,13 +88,12 @@ export async function GET(req: Request) {
            AND mes = date_trunc('month', NOW() AT TIME ZONE 'America/Guayaquil')::date`, [cuenta.id],
         )
         : null;
-      return NextResponse.json({ configured, bendo, cuenta, pagos, consumos, plans: [toPublicPlan(plan)] });
+      return NextResponse.json({ bendo, cuenta, pagos, consumos, plans: [toPublicPlan(plan)] });
     } catch {
       return NextResponse.json({ message: "No se pudo cargar la suscripción." }, { status: 403 });
     }
   }
   return NextResponse.json({
-    configured,
     bendo,
     plans: PLANES_ATI.map(({ codigo }) => toPublicPlan(getPlan(codigo))),
   });

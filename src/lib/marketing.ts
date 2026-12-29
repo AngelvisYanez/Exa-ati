@@ -5,7 +5,6 @@ import { PLANES_ATI, PLAN_UNICO, precioUsd } from "./plan-unico";
 export function getSiteUrl(): string {
   const raw =
     process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.PAYPHONE_APP_URL ||
     process.env.APP_URL ||
     "https://ati.exacontable.com";
   return raw.replace(/\/$/, "");

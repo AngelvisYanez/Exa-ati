@@ -21,9 +21,12 @@ export default function SubscriptionGate() {
 
   const pendiente = user?.rol !== "SUPERADMIN" && user?.planEstado === "pendiente";
 
+  // "payphone" es el origen guardado en cuentas antiguas; siguen venciendo en su fecha.
+  const conVencimiento = esSuscripcionAti(user?.planCodigo) || user?.planOrigen === "payphone";
+
   const vencido =
     user?.rol !== "SUPERADMIN" &&
-    (esSuscripcionAti(user?.planCodigo) || user?.planOrigen === "payphone") &&
+    conVencimiento &&
     (user?.planEstado === "vencido" || user?.planEstado === "cancelado" ||
       (typeof user?.daysRemaining === "number" && user.daysRemaining < 0));
 
@@ -31,7 +34,7 @@ export default function SubscriptionGate() {
 
   const porVencer =
     !bloqueado &&
-    (esSuscripcionAti(user?.planCodigo) || user?.planOrigen === "payphone") &&
+    conVencimiento &&
     typeof user?.daysRemaining === "number" &&
     user.daysRemaining >= 0 &&
     user.daysRemaining <= 7;

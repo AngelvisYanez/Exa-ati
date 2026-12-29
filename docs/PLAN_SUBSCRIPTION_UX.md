@@ -51,8 +51,8 @@ Acceso efectivo = **intersección** `módulos(rol) ∩ módulos(plan)`. SUPERADM
 6. Shell fixes: logout unificado, un solo título de página.
 7. `DESIGN.md` (Impeccable) + corridas `npm run doctor` en hallazgos UX altos.
 
-### Ola 2 — Activación y cobro (PayPhone)
-- [x] Botón de Pago Prepare/Confirm (`docs/PAYPHONE.md`)
+### Ola 2 — Activación y cobro (PayPhone, retirado; ver `docs/BENDO.md`)
+- [x] Botón de Pago Prepare/Confirm
 - [x] Tabla `pagos_suscripcion` + vigencia en tenant/cuenta
 - [x] UI `/suscripcion` y `/facturacion/resultado` (renombre ES)
 - [x] Pago actualiza `cuentas.plan_codigo` (todas las empresas de la cuenta)

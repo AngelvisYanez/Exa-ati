@@ -75,6 +75,7 @@ export async function listMetodosPago(opts?: {
        FROM metodos_pago ${where}
        ORDER BY orden ASC, nombre ASC`
     );
+    // PAYPHONE ya no se usa; la fila queda por los pagos antiguos.
     if (rows.length > 0) return rows.map(mapRow).filter((m) => m.codigo !== "PAYPHONE");
   } catch (err) {
     console.warn("[metodos-pago] list fallback:", err);

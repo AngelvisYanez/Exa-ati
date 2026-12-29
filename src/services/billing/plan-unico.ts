@@ -1,19 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "@/services/sri-api/db";
 import { PLAN_UNICO, CODIGOS_SUSCRIPCION_ATI, desglosePlanUnico, esSuscripcionAti, planAti } from "@/lib/plan-unico";
-import { getPayphoneConfig, preparePayphonePayment, type PayphonePeriodo } from "./payphone";
+import type { PlanPeriod } from "@/lib/plans";
 import { bendoLinkConfirmsPaid, bendoLinkTotalCents, createBendoPaymentLink, getBendoConfig, getBendoPaymentLink } from "./bendo";
 
-function publicAppUrl(metodo: "bendo" | "payphone") {
-  const url = metodo === "bendo"
-    ? (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "")
-    : (process.env.PAYPHONE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "");
-  return url.trim().replace(/\/+$/, "");
+function publicAppUrl() {
+  return (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "").trim().replace(/\/+$/, "");
 }
 
 export async function cuentaDeSuscripcion(tenantId: string) {
   return db.queryOne<{
-    id: string; codigo: string; periodo: PayphonePeriodo; propietario: string | null;
+    id: string; codigo: string; periodo: PlanPeriod; propietario: string | null;
     origen: string | null; vence: string | Date | null; estado: string;
   }>(
     `SELECT c.id, c.plan_codigo AS codigo, c.plan_periodo AS periodo, c.owner_usuario_id AS propietario,
@@ -23,7 +20,7 @@ export async function cuentaDeSuscripcion(tenantId: string) {
   );
 }
 
-export function vigenciaPlanUnico(periodo: PayphonePeriodo, vigencia: string | Date | null, now = new Date()) {
+export function vigenciaPlanUnico(periodo: PlanPeriod, vigencia: string | Date | null, now = new Date()) {
   const fecha = vigencia && new Date(vigencia) > now ? new Date(vigencia) : new Date(now);
   const dia = fecha.getUTCDate();
   fecha.setUTCDate(1);
@@ -34,10 +31,10 @@ export function vigenciaPlanUnico(periodo: PayphonePeriodo, vigencia: string | D
 }
 
 export async function iniciarPagoPlanUnico(input: {
-  cuentaId: string; usuarioId: string; planCodigo: string; periodo: PayphonePeriodo; empresaId?: string;
+  cuentaId: string; usuarioId: string; planCodigo: string; periodo: PlanPeriod; empresaId?: string;
   referenciaBancaria?: string;
-  /** Canal de cobro. Sin valor: transferencia si hay referencia, si no PayPhone. */
-  metodo?: "payphone" | "bendo" | "transferencia";
+  /** Canal de cobro. Sin valor: transferencia si hay referencia, si no BENDO. */
+  metodo?: "bendo" | "transferencia";
 }) {
   const plan = planAti(input.planCodigo) ?? PLAN_UNICO;
   if (plan.codigo !== input.planCodigo) throw new Error("Plan no disponible.");
@@ -46,14 +43,11 @@ export async function iniciarPagoPlanUnico(input: {
   const base = adicional ? PLAN_UNICO.rucCentavos
     : periodo === "anual" ? plan.anualCentavos : plan.mensualCentavos;
   const importe = desglosePlanUnico(base);
-  const config = getPayphoneConfig();
   const transferencia = Boolean(input.referenciaBancaria);
-  const bendo = !transferencia && input.metodo === "bendo";
   if (input.metodo === "transferencia" && !transferencia) throw new Error("Ingresa la referencia bancaria.");
-  const bendoConfig = bendo ? getBendoConfig() : null;
-  if (bendo && !bendoConfig) throw new Error("El pago con tarjeta BENDO no está disponible.");
-  if (!transferencia && !bendo && !config?.appUrl) throw new Error("El pago con tarjeta no está disponible.");
-  const metodoCodigo = transferencia ? "TRANSFERENCIA" : bendo ? "BENDO" : "PAYPHONE";
+  const bendoConfig = transferencia ? null : getBendoConfig();
+  if (!transferencia && !bendoConfig) throw new Error("El pago con tarjeta no está disponible.");
+  const metodoCodigo = transferencia ? "TRANSFERENCIA" : "BENDO";
   const pagoId = randomUUID();
   const clientTransactionId = randomBytes(12).toString("base64url").slice(0, 15);
   const reference = adicional ? "EXA ATI · RUC adicional" : `${plan.nombre} · Suscripción ${periodo}`;
@@ -94,49 +88,29 @@ export async function iniciarPagoPlanUnico(input: {
   });
 
   if (transferencia) return { pagoId, amountCents: importe.amount };
-  if (bendo) {
-    try {
-      const link = await createBendoPaymentLink({
-        pagoId,
-        appUrl: publicAppUrl("bendo"),
-        subtotalCentavos: importe.amountWithTax,
-        ivaCentavos: importe.tax,
-        descripcion: reference,
-      }, bendoConfig);
-      await db.query(
-        `UPDATE pagos_suscripcion SET estado = 'preparado', bendo_payment_link_id = $2,
-         pay_with_card_url = $3, updated_at = NOW() WHERE id = $1 AND estado = 'pendiente'`,
-        [pagoId, link.paymentLinkId, link.checkoutUrl],
-      );
-      return { pagoId, amountCents: importe.amount, paymentUrl: link.checkoutUrl };
-    } catch (error) {
-      await db.query("UPDATE pagos_suscripcion SET estado = 'fallido', updated_at = NOW() WHERE id = $1 AND estado = 'pendiente'", [pagoId]);
-      throw error;
-    }
-  }
-  if (!config) return { pagoId, amountCents: importe.amount };
   try {
-    const pago = await preparePayphonePayment({
-      ...importe, amountCents: importe.amount, clientTransactionId, reference,
-      responseUrl: `${config.appUrl}/api/billing/payphone/callback`,
-      cancellationUrl: `${config.appUrl}/suscripcion?resultado=cancelado`,
-    });
+    const link = await createBendoPaymentLink({
+      pagoId,
+      appUrl: publicAppUrl(),
+      subtotalCentavos: importe.amountWithTax,
+      ivaCentavos: importe.tax,
+      descripcion: reference,
+    }, bendoConfig);
     await db.query(
-      `UPDATE pagos_suscripcion SET estado = 'preparado', payphone_payment_id = $2,
+      `UPDATE pagos_suscripcion SET estado = 'preparado', bendo_payment_link_id = $2,
        pay_with_card_url = $3, updated_at = NOW() WHERE id = $1 AND estado = 'pendiente'`,
-      [pagoId, pago.paymentId, pago.payWithCard],
+      [pagoId, link.paymentLinkId, link.checkoutUrl],
     );
-    return { pagoId, amountCents: importe.amount, paymentUrl: pago.payWithCard };
+    return { pagoId, amountCents: importe.amount, paymentUrl: link.checkoutUrl };
   } catch (error) {
-    await db.query("UPDATE pagos_suscripcion SET estado = 'fallido' WHERE id = $1 AND estado = 'pendiente'", [pagoId]);
+    await db.query("UPDATE pagos_suscripcion SET estado = 'fallido', updated_at = NOW() WHERE id = $1 AND estado = 'pendiente'", [pagoId]);
     throw error;
   }
 }
 
 export async function aprobarPagoPlanUnico(
   id: string,
-  confirmacion: { metodo: "PAYPHONE"; transaccion: number; autorizacion?: string }
-    | { metodo: "BENDO"; transaccion?: string; autorizacion?: string }
+  confirmacion: { metodo: "BENDO"; transaccion?: string; autorizacion?: string }
     | { metodo: "TRANSFERENCIA"; revisor: string; importe: number },
 ) {
   return db.transaction(async (client) => {
@@ -146,7 +120,7 @@ export async function aprobarPagoPlanUnico(
       [id, CODIGOS_SUSCRIPCION_ATI],
     )).rows[0];
     if (!pago || pago.metodo_pago_codigo !== confirmacion.metodo) throw new Error("Pago no encontrado.");
-    const resultado = { estado: "aprobado" as const, planCodigo: pago.plan_codigo as string, periodo: pago.periodo as PayphonePeriodo, pagoId: id };
+    const resultado = { estado: "aprobado" as const, planCodigo: pago.plan_codigo as string, periodo: pago.periodo as PlanPeriod, pagoId: id };
     if (pago.estado === "aprobado") return { ...resultado, message: "Pago ya confirmado" };
     if (!["pendiente", "preparado"].includes(pago.estado)) throw new Error("El pago ya no está pendiente.");
     if (confirmacion.metodo === "TRANSFERENCIA" && confirmacion.importe !== Number(pago.monto_centavos)) {
@@ -184,10 +158,9 @@ export async function aprobarPagoPlanUnico(
     }
     await client.query(
       `UPDATE pagos_suscripcion SET estado = 'aprobado', confirmed_at = NOW(), updated_at = NOW(),
-       payphone_tx_id = $2, authorization_code = $3, revisado_por = $4,
-       bendo_transaction_id = COALESCE($5, bendo_transaction_id) WHERE id = $1`,
-      [id, confirmacion.metodo === "PAYPHONE" ? confirmacion.transaccion : null,
-        confirmacion.metodo === "TRANSFERENCIA" ? null : confirmacion.autorizacion || null,
+       authorization_code = $2, revisado_por = $3,
+       bendo_transaction_id = COALESCE($4, bendo_transaction_id) WHERE id = $1`,
+      [id, confirmacion.metodo === "TRANSFERENCIA" ? null : confirmacion.autorizacion || null,
         confirmacion.metodo === "TRANSFERENCIA" ? confirmacion.revisor : null,
         confirmacion.metodo === "BENDO" ? confirmacion.transaccion || null : null],
     );

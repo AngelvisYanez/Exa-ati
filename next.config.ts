@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
       webpackMemoryOptimizations: true,
     },
   }),
-  // PayPhone Botón de Pago valida el dominio vía Referer
+  // Los demás sitios reciben solo el dominio, nunca la ruta
   async headers() {
     return [
       {

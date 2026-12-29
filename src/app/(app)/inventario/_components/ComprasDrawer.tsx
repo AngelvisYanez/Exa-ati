@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { Compra, LineaCompra } from "@/services/sri-api/compras";
 import CompraFoto from "./CompraFoto";
 import Drawer from "./Drawer";
+import PagoCompra, { PAGO_INICIAL, cuerpoPago, errorPago, resultadoCompra, usePuedeCuentasPorPagar, type CuentaCreada } from "./PagoCompra";
 import { botonPrimario, botonSecundario, campoClase } from "./ProductoDrawer";
 import { leerError, productoDesdeApi, type Categoria, type Producto } from "../_lib/inventario";
 
@@ -53,6 +54,8 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
   const [productos, setProductos] = useState<Producto[]>([]);
   const [asignaciones, setAsignaciones] = useState<Record<number, Asignacion>>({});
   const [sumarStock, setSumarStock] = useState<boolean | null>(null);
+  const [pago, setPago] = useState(PAGO_INICIAL);
+  const puedeCredito = usePuedeCuentasPorPagar();
   const [creando, setCreando] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +109,7 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
     setDetalle(null);
     setError(null);
     setSumarStock(null);
+    setPago(PAGO_INICIAL);
     setCreando(null);
     setClave(claveAcceso);
   }
@@ -126,6 +130,8 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
     if (sinAsignar.length) return setError(`Elige un producto o «No es inventario» en la línea ${sinAsignar.map(({ linea }) => linea).join(", ")}.`);
     if (sinUnidades.length) return setError(`Revisa las unidades de la línea ${sinUnidades.map(({ linea }) => linea).join(", ")}: mayores a 0 y con hasta 2 decimales.`);
     if (conProducto && sumarStock === null) return setError("Elige si la compra suma al stock o solo registra el costo.");
+    const faltaPago = conProducto ? errorPago(pago, detalle.compra.fecha, puedeCredito) : null;
+    if (faltaPago) return setError(faltaPago);
     setGuardando(true);
     setError(null);
     try {
@@ -135,6 +141,7 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
         body: JSON.stringify({
           claveAcceso: detalle.compra.claveAcceso,
           sumarStock: sumarStock ?? false,
+          ...cuerpoPago(pago, puedeCredito),
           lineas: detalle.lineas.map(({ linea }) => {
             const { destino, unidades } = asignaciones[linea];
             return destino === OMITIR ? { linea, productoId: null } : { linea, productoId: destino, unidades: numero(unidades) };
@@ -142,9 +149,8 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
         }),
       });
       if (!res.ok) throw new Error(await leerError(res, "No se pudo registrar la compra"));
-      const { data } = (await res.json()) as { data: { productos: number; sumaStock: boolean } };
-      onRegistrada(!data.productos ? "Compra marcada como «No es inventario»"
-        : `Costo actualizado en ${data.productos} ${data.productos === 1 ? "producto" : "productos"}${data.sumaStock ? " y stock sumado" : ""}`);
+      const { data } = (await res.json()) as { data: { productos: number; sumaStock: boolean; cuentaPorPagar: CuentaCreada } };
+      onRegistrada(resultadoCompra(data));
       abrir(null);
       setIntento((n) => n + 1);
     } catch (e) {
@@ -278,6 +284,7 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
                 ))}
               </fieldset>
             )}
+            {conProducto > 0 && puedeCredito && <PagoCompra pago={pago} fecha={detalle.compra.fecha} onChange={(p) => { setPago(p); setError(null); }} />}
           </div>
         )}
       </Drawer>

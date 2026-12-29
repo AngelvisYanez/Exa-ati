@@ -53,7 +53,7 @@ const registrar = (claveAcceso: string, lineas: unknown, sumarStock: unknown = t
 beforeAll(async () => {
   const pg = new PGlite();
   state.pg = pg as unknown as typeof state.pg;
-  for (const file of ['001_init_postgres', '003_asientos_inventario', '017_catalogo_productos', '026_compras_costos', '026_compras_costos_down', '026_compras_costos', '026_compras_costos']) {
+  for (const file of ['001_init_postgres', '003_add_cuentas_por_cobrar_pagar', '003_asientos_inventario', '017_catalogo_productos', '026_compras_costos', '026_compras_costos_down', '026_compras_costos', '026_compras_costos']) {
     await pg.exec(readFileSync(`prisma/migrations/${file}.sql`, 'utf8').replace(/^\uFEFF/, ''));
   }
 }, 60_000);
@@ -62,7 +62,7 @@ beforeEach(async () => {
   state.xmls.clear();
   state.fetch.length = 0;
   await (state.pg as unknown as PGlite).exec(`
-    TRUNCATE tenants CASCADE;
+    TRUNCATE tenants CASCADE; TRUNCATE cuentas_por_pagar;
     INSERT INTO tenants (id, nombre, updated_at) VALUES ('${T1}','Uno',NOW()), ('${T2}','Dos',NOW());
     INSERT INTO emisores (id, tenant_id, ruc, razon_social, ambiente, updated_at) VALUES ('${EMISOR}','${T1}','${RUC}','Uno','2',NOW());
     INSERT INTO productos (id, tenant_id, codigo, nombre, precio_unitario, stock, tipo, codigo_barras, updated_at) VALUES
@@ -91,7 +91,7 @@ describe('registro de compras', () => {
   it('suma stock y kardex, y calcula el costo con descuento, unidades por caja y regalos', async () => {
     const clave = await compra(hoy, factura(detalle('CAJA', 2, 24) + detalle('CAJA-PROMO', 1, 0) + detalle('FLETE', 1, 3), 27));
     expect(await registrar(clave, [{ linea: 1, productoId: COLA, unidades: 48 }, { linea: 2, productoId: COLA, unidades: 12 }, { linea: 3, productoId: null }]))
-      .toEqual({ productos: 1, omitidas: 1, sumaStock: true });
+      .toEqual({ productos: 1, omitidas: 1, sumaStock: true, cuentaPorPagar: null });
     expect(await stock(COLA)).toBe(65);
     expect(await listarCostos(T1, COLA)).toEqual([{ fecha: hoy, costoUnitario: 0.4, origen: 'COMPRA' }]);
     const { rows } = await state.pg.query('SELECT tipo, cantidad, stock_antes, stock_despues, referencia FROM inventario_movimientos');
@@ -104,6 +104,13 @@ describe('registro de compras', () => {
     expect(envios.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
     await expect(registrar(clave, lineas)).rejects.toMatchObject({ status: 409 });
     expect(await stock(COLA)).toBe(6);
+  });
+  it('a crédito crea la cuenta por pagar con los datos del XML, no con los enviados', async () => {
+    const clave = await compra(hoy, factura(detalle('X', 1, 2), 2));
+    const enviado = { claveAcceso: clave, sumarStock: false, lineas: [{ linea: 1, productoId: COLA, unidades: 1 }], pago: 'CREDITO', vence: hoy, total: 1, ruc: '123' };
+    expect(await registrarCompra(T1, RUC, 'u1', enviado)).toMatchObject({ cuentaPorPagar: 'CREADA' });
+    const { rows } = await state.pg.query(`SELECT c.clave_acceso AS clave, p.monto_original::float AS monto, p.proveedor_identificacion AS ruc, p.numero_documento AS numero FROM cuentas_por_pagar p JOIN comprobantes c ON c.id = p.comprobante_id`);
+    expect(rows).toEqual([{ clave, monto: 10, ruc: PROVEEDOR, numero: `${clave.slice(24, 27)}-${clave.slice(27, 30)}-${clave.slice(30, 39)}` }]);
   });
   it('«solo costo» no toca stock ni kardex', async () => {
     await registrar(await compra(hoy, factura(detalle('X', 4, 2), 2)), [{ linea: 1, productoId: COLA, unidades: 4 }], false);

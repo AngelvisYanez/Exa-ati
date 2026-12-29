@@ -48,7 +48,7 @@ model Cuenta {
   /** activo | gracia | vencido | cancelado */
   planEstado       String    @default("activo") @map("plan_estado") @db.VarChar(20)
   planOrigen       String?   @default("manual") @map("plan_origen") @db.VarChar(30)
-  /** Flag UX: recordatorios de renovación; cobro sigue siendo PayPhone one-shot. */
+  /** Flag UX: recordatorios de renovación; el cliente paga cada renovación con BENDO o transferencia. */
   renovacionAuto   Boolean   @default(false) @map("renovacion_auto")
   ultimoPagoId     String?   @map("ultimo_pago_id") @db.Uuid
   ownerUsuarioId   String?   @map("owner_usuario_id") @db.Uuid
@@ -281,6 +281,7 @@ model PagoSuscripcion {
   estado               String    @default("pendiente") @db.VarChar(30)
   metodoPagoCodigo     String?   @map("metodo_pago_codigo") @db.VarChar(30)
   clientTransactionId  String    @unique @map("client_transaction_id") @db.VarChar(64)
+  /** Columnas payphone_*: solo histórico; ya no se escriben. */
   payphonePaymentId    BigInt?   @map("payphone_payment_id")
   payphoneTxId         BigInt?   @map("payphone_tx_id")
   authorizationCode    String?   @map("authorization_code") @db.VarChar(64)

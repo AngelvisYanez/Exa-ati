@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**182 rutas; 286 operaciones HTTP declaradas.**
+**178 rutas; 282 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -60,11 +60,7 @@
 | GET | `/api/billing/cuentas-bancarias` | [route.ts](../src/app/api/billing/cuentas-bancarias/route.ts) |
 | GET, POST | `/api/billing/empresas` | [route.ts](../src/app/api/billing/empresas/route.ts) |
 | POST | `/api/billing/equipo` | [route.ts](../src/app/api/billing/equipo/route.ts) |
-| GET | `/api/billing/payphone/callback` | [route.ts](../src/app/api/billing/payphone/callback/route.ts) |
-| POST | `/api/billing/payphone/confirm` | [route.ts](../src/app/api/billing/payphone/confirm/route.ts) |
-| POST | `/api/billing/payphone/notify` | [route.ts](../src/app/api/billing/payphone/notify/route.ts) |
-| GET, POST | `/api/billing/payphone/prepare` | [route.ts](../src/app/api/billing/payphone/prepare/route.ts) |
-| GET | `/api/billing/payphone/status` | [route.ts](../src/app/api/billing/payphone/status/route.ts) |
+| GET, POST | `/api/billing/pagos` | [route.ts](../src/app/api/billing/pagos/route.ts) |
 
 ## caja
 

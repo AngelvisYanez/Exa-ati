@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, CreditCard, Landmark } from "lucide-react";
+import { Check, Landmark } from "lucide-react";
 import { toast } from "sonner";
 import BrandLogo from "@/components/brand/BrandLogo";
 import DatosCuentaFields from "@/components/auth/DatosCuentaFields";
@@ -42,7 +42,6 @@ function CompraWizard() {
   const [paso, setPaso] = useState<Paso>(1);
   const [plan, setPlan] = useState<PlanAti>(() => planAti(params.get("plan")) ?? PLAN_ATI_RECOMENDADO);
   const [periodo, setPeriodo] = useState<PlanPeriod>(() => (params.get("periodo") === "anual" ? "anual" : "mensual"));
-  const [tarjetaDisponible, setTarjetaDisponible] = useState(false);
   const [bendoDisponible, setBendoDisponible] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [referencia, setReferencia] = useState("");
@@ -60,11 +59,10 @@ function CompraWizard() {
 
   useEffect(() => {
     let activo = true;
-    fetch("/api/billing/payphone/prepare")
+    fetch("/api/billing/pagos")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!activo || !data) return;
-        setTarjetaDisponible(Boolean(data.configured));
         setBendoDisponible(Boolean(data.bendo));
       })
       .catch(() => undefined);
@@ -100,38 +98,29 @@ function CompraWizard() {
     setPaso(3);
   }
 
-  async function pagar(metodo: "tarjeta" | "transferencia") {
+  async function enviarTransferencia(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setPagando(true);
     try {
-      const respuesta = await apiFetch("/api/billing/payphone/prepare", {
+      const respuesta = await apiFetch("/api/billing/pagos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planCodigo: plan.codigo,
           periodo,
-          referenciaBancaria: metodo === "transferencia" ? referencia : undefined,
+          metodo: "transferencia",
+          referenciaBancaria: referencia,
         }),
       });
       const resultado = await respuesta.json();
-      if (!respuesta.ok) throw new Error(resultado.message || "No se pudo iniciar el pago.");
-      if (metodo === "tarjeta") {
-        const url = new URL(resultado.data.paymentUrl);
-        if (url.protocol !== "https:") throw new Error("No se pudo abrir el pago seguro.");
-        window.location.assign(url.href);
-        return;
-      }
+      if (!respuesta.ok) throw new Error(resultado.message || "No se pudo registrar la transferencia.");
       setTransferenciaEnviada(true);
       toast.success("Transferencia registrada para verificación.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo iniciar el pago.");
+      toast.error(error instanceof Error ? error.message : "No se pudo registrar la transferencia.");
     } finally {
       setPagando(false);
     }
-  }
-
-  function enviarTransferencia(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void pagar("transferencia");
   }
 
   return (
@@ -224,14 +213,7 @@ function CompraWizard() {
               {bendoDisponible && (
                 <BendoPagoButton planCodigo={plan.codigo} periodo={periodo} etiqueta={`Pagar ${precioUsd(total)} con tarjeta`} />
               )}
-              {tarjetaDisponible && !bendoDisponible && (
-                <button type="button" disabled={pagando} onClick={() => void pagar("tarjeta")}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-red px-4 font-bold text-white disabled:opacity-60">
-                  <CreditCard className="size-4" aria-hidden />
-                  {pagando ? "Abriendo pago seguro…" : `Pagar ${precioUsd(total)} con tarjeta`}
-                </button>
-              )}
-              <details className="rounded-xl border border-brand-gray-200 p-4" open={!tarjetaDisponible && !bendoDisponible}>
+              <details className="rounded-xl border border-brand-gray-200 p-4" open={!bendoDisponible}>
                 <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold">
                   <Landmark className="size-4" aria-hidden /> Pagar por transferencia bancaria
                 </summary>

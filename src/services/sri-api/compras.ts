@@ -8,6 +8,7 @@ import { randomUUID } from 'crypto';
 import { db } from './db';
 import { CatalogoInvalido, CatalogoSinMigrar } from './catalogo-productos';
 import { claveFoto, claveFotoSql, esClaveFoto, estadoDocumento, normalizarNumero } from './documento-foto';
+import { crearCuentaDeCompra, ensureCuentasTables, type DeudaCompra } from './cuentas';
 import { leerLineasXml, type LineaComprobante } from './comprobante-lineas';
 import { resolveComprobanteXml } from './comprobante-xml-resolver';
 import { toleranciaLineas } from '@/lib/tolerancia-lineas';
@@ -43,6 +44,9 @@ export async function exigirCostos(): Promise<void> {
 
 /** La clave de acceso empieza con la fecha de emisión (ddmmaaaa). */
 export const fechaDeClave = (clave: string) => `${clave.slice(4, 8)}-${clave.slice(2, 4)}-${clave.slice(0, 2)}`;
+
+/** Y lleva el establecimiento, el punto de emisión y el secuencial: 001-001-000000123. */
+const numeroDeClave = (clave: string) => `${clave.slice(24, 27)}-${clave.slice(27, 30)}-${clave.slice(30, 39)}`;
 
 /** Facturas de proveedor autorizadas. Parámetros $1 a $3: empresa, RUC y RUC. */
 export const COMPRAS_RECIBIDAS = `c.tenant_id = $1 AND c.receptor_identificacion = $2 AND c.emisor_ruc <> $3
@@ -227,26 +231,40 @@ function leerEntradas(value: unknown, lineas: { linea: number }[]): Map<number, 
   return entradas;
 }
 
+export const esCredito = (body: Record<string, unknown>) => body.pago === 'CREDITO';
+
+/** Deuda de una compra a crédito, por el total de la factura con impuestos. `null` si ya está pagada o no se indicó. */
+function leerDeuda(body: Record<string, unknown>, factura: Omit<DeudaCompra, 'vence'>): DeudaCompra | null {
+  if (body.pago !== undefined && body.pago !== 'PAGADA' && !esCredito(body)) throw new CatalogoInvalido('Indica si la factura ya está pagada o es a crédito.');
+  if (!esCredito(body)) return null;
+  const vence = leerFecha(body.vence, 'La fecha de pago');
+  if (vence < factura.fecha) throw new CatalogoInvalido('La fecha de pago no puede ser anterior a la factura.');
+  if (!(factura.total > 0)) throw new CatalogoInvalido('Esta factura no tiene un total válido para crear la cuenta por pagar.');
+  return { ...factura, vence };
+}
+
 /** Los importes salen siempre del XML; del cliente solo se aceptan el producto y las unidades. */
 export async function registrarCompra(tenantId: string, ruc: string, usuarioId: string, body: Record<string, unknown>) {
   if (typeof body.sumarStock !== 'boolean') throw new CatalogoInvalido('Elige si la compra suma al stock o solo registra el costo.');
   const sumarStock = body.sumarStock;
   const fila = await cargarCompra(tenantId, ruc, String(body.claveAcceso ?? ''));
   if (fila.registro_id) throw yaRegistrada();
+  const fecha = fechaDeClave(fila.clave_acceso), proveedor = fila.emisor_razon_social || fila.emisor_ruc;
+  const deuda = leerDeuda(body, { comprobanteId: fila.id, ruc: fila.emisor_ruc, nombre: proveedor, numero: numeroDeClave(fila.clave_acceso), fecha, total: Number(fila.importe_total ?? 0) });
   const lineas = await lineasDeCompra(fila);
   return aplicarCompra(tenantId, usuarioId, {
-    clave: fila.clave_acceso, fecha: fechaDeClave(fila.clave_acceso), proveedorRuc: fila.emisor_ruc, proveedor: fila.emisor_razon_social || fila.emisor_ruc, sumarStock,
+    clave: fila.clave_acceso, fecha, proveedorRuc: fila.emisor_ruc, proveedor, sumarStock, deuda,
     entradas: leerEntradas(body.lineas, lineas), lineas: lineas.map((l) => ({ ...l, costo: l.neto + l.otrosImpuestos })),
   });
 }
 
 type CompraRevisada = {
-  clave: string; fecha: string; proveedorRuc: string; proveedor: string; sumarStock: boolean; entradas: Map<number, Entrada>;
+  clave: string; fecha: string; proveedorRuc: string; proveedor: string; sumarStock: boolean; deuda: DeudaCompra | null; entradas: Map<number, Entrada>;
   lineas: { linea: number; codigo: string; descripcion: string; cantidad: number; costo: number }[];
 };
 
-/** Costos, stock y equivalencias en una sola transacción. `alReclamar` corre después de reservar la clave única. */
-async function aplicarCompra(tenantId: string, usuarioId: string, { clave, fecha, proveedorRuc, proveedor, sumarStock, entradas, lineas }: CompraRevisada, alReclamar?: (tx: Tx) => Promise<unknown>) {
+/** Costos, stock, cuenta por pagar y equivalencias en una sola transacción. `alReclamar` corre después de reservar la clave única. */
+async function aplicarCompra(tenantId: string, usuarioId: string, { clave, fecha, proveedorRuc, proveedor, sumarStock, deuda, entradas, lineas }: CompraRevisada, alReclamar?: (tx: Tx) => Promise<unknown>) {
   // Un producto puede venir en varias líneas (por ejemplo, unidades de regalo a $0): su costo es el total entre todas.
   const productos = new Map<string, { unidades: number; costo: number }>();
   for (const linea of lineas) {
@@ -256,8 +274,11 @@ async function aplicarCompra(tenantId: string, usuarioId: string, { clave, fecha
     productos.set(productoId, { unidades: previo.unidades + unidades, costo: previo.costo + linea.costo });
   }
 
+  // Lo que no es inventario se registra después como gasto, con su propia forma de pago.
+  const conDeuda = deuda !== null && productos.size > 0;
+  if (conDeuda) await ensureCuentasTables();
   const ahora = new Date();
-  await db.transaction(async (tx) => {
+  const cuenta = await db.transaction(async (tx) => {
     try {
       // La clave única se reclama primero: un segundo envío falla antes de tocar el stock.
       await ejecutar(tx, 'INSERT INTO compras_inventario (id, tenant_id, clave_acceso, suma_stock, usuario_id, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -295,8 +316,9 @@ async function aplicarCompra(tenantId: string, usuarioId: string, { clave, fecha
       await ejecutar(tx, `INSERT INTO proveedor_productos (id, tenant_id, proveedor_ruc, codigo_proveedor, producto_id, factor, updated_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7)`, [randomUUID(), tenantId, proveedorRuc, codigo, productoId, productoId && cantidad > 0 ? redondear(unidades / cantidad, 6) : 1, ahora]);
     }
+    return conDeuda ? crearCuentaDeCompra(tx, tenantId, deuda) : null;
   });
-  return { productos: productos.size, omitidas: [...entradas.values()].filter(({ productoId }) => !productoId).length, sumaStock: sumarStock };
+  return { cuentaPorPagar: cuenta && (cuenta.creada ? 'CREADA' as const : 'EXISTENTE' as const), productos: productos.size, omitidas: [...entradas.values()].filter(({ productoId }) => !productoId).length, sumaStock: sumarStock };
 }
 
 const leerNumero = (value: unknown, max: number, decimales: number) =>
@@ -319,6 +341,8 @@ export async function registrarCompraFoto(tenantId: string, ruc: string, usuario
   const iva = leerMonto(body.iva ?? 0, 'El IVA', { cero: true });
   if (iva >= total) throw new CatalogoInvalido('El IVA debe ser menor que el total.');
 
+  const deuda = leerDeuda(body, { comprobanteId: null, ruc: proveedorRuc, nombre: proveedor, numero, fecha, total });
+
   const recibidas = Array.isArray(body.lineas) ? body.lineas as Record<string, unknown>[] : [];
   if (!recibidas.length || recibidas.length > MAX_LINEAS_FOTO) throw new CatalogoInvalido(`Registra entre 1 y ${MAX_LINEAS_FOTO} líneas.`);
   const lineas = recibidas.map((l, i) => {
@@ -336,7 +360,7 @@ export async function registrarCompraFoto(tenantId: string, ruc: string, usuario
   const { facturaSistema, yaRegistrada: repetida } = await estadoDocumento(tenantId, ruc, clave);
   if (repetida) throw yaRegistrada();
   if (facturaSistema) throw new CatalogoInvalido('Esta factura ya está en Documentos. Regístrala desde la lista de compras para usar sus datos exactos.', 409);
-  return aplicarCompra(tenantId, usuarioId, { clave, fecha, proveedorRuc, proveedor, sumarStock: body.sumarStock, entradas, lineas }, (tx) => ejecutar(tx,
+  return aplicarCompra(tenantId, usuarioId, { clave, fecha, proveedorRuc, proveedor, sumarStock: body.sumarStock, deuda, entradas, lineas }, (tx) => ejecutar(tx,
     `INSERT INTO compras_foto (tenant_id, clave, proveedor_ruc, proveedor_nombre, numero, fecha, iva, total, lineas, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [tenantId, clave, proveedorRuc, proveedor, numero, fecha, iva, total,
       JSON.stringify(lineas.map(({ codigo, descripcion, cantidad, costo }) => ({ codigo, descripcion, cantidad, costoTotal: costo }))), new Date()]));

@@ -99,8 +99,8 @@ async function main() {
 
   {
     const { status, json } = await req("/api/metodos-pago?uso=suscripcion");
-    if (status === 200 && Array.isArray(json?.data) && json.data.some((m) => m.codigo === "PAYPHONE")) {
-      ok("GET metodos-pago suscripcion", `${json.data.length} · PAYPHONE`);
+    if (status === 200 && Array.isArray(json?.data) && json.data.some((m) => m.codigo === "TRANSFERENCIA")) {
+      ok("GET metodos-pago suscripcion", `${json.data.length} · TRANSFERENCIA`);
     } else fail("GET metodos-pago suscripcion", `status ${status}`);
   }
 
@@ -148,9 +148,9 @@ async function main() {
   }
 
   {
-    const { status } = await req(`/api/admin/metodos-pago/PAYPHONE`, { method: "DELETE" });
-    if (status === 409) ok("DELETE PAYPHONE bloqueado", "409");
-    else fail("DELETE PAYPHONE bloqueado", `got ${status}`);
+    const { status } = await req(`/api/admin/metodos-pago/TRANSFERENCIA`, { method: "DELETE" });
+    if (status === 409) ok("DELETE TRANSFERENCIA bloqueado", "409");
+    else fail("DELETE TRANSFERENCIA bloqueado", `got ${status}`);
   }
 
   let planCodigo = "emprendedor";

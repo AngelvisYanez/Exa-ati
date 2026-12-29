@@ -158,18 +158,18 @@ export async function GET(req: Request) {
         total: string | number;
         cnt: string | number;
       }>(
-        `SELECT COALESCE(ps.metodo_pago_codigo, mp.nombre, 'PAYPHONE') AS metodo,
+        `SELECT COALESCE(ps.metodo_pago_codigo, mp.nombre, 'SIN REGISTRAR') AS metodo,
                 COALESCE(SUM(ps.monto_centavos), 0) AS total,
                 COUNT(*) AS cnt
          FROM pagos_suscripcion ps
          LEFT JOIN metodos_pago mp ON mp.codigo = ps.metodo_pago_codigo
          WHERE ps.estado = 'aprobado'
-         GROUP BY COALESCE(ps.metodo_pago_codigo, mp.nombre, 'PAYPHONE')
+         GROUP BY COALESCE(ps.metodo_pago_codigo, mp.nombre, 'SIN REGISTRAR')
          ORDER BY total DESC`
       ).catch(() =>
         db
           .queryAll<{ metodo: string; total: string | number; cnt: string | number }>(
-            `SELECT 'PAYPHONE' AS metodo,
+            `SELECT 'SIN REGISTRAR' AS metodo,
                     COALESCE(SUM(monto_centavos), 0) AS total,
                     COUNT(*) AS cnt
              FROM pagos_suscripcion WHERE estado = 'aprobado'`

@@ -96,7 +96,7 @@ export default function BendoPagoButton({
     const ventana = window.open("", "_blank");
     setAbriendo(true);
     try {
-      const res = await apiFetch("/api/billing/payphone/prepare", {
+      const res = await apiFetch("/api/billing/pagos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planCodigo, periodo, empresaId, metodo: "bendo" }),

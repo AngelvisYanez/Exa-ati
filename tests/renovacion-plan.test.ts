@@ -35,6 +35,7 @@ vi.mock('@/services/email/templates', () => ({
 import { NextRequest } from 'next/server';
 import { proxy } from '@/proxy';
 import { POST as pagar } from '@/app/api/billing/bendo/renovar/[token]/route';
+import { iniciarPagoPlanUnico } from '@/services/billing/plan-unico';
 import { linkRenovacion, pagarRenovacion, verRenovacion } from '@/services/billing/renovacion';
 import { processSubscriptionLifecycle } from '@/services/billing/subscription-lifecycle';
 
@@ -117,6 +118,24 @@ describe('aviso con link de renovación', () => {
     vi.stubEnv('BENDO_CLIENT_ID', '');
     expect(await processSubscriptionLifecycle()).toMatchObject({ notifications: 2, emails: 0 });
     vi.unstubAllEnvs();
+  });
+});
+
+describe('sin PayPhone', () => {
+  it('las cuentas antiguas que pagaron con él siguen venciendo, y las manuales no', async () => {
+    for (const [origen, vencidas] of [['manual', 0], ['payphone', 1]] as const) {
+      await preparar('-1 hour', `, plan_codigo = 'emprendedor', plan_origen = '${origen}'`);
+      expect((await processSubscriptionLifecycle()).markedVencido).toBe(vencidas);
+    }
+    expect((await uno<{ e: string }>('SELECT plan_estado AS e FROM cuentas')).e).toBe('vencido');
+  });
+  it('sin referencia bancaria cobra con BENDO, y si no está configurado no deja un pago abierto', async () => {
+    const pago = { cuentaId: CUENTA, usuarioId: ANA, planCodigo: 'ati-negocio', periodo: 'mensual' as const };
+    vi.stubEnv('BENDO_CLIENT_ID', '');
+    await expect(iniciarPagoPlanUnico(pago)).rejects.toThrow('no está disponible');
+    expect(await pagos()).toEqual([]);
+    vi.unstubAllEnvs();
+    expect(await iniciarPagoPlanUnico(pago)).toMatchObject({ paymentUrl: 'https://bendo.test/L1' });
   });
 });
 
