@@ -10,7 +10,9 @@ interface MobileCodeEntry {
   expiresAt: number;
 }
 
-const store = new Map<string, MobileCodeEntry>();
+// Global: las rutas que crean y canjean el código pueden cargar copias distintas de este módulo.
+const state = globalThis as typeof globalThis & { mobileCodes?: Map<string, MobileCodeEntry> };
+const store = (state.mobileCodes ??= new Map<string, MobileCodeEntry>());
 
 function purgeExpired() {
   const now = Date.now();

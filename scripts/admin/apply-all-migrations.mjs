@@ -60,6 +60,7 @@ export const PG_FILES = [
   '028_compras_foto.sql',
   '029_pago_en_revision.sql',
   '030_comprobantes_origen.sql',
+  '031_whatsapp_destino.sql',
 ];
 
 export const MYSQL_FILES = [
@@ -83,6 +84,7 @@ export const MYSQL_FILES = [
   '027_caja_gastos_cotizaciones_mysql.sql',
   '028_compras_foto_mysql.sql',
   '030_comprobantes_origen_mysql.sql',
+  '031_whatsapp_destino_mysql.sql',
 ];
 
 export const EXPECTED_TABLES_PG = [
@@ -158,10 +160,10 @@ export const EXPECTED_TABLES_MYSQL = [
   'demo_reservas',
 ];
 
-/** Columnas críticas post-018/019/030 (tabla → columnas). */
+/** Columnas críticas post-018/019/030/031 (tabla → columnas). */
 export const EXPECTED_COLUMNS = [
   { table: 'tenant_settings', columns: ['scraping_use_proxy', 'sri_connector_key_prefix', 'sri_connector_key_hash'] },
-  { table: 'emisores', columns: ['notif_email', 'whatsapp_notif_documentos', 'password_certificado'] },
+  { table: 'emisores', columns: ['notif_email', 'whatsapp_notif_documentos', 'password_certificado', 'whatsapp_destino'] },
   { table: 'comprobantes', columns: ['origen'] },
 ];
 

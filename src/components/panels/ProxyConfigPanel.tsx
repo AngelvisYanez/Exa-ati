@@ -18,7 +18,8 @@ type ProxyTestResult = {
   error?: string;
 };
 
-export default function ProxyConfigPanel() {
+/** Cada empresa elige su modo de conexión; el pool compartido solo lo gestiona SUPERADMIN. */
+export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boolean }) {
   const [proxies, setProxies] = useState<any[]>([]);
   const [stats, setStats] = useState({ total: 0, available: 0, inUse: 0 });
   const [loading, setLoading] = useState(true);
@@ -57,12 +58,12 @@ export default function ProxyConfigPanel() {
   }, []);
 
   useEffect(() => {
-    loadProxies();
+    if (gestionarPool) loadProxies();
     fetch('/api/sri/scraping/proxy-mode')
       .then(async res => { if (!res.ok) throw new Error(); return res.json(); })
       .then(data => setUseProxy(data.useProxy))
       .catch(() => toast.error('No se pudo cargar el modo de conexión al SRI'));
-  }, [loadProxies]);
+  }, [loadProxies, gestionarPool]);
 
   const handleProxyMode = async () => {
     if (useProxy === null) return;
@@ -277,7 +278,7 @@ export default function ProxyConfigPanel() {
     return { alive, dead, unknown };
   })();
 
-  if (loading) return <p className="text-sm text-muted-foreground">Cargando proxies...</p>;
+  if (gestionarPool && loading) return <p className="text-sm text-muted-foreground">Cargando proxies...</p>;
 
   return (
     <div className="space-y-6">
@@ -300,6 +301,7 @@ export default function ProxyConfigPanel() {
             className="h-5 w-5 accent-brand-red" />
         </CardContent>
       </Card>
+      {gestionarPool && (<>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Server className="w-5 h-5 text-brand-red" />
@@ -543,6 +545,7 @@ export default function ProxyConfigPanel() {
           </div>
         </CardContent>
       </Card>
+      </>)}
     </div>
   );
 }

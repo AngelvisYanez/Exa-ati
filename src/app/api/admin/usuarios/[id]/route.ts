@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuth, requireTenantId } from "@/services/sri-api/auth-helper";
 import { db } from "@/services/sri-api/db";
 import bcrypt from "bcryptjs";
+import { rucPerteneceATenant } from "@/services/sri-api/user-resolver";
 import { forbiddenResponse, isValidActiveRol, requireModule } from "@/services/sri-api/rbac";
 import {
   assignPlanToCuenta,
@@ -31,7 +32,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 });
     }
 
-    if (user.rol === "ADMIN") {
+    if (user.rol !== "SUPERADMIN") {
       const tenantId = requireTenantId(user);
       if (usuario.tenant_id !== tenantId) {
         return NextResponse.json({ message: "Acceso denegado" }, { status: 403 });
@@ -84,7 +85,6 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       nombre,
       password,
       rol,
-      tenantId,
       ruc,
       activo,
       planCodigo,
@@ -92,6 +92,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       planEstado,
       planVigenteHasta,
     } = body;
+    // Solo SUPERADMIN mueve usuarios de empresa; para los demás se ignora.
+    const tenantId = user.rol === "SUPERADMIN" ? body.tenantId : undefined;
 
     const existing = await db.queryOne<Record<string, unknown>>(
       "SELECT * FROM usuarios WHERE id = $1",
@@ -101,16 +103,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 });
     }
 
-    if (user.rol === "ADMIN") {
+    if (user.rol !== "SUPERADMIN") {
       const myTenantId = requireTenantId(user);
       if (existing.tenant_id !== myTenantId) {
         return NextResponse.json({ message: "Acceso denegado" }, { status: 403 });
       }
-      if (existing.rol === "SUPERADMIN" || rol === "SUPERADMIN") {
+      // Se compara normalizado: "superadmin" también se guardaría como SUPERADMIN.
+      if (existing.rol === "SUPERADMIN" || String(rol ?? "").trim().toUpperCase() === "SUPERADMIN") {
         return NextResponse.json(
           { message: "No puedes modificar usuarios SUPERADMIN" },
           { status: 403 }
         );
+      }
+      if (ruc && ruc !== existing.ruc && !(await rucPerteneceATenant(ruc, myTenantId))) {
+        return NextResponse.json({ message: `El RUC ${ruc} no pertenece a tu empresa` }, { status: 400 });
       }
     }
 
@@ -265,7 +271,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       return NextResponse.json({ message: "No puedes eliminarte a ti mismo" }, { status: 400 });
     }
 
-    if (user.rol === "ADMIN") {
+    if (user.rol !== "SUPERADMIN") {
       const myTenantId = requireTenantId(user);
       if (existing.tenant_id !== myTenantId) {
         return NextResponse.json({ message: "Acceso denegado" }, { status: 403 });

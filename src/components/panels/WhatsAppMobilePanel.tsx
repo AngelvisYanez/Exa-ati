@@ -5,7 +5,7 @@ import { sriClient } from "@/lib/sriClient";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { toast } from "sonner";
-import { MessageSquare, Send } from "lucide-react";
+import { Send } from "lucide-react";
 
 interface WaMessage {
   id: string;
@@ -19,7 +19,7 @@ const initialWaMessages: WaMessage[] = [];
 
 const estadoConfig: Record<string, { label: string; color: string; bg: string }> = {
   DESCONECTADO: { label: "Desconectado", color: "text-brand-gray-600", bg: "bg-brand-gray-100" },
-  VINCULANDO: { label: "Vinculando…", color: "text-amber-700", bg: "bg-amber-50" },
+  VINCULANDO: { label: "Falta escanear", color: "text-amber-700", bg: "bg-amber-50" },
   CONECTADO: { label: "Conectado", color: "text-success", bg: "bg-success-pale" },
 };
 
@@ -28,7 +28,14 @@ function getWaTime() {
   return `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
 }
 
-export default function WhatsAppMobilePanel() {
+type WhatsAppMobilePanelProps = {
+  /** El plan contratado incluye avisos por WhatsApp. */
+  permitido: boolean;
+  /** Avisa a la página para refrescar el resumen y los canales. */
+  onChange?: () => void;
+};
+
+export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMobilePanelProps) {
   const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
   const [waMessages, setWaMessages] = useState<WaMessage[]>(initialWaMessages);
   const [waInput, setWaInput] = useState("");
@@ -38,12 +45,17 @@ export default function WhatsAppMobilePanel() {
 
   const [mobileQr, setMobileQr] = useState<string | null>(null);
   const [mobileUrl, setMobileUrl] = useState<string | null>(null);
-  const [localIp, setLocalIp] = useState<string | null>(null);
   const [loadingMobile, setLoadingMobile] = useState(true);
 
   const [waNumero, setWaNumero] = useState("");
+  const [destino, setDestino] = useState("");
+  const [destinoGuardado, setDestinoGuardado] = useState("");
+  const [destinoError, setDestinoError] = useState<string | null>(null);
+  const [guardandoDestino, setGuardandoDestino] = useState(false);
   const [waEstado, setWaEstado] = useState("DESCONECTADO");
   const [waQr, setWaQr] = useState<string | null>(null);
+  const [servicioDisponible, setServicioDisponible] = useState(true);
+  const [canalActivo, setCanalActivo] = useState(true);
   const [notifDocumentos, setNotifDocumentos] = useState(true);
   const [notifGeneracion, setNotifGeneracion] = useState(true);
   const [loadingWa, setLoadingWa] = useState(true);
@@ -56,7 +68,6 @@ export default function WhatsAppMobilePanel() {
         if (res.success) {
           setMobileQr(res.qr);
           setMobileUrl(res.url);
-          setLocalIp(res.localIp);
         }
       } catch (err) {
         console.error("Error al obtener QR móvil:", err);
@@ -71,8 +82,13 @@ export default function WhatsAppMobilePanel() {
         if (res.success) {
           setWaEstado(res.whatsappEstado);
           setWaNumero(res.whatsappNumero || "");
+          setDestino(res.whatsappDestino || "");
+          setDestinoGuardado(res.whatsappDestino || "");
           setNotifDocumentos(res.notifDocumentos);
           setNotifGeneracion(res.notifGeneracion);
+          setCanalActivo(res.canalActivo);
+          setWaQr(res.qr);
+          setServicioDisponible(res.servicioDisponible);
         }
       } catch (err) {
         console.error("Error al obtener estado de WhatsApp:", err);
@@ -90,48 +106,64 @@ export default function WhatsAppMobilePanel() {
     }
   }, []);
 
+  // Mientras falta escanear, consulta la sesión: el QR cambia cada pocos segundos.
+  useEffect(() => {
+    if (waEstado !== "VINCULANDO") return;
+    let activo = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const consultar = async () => {
+      try {
+        const res = await sriClient.getWhatsappStatus();
+        if (!activo) return;
+        setServicioDisponible(res.servicioDisponible);
+        setWaQr(res.qr);
+        if (res.whatsappEstado !== "VINCULANDO") {
+          const conectado = res.whatsappEstado === "CONECTADO";
+          setWaEstado(res.whatsappEstado);
+          setWaNumero(res.whatsappNumero || "");
+          setDestino(res.whatsappDestino || "");
+          setDestinoGuardado(res.whatsappDestino || "");
+          setCanalActivo(res.canalActivo);
+          setActionMsg(conectado ? "WhatsApp vinculado correctamente." : "El código QR venció sin escanearse. Genera otro para continuar.");
+          onChange?.();
+          return;
+        }
+      } catch (err) {
+        console.error("Error al consultar la vinculación:", err);
+      }
+      if (activo) timer = setTimeout(consultar, 3000);
+    };
+    timer = setTimeout(consultar, 1500);
+    return () => {
+      activo = false;
+      clearTimeout(timer);
+    };
+    // onChange cambia en cada render de la página y no debe reiniciar la consulta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waEstado]);
+
   useEffect(() => {
     if (waBodyRef.current) {
       waBodyRef.current.scrollTop = waBodyRef.current.scrollHeight;
     }
   }, [waMessages, waTyping]);
 
-  const handleGenerateWaQr = async () => {
-    if (!waNumero.trim()) {
-      setActionMsg("Ingresa un número válido con código de país (ej. +593987654321).");
-      return;
-    }
+  const handleConnectWa = async () => {
     try {
       setLoadingWa(true);
       setActionMsg(null);
-      const res = await sriClient.getWhatsappQr(waNumero.trim());
-      if (res.success) {
-        setWaQr(res.qr);
-        setWaEstado("VINCULANDO");
+      setWaQr(null);
+      const res = await sriClient.connectWhatsapp();
+      setServicioDisponible(true);
+      setWaEstado(res.estado);
+      setWaNumero(res.numero || "");
+      if (res.estado === "CONECTADO") {
+        setCanalActivo(true);
+        setActionMsg("WhatsApp vinculado correctamente.");
       }
-    } catch (err: any) {
-      setActionMsg(err.message || "Error al generar QR de WhatsApp.");
-    } finally {
-      setLoadingWa(false);
-    }
-  };
-
-  const handleConfirmWaScan = async () => {
-    try {
-      setLoadingWa(true);
-      setActionMsg(null);
-      const res = await sriClient.connectWhatsapp(waNumero);
-      if (res.success) {
-        setWaEstado(res.estado || "CONECTADO");
-        setWaNumero(res.numero || waNumero);
-        setActionMsg(
-          res.estado === "PENDIENTE"
-            ? "WhatsApp en espera de confirmación del bridge."
-            : "WhatsApp vinculado correctamente."
-        );
-      }
-    } catch (err: any) {
-      setActionMsg(err.message || "Error al confirmar vinculación.");
+      onChange?.();
+    } catch (err: unknown) {
+      setActionMsg(err instanceof Error ? err.message : "No se pudo generar el código QR.");
     } finally {
       setLoadingWa(false);
     }
@@ -149,8 +181,12 @@ export default function WhatsAppMobilePanel() {
       if (res.success) {
         setWaEstado("DESCONECTADO");
         setWaNumero("");
+        setDestino("");
+        setDestinoGuardado("");
+        setDestinoError(null);
         setWaQr(null);
         setActionMsg("WhatsApp desvinculado.");
+        onChange?.();
         toast.success("WhatsApp desvinculado correctamente");
       }
     } catch (err: unknown) {
@@ -174,6 +210,21 @@ export default function WhatsAppMobilePanel() {
       setNotifDocumentos(prevDoc);
       setNotifGeneracion(prevGen);
       toast.error("Error al guardar preferencias de WhatsApp");
+    }
+  };
+
+  const guardarDestino = async (valor: string) => {
+    setGuardandoDestino(true);
+    setDestinoError(null);
+    try {
+      const res = await sriClient.updateWhatsappDestino(valor);
+      setDestino(res.destino || "");
+      setDestinoGuardado(res.destino || "");
+      toast.success(res.destino ? `Los avisos llegarán al ${res.destino}` : "Los avisos llegarán a tu propio chat");
+    } catch (err: unknown) {
+      setDestinoError(err instanceof Error ? err.message : "No se pudo guardar el número. Inténtalo de nuevo.");
+    } finally {
+      setGuardandoDestino(false);
     }
   };
 
@@ -275,14 +326,11 @@ export default function WhatsAppMobilePanel() {
                   Escanea el QR para iniciar sesión en tu celular sin contraseña.
                 </p>
               </div>
-              <span className="text-[10px] font-semibold text-brand-gray-400 uppercase shrink-0">
-                LAN · {localIp || "localhost"}
-              </span>
             </div>
             <div className="p-5 flex flex-col sm:flex-row gap-5 items-center">
               <div className="flex-1 text-sm text-brand-gray-600 space-y-2">
                 <p>
-                  Ambos dispositivos deben estar en la misma red Wi-Fi. El enlace expira en 30 días.
+                  El código sirve una sola vez y vence en 10 minutos. No lo compartas: abre tu sesión en el celular.
                 </p>
                 {mobileUrl && (
                   <p className="text-[11px] font-mono text-brand-gray-400 bg-brand-gray-50 border border-brand-gray-100 rounded-lg px-3 py-2 break-all">
@@ -314,7 +362,7 @@ export default function WhatsAppMobilePanel() {
                   WhatsApp
                 </h3>
                 <p className="text-[11px] text-brand-gray-500 mt-0.5">
-                  Recibe alertas tributarias y consulta al asistente IA por mensaje.
+                  Recibe en tu celular los avisos de la empresa seleccionada.
                 </p>
               </div>
               <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full shrink-0 ${status.bg} ${status.color}`}>
@@ -322,54 +370,61 @@ export default function WhatsAppMobilePanel() {
               </span>
             </div>
 
-            <div className="p-5 grid grid-cols-1 md:grid-cols-[1fr_180px] gap-5">
+            <div className="p-5">
               <div className="flex flex-col gap-4">
-                {waEstado === "DESCONECTADO" && (
-                  <div className="flex flex-col gap-2">
-                    <label className="text-[11px] font-semibold text-brand-gray-500 uppercase">
-                      Número (con código de país)
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        className="flex-1 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm font-mono text-brand-gray-800 outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red/20"
-                        placeholder="+593987654321"
-                        value={waNumero}
-                        onChange={(e) => setWaNumero(e.target.value)}
-                      />
-                      <button
-                        onClick={handleGenerateWaQr}
-                        disabled={loadingWa}
-                        className="bg-brand-red hover:bg-brand-red-bright text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors disabled:opacity-50 cursor-pointer shrink-0"
-                      >
-                        Generar QR
-                      </button>
-                    </div>
+                {!permitido && waEstado !== "CONECTADO" && (
+                  <p className="text-sm text-brand-gray-600">ATI Básico no incluye notificaciones por WhatsApp.</p>
+                )}
+
+                {!servicioDisponible && waEstado !== "DESCONECTADO" && (
+                  <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                    El servicio de WhatsApp no responde. No recibirás avisos hasta que se recupere.
+                  </p>
+                )}
+
+                {permitido && waEstado === "DESCONECTADO" && (
+                  <div className="flex flex-col items-start gap-3">
+                    <p className="text-sm text-brand-gray-600">
+                      Vincula el WhatsApp de esta empresa con un código QR, igual que en WhatsApp Web. Después podrás elegir qué número recibe los avisos.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleConnectWa}
+                      disabled={loadingWa}
+                      className="bg-brand-red hover:bg-brand-red-bright text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      Generar código QR
+                    </button>
                   </div>
                 )}
 
-                {waEstado === "VINCULANDO" && (
-                  <div className="flex flex-col gap-3">
-                    <p className="text-sm text-amber-700 font-medium">
-                      Escanea el código QR con WhatsApp → Dispositivos vinculados.
-                    </p>
-                    <div className="flex gap-2 flex-wrap">
+                {permitido && waEstado === "VINCULANDO" && (
+                  <div className="flex flex-col sm:flex-row gap-5 items-center">
+                    <div className="flex-1 flex flex-col gap-3 text-sm text-brand-gray-600">
+                      <ol className="list-decimal pl-5 space-y-1.5">
+                        <li>Abre WhatsApp en el celular de la empresa.</li>
+                        <li>Entra en Ajustes → Dispositivos vinculados.</li>
+                        <li>Elige Vincular un dispositivo y escanea el código.</li>
+                      </ol>
+                      <p className="text-[11px] text-brand-gray-500">El código se renueva solo. Deja esta página abierta hasta terminar.</p>
                       <button
-                        onClick={handleConfirmWaScan}
+                        type="button"
+                        onClick={confirmDisconnectWa}
                         disabled={loadingWa}
-                        className="bg-success hover:bg-success text-white text-sm font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-50"
+                        className="self-start text-xs font-semibold text-brand-gray-600 hover:underline cursor-pointer disabled:opacity-50"
                       >
-                        Confirmar vinculación
+                        Cancelar vinculación
                       </button>
-                      <button
-                        onClick={() => {
-                          setWaEstado("DESCONECTADO");
-                          setWaQr(null);
-                        }}
-                        className="border border-brand-gray-200 text-brand-gray-600 text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-gray-50 cursor-pointer"
-                      >
-                        Cancelar
-                      </button>
+                    </div>
+                    <div className="bg-white p-3 rounded-xl border border-brand-gray-200 shrink-0">
+                      {waQr ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={waQr} alt="Código QR para vincular WhatsApp" className="w-56 h-56 block" />
+                      ) : (
+                        <div role="status" className="w-56 h-56 flex items-center justify-center text-xs text-brand-gray-500 text-center px-3">
+                          Preparando el código QR…
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -383,8 +438,67 @@ export default function WhatsAppMobilePanel() {
                       </div>
                     </div>
 
+                    {!canalActivo && (
+                      <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                        El canal WhatsApp está apagado: no recibirás avisos hasta que lo actives en la pestaña Notificaciones.
+                      </p>
+                    )}
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        guardarDestino(destino);
+                      }}
+                      className="flex flex-col gap-2 border-t border-brand-gray-100 pt-3"
+                    >
+                      <label htmlFor="wa-destino" className="text-[11px] font-semibold text-brand-gray-500 uppercase">
+                        Número que recibe los avisos
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          id="wa-destino"
+                          type="tel"
+                          autoComplete="off"
+                          placeholder="09XXXXXXXX"
+                          value={destino}
+                          onChange={(e) => {
+                            setDestino(e.target.value);
+                            setDestinoError(null);
+                          }}
+                          aria-invalid={!!destinoError}
+                          aria-describedby={destinoError ? "wa-destino-error wa-destino-ayuda" : "wa-destino-ayuda"}
+                          className="flex-1 min-w-0 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+                        />
+                        <button
+                          type="submit"
+                          disabled={guardandoDestino || destino.trim() === destinoGuardado}
+                          className="border border-brand-gray-200 text-brand-gray-700 text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                        >
+                          {guardandoDestino ? "Guardando…" : "Guardar número"}
+                        </button>
+                      </div>
+                      {destinoError && (
+                        <p id="wa-destino-error" role="alert" className="text-xs text-brand-red">{destinoError}</p>
+                      )}
+                      <p id="wa-destino-ayuda" className="text-xs text-brand-gray-500">
+                        {destinoGuardado
+                          ? `Los avisos salen del número vinculado y llegan al ${destinoGuardado}.`
+                          : "Ahora llegan a tu propio chat, que normalmente no suena. Escribe otro número para que suenen."}
+                      </p>
+                      {destinoGuardado && (
+                        <button
+                          type="button"
+                          onClick={() => guardarDestino("")}
+                          disabled={guardandoDestino}
+                          className="self-start text-xs font-semibold text-brand-gray-600 hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          Usar mi propio chat
+                        </button>
+                      )}
+                    </form>
+
                     <div className="flex flex-col gap-2 border-t border-brand-gray-100 pt-3">
-                      <p className="text-[11px] font-semibold text-brand-gray-500 uppercase">Preferencias WhatsApp</p>
+                      <p className="text-[11px] font-semibold text-brand-gray-500 uppercase">Qué avisos recibir</p>
                       <label className="flex items-start gap-2.5 text-sm text-brand-gray-700 cursor-pointer">
                         <input
                           type="checkbox"
@@ -392,7 +506,7 @@ export default function WhatsAppMobilePanel() {
                           onChange={(e) => handleUpdatePreferences(e.target.checked, notifGeneracion)}
                           className="accent-brand-red mt-0.5"
                         />
-                        <span>Notificar nuevos documentos recibidos (compras)</span>
+                        <span>Resultado de las descargas de comprobantes del SRI</span>
                       </label>
                       <label className="flex items-start gap-2.5 text-sm text-brand-gray-700 cursor-pointer">
                         <input
@@ -401,7 +515,7 @@ export default function WhatsAppMobilePanel() {
                           onChange={(e) => handleUpdatePreferences(notifDocumentos, e.target.checked)}
                           className="accent-brand-red mt-0.5"
                         />
-                        <span>Notificar emisión y declaraciones (ventas)</span>
+                        <span>Alertas de riesgo tributario alto</span>
                       </label>
                     </div>
 
@@ -424,23 +538,6 @@ export default function WhatsAppMobilePanel() {
                 )}
               </div>
 
-              <div className="flex items-center justify-center bg-brand-gray-50 border border-brand-gray-200 rounded-xl p-3 shrink-0">
-                {loadingWa ? (
-                  <div className="w-36 h-36 flex items-center justify-center text-xs text-brand-gray-400">Procesando…</div>
-                ) : waEstado === "VINCULANDO" && waQr ? (
-                  <img src={waQr} alt="QR WhatsApp" className="w-36 h-36 block" />
-                ) : waEstado === "CONECTADO" ? (
-                  <div className="w-36 h-36 flex flex-col items-center justify-center text-success text-center">
-                    <span className="text-3xl mb-1">✓</span>
-                    <span className="text-xs font-bold">Activo</span>
-                  </div>
-                ) : (
-                  <div className="w-36 h-36 flex flex-col items-center justify-center text-brand-gray-300 text-center text-xs px-3">
-                    <MessageSquare className="w-6 h-6 text-brand-gray-400 mb-1" />
-                    QR de vinculación
-                  </div>
-                )}
-              </div>
             </div>
           </section>
         </div>
@@ -448,8 +545,8 @@ export default function WhatsAppMobilePanel() {
         {/* Vista previa chat */}
         <section className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden flex flex-col h-fit xl:sticky xl:top-6">
           <div className="px-4 py-3 border-b border-brand-gray-100 bg-[#075e54] text-white">
-            <p className="text-xs font-bold">Vista previa · Agente IA</p>
-            <p className="text-[10px] text-white/70">Chat conectado al asistente IA</p>
+            <p className="text-xs font-bold">Asistente IA</p>
+            <p className="text-[10px] text-white/70">Prueba el asistente aquí. No responde por WhatsApp.</p>
           </div>
           <div
             ref={waBodyRef}

@@ -20,6 +20,7 @@ import {
   rotateAliveProxy,
 } from '@/services/scraping/proxy-assigner';
 import { resolveComprobanteXml } from '@/services/sri-api/comprobante-xml-resolver';
+import { avisarDescargaSri } from '@/services/sri-api/whatsapp-service';
 import path from 'path';
 import { getScrapingUseProxy } from '@/services/scraping/scraping-proxy-mode';
 import {
@@ -69,6 +70,7 @@ async function updateProgress(jobId: string | number, message: string, status?: 
   await db.query(query, params);
   const level = status === 'ERROR' ? 'error' : status === 'COMPLETED' ? 'success' : 'info';
   await insertJobLog(jobId, level, message);
+  if (status === 'COMPLETED' || status === 'ERROR') await avisarDescargaSri(jobId, status === 'COMPLETED');
 }
 
 async function resolveClaveSri(job: any): Promise<string | null> {

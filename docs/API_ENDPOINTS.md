@@ -3,7 +3,7 @@
 > Generado desde `src/app/api/**/route.ts` por `npm run docs:api`. No editar manualmente.
 > Este catálogo cubre rutas y métodos. Para contratos de solicitud y respuesta ver [API_REFERENCE.md](API_REFERENCE.md) y el código enlazado.
 
-**183 rutas; 287 operaciones HTTP declaradas.**
+**182 rutas; 286 operaciones HTTP declaradas.**
 
 ## admin
 
@@ -329,7 +329,6 @@
 | POST | `/api/whatsapp/connect` | [route.ts](../src/app/api/whatsapp/connect/route.ts) |
 | POST | `/api/whatsapp/disconnect` | [route.ts](../src/app/api/whatsapp/disconnect/route.ts) |
 | PUT | `/api/whatsapp/preferences` | [route.ts](../src/app/api/whatsapp/preferences/route.ts) |
-| GET | `/api/whatsapp/qr` | [route.ts](../src/app/api/whatsapp/qr/route.ts) |
 | POST | `/api/whatsapp/send-test` | [route.ts](../src/app/api/whatsapp/send-test/route.ts) |
 | GET | `/api/whatsapp/status` | [route.ts](../src/app/api/whatsapp/status/route.ts) |
 

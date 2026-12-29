@@ -5,23 +5,24 @@ import {
   markNotificationsRead,
   syncAndListNotifications,
 } from '@/services/sri-api/notifications-engine';
-import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { getEmisorActivo, getUserRuc } from '@/services/sri-api/user-resolver';
 
 export async function GET(req: Request) {
   try {
     const user = await verifyAuth(req);
-    const userRuc = await getUserRuc(user, req);
     const tenantId = requireTenantId(user);
+    const activo = await getEmisorActivo(user, req);
+    const userRuc = activo?.ruc ?? (await getUserRuc(user, req));
 
     const { searchParams } = new URL(req.url);
     const fechaDesde = searchParams.get('fechaDesde') || undefined;
     const fechaHasta = searchParams.get('fechaHasta') || undefined;
 
-    const emisor = await db.queryOne<any>(
+    const emisor = activo && await db.queryOne<any>(
       `SELECT cert_valido_hasta, certificado_valido_hasta, whatsapp_estado,
               notif_documentos, notif_generacion, notif_email
-       FROM emisores WHERE ruc = ? AND activo = true`,
-      [userRuc]
+       FROM emisores WHERE id = ?`,
+      [activo.id]
     );
 
     const { notifications, channelsActive } = await syncAndListNotifications(

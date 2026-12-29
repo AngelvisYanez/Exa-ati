@@ -187,7 +187,7 @@ function ConfiguracionContent() {
     if (code) {
       (async () => {
         try {
-          const res = await fetch("/api/sri/movil-exchange", {
+          const res = await fetch("/api/sri/mobile-exchange", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ code }),
@@ -422,7 +422,7 @@ function ConfiguracionContent() {
         nombre: editNombre,
         email: editEmail,
         password: editPassword || undefined,
-        ruc: editRuc || undefined,
+        ruc: editRuc || null,
         rol: editRol,
       });
       if (res.success) {
@@ -492,16 +492,17 @@ function ConfiguracionContent() {
     }
   };
 
-  const savePrefs = async (app: boolean, whatsapp: boolean, email?: boolean) => {
+  /** Guarda solo el canal que cambió; si falla, devuelve el interruptor a su estado. */
+  const savePrefs = async (
+    cambio: Parameters<typeof sriClient.updateConfiguracion>[0],
+    revertir: () => void
+  ) => {
     try {
-      const res = await sriClient.updateConfiguracion({
-        notifDocumentos: app,
-        notifGeneracion: whatsapp,
-        ...(email !== undefined ? { notifEmail: email } : {}),
-      });
-      if (!res.success) toast.error(res.message || "Error al guardar preferencias");
-    } catch {
-      toast.error("Error al guardar preferencias");
+      const res = await sriClient.updateConfiguracion(cambio);
+      if (!res.success) throw new Error(res.message);
+    } catch (err) {
+      revertir();
+      toast.error((err instanceof Error && err.message) || "Error al guardar preferencias");
     }
   };
 
@@ -528,7 +529,7 @@ function ConfiguracionContent() {
     whatsappInfo?.estado === "CONECTADO"
       ? "Conectado"
       : whatsappInfo?.estado === "VINCULANDO"
-      ? "Vinculando"
+      ? "Falta escanear el QR"
       : "Desconectado";
 
   const userQuery = userSearch.trim().toLowerCase();
@@ -694,13 +695,11 @@ function ConfiguracionContent() {
                           highlight: !perfil.firmaDigital?.includes("Expirada"),
                         },
                         {
-                          label: "WhatsApp Bot",
+                          label: "WhatsApp",
                           value: waEstadoLabel,
                           highlight: whatsappInfo?.estado === "CONECTADO",
                         },
                         { label: "Número WhatsApp", value: whatsappInfo?.numero || "No configurado" },
-                        { label: "Frecuencia Polling SRI", value: "C/15 min · 24h automático", highlight: true },
-                        { label: "Servidor Proxy SRI", value: "En línea (Latencia < 120ms)", highlight: true },
                       ].map((f) => (
                         <div key={f.label} className="bg-brand-gray-50/70 border border-brand-gray-200/60 rounded-xl p-3 flex flex-col gap-1">
                           <span className="text-[10px] text-brand-gray-400 font-semibold uppercase tracking-wider">
@@ -1333,33 +1332,35 @@ function ConfiguracionContent() {
                       state: appNotif,
                       toggle: (v: boolean) => {
                         setAppNotif(v);
-                        savePrefs(v, whatsappNotif, emailNotif);
+                        savePrefs({ notifDocumentos: v }, () => setAppNotif(!v));
                       },
                     },
                     {
                       label: "Notificaciones por Email",
                       desc: emailDisponible
-                        ? "Alertas enviadas por SMTP configurado"
-                        : "Configura SMTP_HOST para habilitar este canal",
+                        ? "Avisos al correo del administrador de la cuenta"
+                        : "Este canal aún no está disponible",
                       icon: <Mail className={`w-5 h-5 shrink-0 ${emailDisponible ? "text-brand-sky" : "text-brand-gray-400"}`} />,
                       state: emailNotif,
                       toggle: (v: boolean) => {
                         setEmailNotif(v);
-                        savePrefs(appNotif, whatsappNotif, v);
+                        savePrefs({ notifEmail: v }, () => setEmailNotif(!v));
                       },
                       disabled: !emailDisponible,
                     },
                     {
                       label: "Notificaciones por WhatsApp",
                       desc: whatsappPermitido
-                        ? "Alertas en tiempo real enviadas por el Asistente WhatsApp"
+                        ? whatsappInfo?.estado === "CONECTADO"
+                          ? `Avisos al ${whatsappInfo.numero}`
+                          : "Escanea el código QR en la pestaña Móvil & WhatsApp"
                         : "ATI Básico no incluye notificaciones por WhatsApp",
                       icon: <MessageSquare className="w-5 h-5 text-success shrink-0" />,
                       state: whatsappPermitido && whatsappNotif,
                       disabled: !whatsappPermitido,
                       toggle: (v: boolean) => {
                         setWhatsappNotif(v);
-                        savePrefs(appNotif, v, emailNotif);
+                        savePrefs({ notifGeneracion: v }, () => setWhatsappNotif(!v));
                       },
                     },
                   ].map((item) => (
@@ -1374,6 +1375,10 @@ function ConfiguracionContent() {
                       <button
                         onClick={() => !item.disabled && item.toggle(!item.state)}
                         disabled={item.disabled}
+                        type="button"
+                        role="switch"
+                        aria-checked={item.state}
+                        aria-label={item.label}
                         className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
                           item.disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
                         } ${item.state ? "bg-success" : "bg-brand-gray-200"}`}
@@ -1391,7 +1396,9 @@ function ConfiguracionContent() {
             )}
 
             {/* TAB INTEGRACIONES */}
-            {activeTab === "integraciones" && <WhatsAppMobilePanel />}
+            {activeTab === "integraciones" && (
+              <WhatsAppMobilePanel key={activeRuc ?? "sin-ruc"} permitido={whatsappPermitido} onChange={loadConfig} />
+            )}
 
             {/* TAB IA */}
             {activeTab === "ia" && (
@@ -1403,7 +1410,7 @@ function ConfiguracionContent() {
             {/* TAB DESARROLLO */}
             {activeTab === "desarrollo" && (
               <section className="bg-white border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
-                <ProxyConfigPanel />
+                <ProxyConfigPanel gestionarPool={user?.rol === "SUPERADMIN"} />
               </section>
             )}
           </>

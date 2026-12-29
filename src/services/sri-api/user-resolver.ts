@@ -78,6 +78,34 @@ export async function getUserRuc(user: JwtPayload, req?: Request | any): Promise
   throw new Error('No se encontró un emisor vinculado a tu cuenta. Vincula tu RUC del SRI.');
 }
 
+/**
+ * Emisor que el usuario tiene seleccionado. El RUC es único por tenant, no global:
+ * leer o escribir solo por RUC puede tocar la fila de otra empresa.
+ */
+export async function getEmisorActivo(
+  user: JwtPayload,
+  req: Request
+): Promise<{ id: string; ruc: string; tenant_id: string } | null> {
+  const ruc = await getUserRuc(user, req);
+  const propio = await db.queryOne<{ id: string; ruc: string; tenant_id: string }>(
+    `SELECT id, ruc, tenant_id FROM emisores WHERE ruc = $1 AND tenant_id = $2 AND activo = true`,
+    [ruc, user.tenantId]
+  );
+  if (propio || user.rol !== 'SUPERADMIN') return propio;
+  return db.queryOne<{ id: string; ruc: string; tenant_id: string }>(
+    `SELECT id, ruc, tenant_id FROM emisores WHERE ruc = $1 AND activo = true ORDER BY created_at LIMIT 1`,
+    [ruc]
+  );
+}
+
+/** El RUC de un usuario decide qué comprobantes ve: debe ser de su propia empresa. */
+export async function rucPerteneceATenant(ruc: string, tenantId: string): Promise<boolean> {
+  return Boolean(await db.queryOne(
+    `SELECT id FROM emisores WHERE tenant_id = $1 AND ruc = $2 AND activo = true`,
+    [tenantId, ruc]
+  ));
+}
+
 export async function hasEmisorLinked(user: JwtPayload): Promise<boolean> {
   try {
     await getUserRuc(user);

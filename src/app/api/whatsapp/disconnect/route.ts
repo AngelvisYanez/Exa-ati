@@ -1,21 +1,16 @@
 import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/services/sri-api/auth-helper';
-import { db } from '@/services/sri-api/db';
-import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { getEmisorActivo } from '@/services/sri-api/user-resolver';
+import { desvincularWhatsApp } from '@/services/sri-api/whatsapp-service';
+import { WahaError } from '@/services/sri-api/waha';
 
 export async function POST(req: Request) {
   try {
     const user = await verifyAuth(req);
-    const userRuc = await getUserRuc(user);
+    const emisor = await getEmisorActivo(user, req);
+    if (!emisor) return NextResponse.json({ message: 'Emisor no encontrado' }, { status: 404 });
 
-    // Actualizar base de datos
-    await db.query(
-      `UPDATE emisores 
-       SET whatsapp_numero = NULL, whatsapp_estado = 'DESCONECTADO', updated_at = NOW() 
-       WHERE ruc = ? AND activo = true`,
-      [userRuc]
-    );
-
+    await desvincularWhatsApp(emisor.id);
     return NextResponse.json({
       success: true,
       message: 'WhatsApp desvinculado exitosamente',
@@ -23,6 +18,12 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('[WhatsApp Disconnect Error]', error);
+    if (error instanceof WahaError) {
+      return NextResponse.json(
+        { message: 'No pudimos cerrar la sesión y tu WhatsApp sigue vinculado. Inténtalo más tarde o ciérrala en WhatsApp → Dispositivos vinculados.' },
+        { status: 502 }
+      );
+    }
     return NextResponse.json(
       { message: error.message || 'Error al desconectar WhatsApp' },
       { status: error.message?.startsWith('No autorizado') ? 401 : 500 }

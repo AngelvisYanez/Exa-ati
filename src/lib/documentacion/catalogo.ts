@@ -254,7 +254,7 @@ export const guides: readonly Guide[] = [
     sections: [
       { id: "conector-sri", title: "Preparar y comprobar el conector SRI local", body: "Si tu flujo de sincronización usa el conector local para Windows, descarga el paquete desde los controles del sistema y sigue el proceso de vinculación para la empresa activa. Mantén el conector abierto durante el trabajo. Si está fuera de línea, comprueba que siga ejecutándose y revisa el estado del trabajo desde Documentos." },
       { id: "movil", title: "Vincular el acceso móvil", body: "En Móvil & WhatsApp, genera el código QR de acceso móvil cuando la opción esté disponible y escanéalo desde el dispositivo. El código es de un solo uso. Si expiró o ya se usó, genera uno nuevo desde la sesión de escritorio." },
-      { id: "whatsapp", title: "Conectar y verificar WhatsApp", body: "Abre Móvil & WhatsApp y sigue la instrucción de conexión. Confirma el estado del servicio antes de esperar avisos por ese canal. Si la integración no está disponible, consulta con el administrador de la cuenta." },
+      { id: "whatsapp", title: "Conectar y verificar WhatsApp", body: "En Móvil & WhatsApp, elige Generar código QR. En el celular de la empresa abre WhatsApp → Dispositivos vinculados → Vincular un dispositivo y escanéalo. Cada empresa vincula su propio WhatsApp y los avisos llegan al chat contigo mismo, que normalmente no suena. Para que suenen, escribe otro número en Número que recibe los avisos y pulsa Guardar número. Usa Enviar prueba para comprobar la entrega. Puedes elegir qué avisos recibir; el canal completo se enciende o apaga en Notificaciones." },
     ],
   },
   {

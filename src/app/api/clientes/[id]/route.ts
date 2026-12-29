@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
+import { rucPerteneceATenant } from '@/services/sri-api/user-resolver';
 
 export async function PUT(
   req: Request,
@@ -18,8 +19,8 @@ export async function PUT(
     const { email, password, nombre, ruc, activo, rol } = await req.json();
 
     // Validar que el cliente exista y pertenezca al mismo tenant
-    const cliente = await db.queryOne<{ id: string; tenant_id: string }>(
-      'SELECT id, tenant_id FROM usuarios WHERE id = $1 AND rol != \'SUPERADMIN\'',
+    const cliente = await db.queryOne<{ id: string; tenant_id: string; ruc: string | null }>(
+      'SELECT id, tenant_id, ruc FROM usuarios WHERE id = $1 AND rol != \'SUPERADMIN\'',
       [id]
     );
 
@@ -31,9 +32,11 @@ export async function PUT(
       return NextResponse.json({ message: 'No tienes permisos sobre este cliente' }, { status: 403 });
     }
 
+    if (ruc && ruc !== cliente.ruc && !(await rucPerteneceATenant(ruc, cliente.tenant_id))) {
+      return NextResponse.json({ message: `El RUC ${ruc} no pertenece a esta empresa.` }, { status: 400 });
+    }
+
     const updates: Record<string, any> = {};
-    const paramsList: any[] = [];
-    let paramIndex = 1;
 
     if (email !== undefined) {
       // Verificar si el email ya existe para otro usuario
@@ -69,7 +72,7 @@ export async function PUT(
     console.error('[Put Cliente Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error al actualizar cliente' },
-      { status: 500 }
+      { status: error.message?.startsWith('No autorizado') ? 401 : error.message?.startsWith('Acceso denegado') ? 403 : 500 }
     );
   }
 }
@@ -88,8 +91,8 @@ export async function DELETE(
     const { id } = await params;
 
     // Validar que el cliente exista y pertenezca al mismo tenant
-    const cliente = await db.queryOne<{ id: string; tenant_id: string }>(
-      'SELECT id, tenant_id FROM usuarios WHERE id = $1 AND rol != \'SUPERADMIN\'',
+    const cliente = await db.queryOne<{ id: string; tenant_id: string; rol: string }>(
+      'SELECT id, tenant_id, rol FROM usuarios WHERE id = $1 AND rol != \'SUPERADMIN\'',
       [id]
     );
 
@@ -99,6 +102,13 @@ export async function DELETE(
 
     if (cliente.tenant_id !== tenantId && user.rol !== 'SUPERADMIN') {
       return NextResponse.json({ message: 'No tienes permisos sobre este cliente' }, { status: 403 });
+    }
+
+    if (cliente.id === user.sub) {
+      return NextResponse.json({ message: 'No puedes eliminarte a ti mismo' }, { status: 400 });
+    }
+    if (cliente.rol === 'ADMIN' && user.rol !== 'SUPERADMIN') {
+      return NextResponse.json({ message: 'No puedes eliminar otros administradores' }, { status: 403 });
     }
 
     // Eliminar físicamente el usuario
@@ -112,7 +122,7 @@ export async function DELETE(
     console.error('[Delete Cliente Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error al eliminar cliente' },
-      { status: 500 }
+      { status: error.message?.startsWith('No autorizado') ? 401 : error.message?.startsWith('Acceso denegado') ? 403 : 500 }
     );
   }
 }

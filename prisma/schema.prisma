@@ -380,6 +380,8 @@ model Emisor {
   tipoContribuyente            String?   @map("tipo_contribuyente") @db.VarChar(50)
   whatsappNumero               String?   @map("whatsapp_numero") @db.VarChar(20)
   whatsappEstado               String    @default("DESCONECTADO") @map("whatsapp_estado") @db.VarChar(20)
+  /// Número que recibe los avisos; null = chat propio del número vinculado.
+  whatsappDestino              String?   @map("whatsapp_destino") @db.VarChar(20)
   notifDocumentos              Boolean   @default(true) @map("notif_documentos")
   notifGeneracion              Boolean   @default(true) @map("notif_generacion")
   notifEmail                   Boolean   @default(false) @map("notif_email")

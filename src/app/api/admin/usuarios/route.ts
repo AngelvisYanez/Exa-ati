@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
 import bcrypt from 'bcryptjs';
+import { rucPerteneceATenant } from '@/services/sri-api/user-resolver';
 import { isValidActiveRol, requireModule, forbiddenResponse } from '@/services/sri-api/rbac';
 
 export async function GET(req: Request) {
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     const conditions: string[] = [];
     const params: any[] = [];
 
-    if (user.rol === 'ADMIN') {
+    if (user.rol !== 'SUPERADMIN') {
       const tenantId = requireTenantId(user);
       conditions.push('u.tenant_id = $' + (params.length + 1));
       params.push(tenantId);
@@ -93,7 +94,9 @@ export async function POST(req: Request) {
     const user = await verifyAuth(req);
     await requireModule(user, 'admin');
     const body = await req.json();
-    const { email, nombre, password, rol, tenantId, ruc, activo } = body;
+    const { email, nombre, password, rol, ruc, activo } = body;
+    // Un ADMIN solo gestiona su propia empresa: el tenant nunca sale de su petición.
+    const tenantId = user.rol === 'SUPERADMIN' ? body.tenantId : requireTenantId(user);
 
     if (!email || !password || !nombre) {
       return NextResponse.json(
@@ -102,20 +105,8 @@ export async function POST(req: Request) {
       );
     }
 
-    if (user.rol === 'ADMIN') {
-      const myTenantId = requireTenantId(user);
-      if (rol === 'SUPERADMIN') {
-        return NextResponse.json(
-          { message: 'No puedes crear usuarios SUPERADMIN' },
-          { status: 403 }
-        );
-      }
-      if (tenantId && tenantId !== myTenantId) {
-        return NextResponse.json(
-          { message: 'No puedes asignar usuarios a otro tenant' },
-          { status: 403 }
-        );
-      }
+    if (user.rol !== 'SUPERADMIN' && ruc && !(await rucPerteneceATenant(ruc, tenantId))) {
+      return NextResponse.json({ message: `El RUC ${ruc} no pertenece a tu empresa` }, { status: 400 });
     }
 
     const existente = await db.queryOne(

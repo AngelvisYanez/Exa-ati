@@ -6,6 +6,7 @@ import { formatJobDateIso } from './sri-scrape-actions';
 import { parseXmlComprobante, saveAutorizadoXml } from '@/services/sri-api/comprobante-importer';
 import { updateComprobanteFromXml, extractFechaEmision, extractRuc, extractSecuencial, extractSerie } from './sri-utils';
 import { resolveComprobanteXml } from '@/services/sri-api/comprobante-xml-resolver';
+import { avisarDescargaSri } from '@/services/sri-api/whatsapp-service';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -282,6 +283,7 @@ export async function finishConnectorJob(tenantId: string, jobId: number, succes
   if (ok) {
     await db.query('INSERT INTO scraping_job_logs (job_id, level, message) VALUES ($1, $2, $3)',
       [jobId, success ? 'success' : 'error', message.slice(0, 800)]);
+    void avisarDescargaSri(jobId, success);
   }
   return ok;
 }

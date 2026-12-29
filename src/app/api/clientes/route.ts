@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     console.error('[Get Clientes Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error al obtener clientes' },
-      { status: 500 }
+      { status: error.message?.startsWith('No autorizado') ? 401 : error.message?.startsWith('Acceso denegado') ? 403 : 500 }
     );
   }
 }
@@ -119,7 +119,7 @@ export async function POST(req: Request) {
     console.error('[Post Cliente Error]', error);
     return NextResponse.json(
       { message: error.message || 'Error al registrar cliente' },
-      { status: 500 }
+      { status: error.message?.startsWith('No autorizado') ? 401 : error.message?.startsWith('Acceso denegado') ? 403 : 500 }
     );
   }
 }

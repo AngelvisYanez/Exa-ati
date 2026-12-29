@@ -464,7 +464,7 @@ export const sriClient = {
   },
 
   async getMobileQr() {
-    return request('/sri/movil-qr');
+    return request('/sri/mobile-qr');
   },
 
   async chat(
@@ -496,15 +496,18 @@ export const sriClient = {
     });
   },
 
-  async getWhatsappQr(numero?: string) {
-    const query = numero ? `?numero=${encodeURIComponent(numero)}` : '';
-    return request(`/whatsapp/qr${query}`);
+  /** Número que recibe los avisos; vacío los devuelve al chat propio. */
+  async updateWhatsappDestino(destino: string) {
+    return request('/whatsapp/preferences', {
+      method: 'PUT',
+      body: JSON.stringify({ destino }),
+    });
   },
 
-  async connectWhatsapp(numero?: string) {
+  /** Abre la sesión de WhatsApp de la empresa. El QR llega en getWhatsappStatus. */
+  async connectWhatsapp() {
     return request('/whatsapp/connect', {
       method: 'POST',
-      body: JSON.stringify({ numero }),
     });
   },
 
@@ -654,7 +657,7 @@ export const sriClient = {
     });
   },
 
-  async updateCliente(id: string, data: { email?: string; password?: string; nombre?: string; ruc?: string; activo?: boolean; rol?: string }) {
+  async updateCliente(id: string, data: { email?: string; password?: string; nombre?: string; ruc?: string | null; activo?: boolean; rol?: string }) {
     return request(`/clientes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),

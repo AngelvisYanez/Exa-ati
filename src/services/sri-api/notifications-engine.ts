@@ -175,17 +175,22 @@ export async function buildNotificationCandidates(
   }
 
   if (alto.length > 0) {
-    notifications.push({
-      dedupeKey: 'auditoria-alerta',
-      type: 'alerta',
+    // Una alerta por mes: con una clave fija solo se habría avisado una vez en la vida del tenant.
+    const mes = `${periodAt.getFullYear()}-${String(periodAt.getMonth() + 1).padStart(2, '0')}`;
+    const alerta = {
+      type: 'alerta' as const,
       title: `${alto.length} alerta(s) de riesgo alto detectada(s)`,
       body: alto[0].description,
       at: periodAt,
-      channel: 'WhatsApp',
       unread: true,
       actionLabel: 'Ver auditoría',
       actionHref: '/auditoria',
-    });
+    };
+    notifications.push({ ...alerta, dedupeKey: `auditoria-alerta-${mes}`, channel: 'App' });
+    // Consultar un período pasado no debe enviar mensajes.
+    if (isDateInRange(new Date().toISOString(), range)) {
+      notifications.push({ ...alerta, dedupeKey: `auditoria-alerta-${mes}-whatsapp`, channel: 'WhatsApp' });
+    }
   }
 
   const pendientes = comprobantes.filter((c) => c.estado && c.estado !== 'AUTORIZADO');
@@ -217,7 +222,7 @@ export async function buildNotificationCandidates(
       channel: 'App',
       unread: certDaysLeft <= 15,
       actionLabel: 'Ir a configuración',
-      actionHref: '/configuracion?tab=integraciones',
+      actionHref: '/configuracion?tab=general',
     });
 
     if (smtpConfigured()) {
@@ -233,7 +238,7 @@ export async function buildNotificationCandidates(
         channel: 'Email',
         unread: certDaysLeft <= 15,
         actionLabel: 'Ir a configuración',
-        actionHref: '/configuracion?tab=integraciones',
+        actionHref: '/configuracion?tab=general',
       });
     }
   }
@@ -363,9 +368,9 @@ async function upsertNotification(
   tenantId: string,
   userRuc: string,
   candidate: NotificationCandidate
-): Promise<{ id: string; isNew: boolean }> {
-  const existing = await db.queryOne<{ id: string; unread: boolean }>(
-    `SELECT id, unread FROM notificaciones WHERE tenant_id = ? AND dedupe_key = ?`,
+): Promise<{ id: string; entregada: boolean }> {
+  const existing = await db.queryOne<{ id: string; delivered_at: Date | null }>(
+    `SELECT id, delivered_at FROM notificaciones WHERE tenant_id = ? AND dedupe_key = ?`,
     [tenantId, candidate.dedupeKey]
   );
 
@@ -388,7 +393,7 @@ async function upsertNotification(
         existing.id,
       ]
     );
-    return { id: existing.id, isNew: false };
+    return { id: existing.id, entregada: Boolean(existing.delivered_at) };
   }
 
   const id = randomUUID();
@@ -397,7 +402,8 @@ async function upsertNotification(
       `INSERT INTO notificaciones
          (id, tenant_id, ruc, dedupe_key, type, title, body, channel, unread,
           action_label, action_href, event_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())
+       ON CONFLICT (tenant_id, dedupe_key) DO NOTHING`,
       [
         id,
         tenantId,
@@ -435,32 +441,60 @@ async function upsertNotification(
       ]
     );
   }
-  return { id, isNew: true };
+  return { id, entregada: false };
 }
 
+const ESPERA_REINTENTO_MS = 10 * 60_000;
+/** Envíos fallidos recientes: evita golpear un servicio caído en cada carga de página. */
+const fallosRecientes = new Map<string, number>();
+
+/** Reserva la entrega antes de enviar (dos cargas simultáneas no duplican) y la libera si falla. */
+async function entregarUnaVez(
+  tenantId: string,
+  userRuc: string,
+  candidate: NotificationCandidate,
+  notificationId: string
+): Promise<void> {
+  if (Date.now() - (fallosRecientes.get(notificationId) ?? 0) < ESPERA_REINTENTO_MS) return;
+  const reserva = await db.query(
+    `UPDATE notificaciones SET delivered_at = NOW(), updated_at = NOW() WHERE id = ? AND delivered_at IS NULL`,
+    [notificationId]
+  );
+  if (reserva.rowCount !== 1) return;
+
+  let enviado = false;
+  try {
+    enviado = await deliverExternal(tenantId, userRuc, candidate, notificationId);
+  } catch (error) {
+    fallosRecientes.set(notificationId, Date.now());
+    console.error(`[Notificaciones] No se entregó ${candidate.dedupeKey}:`, error);
+  }
+  if (enviado) {
+    fallosRecientes.delete(notificationId);
+    return;
+  }
+  await db.query(`UPDATE notificaciones SET delivered_at = NULL, updated_at = NOW() WHERE id = ?`, [notificationId]);
+}
+
+/** Devuelve true solo si el mensaje salió. */
 async function deliverExternal(
   tenantId: string,
   userRuc: string,
   candidate: NotificationCandidate,
-  notificationId: string,
-  prefs: ChannelPrefs
-): Promise<void> {
-  if (candidate.channel === 'WhatsApp' && prefs.whatsapp) {
-    const sent = await sendWhatsAppAlert(
+  notificationId: string
+): Promise<boolean> {
+  if (candidate.channel === 'WhatsApp') {
+    const resultado = await sendWhatsAppAlert(
       tenantId,
       userRuc,
       `*${candidate.title}*\n${candidate.body}`,
       candidate.type === 'alerta' || candidate.type === 'vencimiento' ? 'generacion' : 'documentos'
     );
-    if (sent) {
-      await db.query(`UPDATE notificaciones SET delivered_at = NOW(), updated_at = NOW() WHERE id = ?`, [
-        notificationId,
-      ]);
-    }
-    return;
+    if (!resultado.sent && resultado.motivo === 'servicio') fallosRecientes.set(notificationId, Date.now());
+    return resultado.sent;
   }
 
-  if (candidate.channel === 'Email' && prefs.email && smtpConfigured()) {
+  if (candidate.channel === 'Email') {
     const emisor = await db.queryOne<{ razon_social: string | null }>(
       `SELECT razon_social FROM emisores WHERE ruc = ? AND tenant_id = ? AND activo = true`,
       [userRuc, tenantId]
@@ -469,13 +503,13 @@ async function deliverExternal(
       `SELECT email FROM usuarios WHERE tenant_id = ? ORDER BY created_at ASC LIMIT 1`,
       [tenantId]
     );
-    if (!usuario?.email) return;
+    if (!usuario?.email) return false;
 
     const { sendTemplatedEmail, appBaseUrl } = await import('@/services/email/templates');
     const linkAccion = candidate.actionHref
       ? `${appBaseUrl()}${candidate.actionHref}`
       : '';
-    await sendTemplatedEmail({
+    const correo = await sendTemplatedEmail({
       codigo: 'notificacion_sistema',
       to: usuario.email,
       vars: {
@@ -485,11 +519,10 @@ async function deliverExternal(
         texto_accion: candidate.actionLabel || 'Ver detalle',
       },
     });
-
-    await db.query(`UPDATE notificaciones SET delivered_at = NOW(), updated_at = NOW() WHERE id = ?`, [
-      notificationId,
-    ]);
+    if (!correo.sent) fallosRecientes.set(notificationId, Date.now());
+    return correo.sent;
   }
+  return false;
 }
 
 /**
@@ -521,9 +554,9 @@ export async function syncAndListNotifications(
     if (candidate.channel === 'Email' && !prefs.email) continue;
     if (candidate.channel === 'WhatsApp' && !prefs.whatsapp) continue;
 
-    const { id, isNew } = await upsertNotification(tenantId, userRuc, candidate);
-    if (isNew && candidate.channel !== 'App') {
-      await deliverExternal(tenantId, userRuc, candidate, id, prefs);
+    const { id, entregada } = await upsertNotification(tenantId, userRuc, candidate);
+    if (!entregada && candidate.channel !== 'App') {
+      await entregarUnaVez(tenantId, userRuc, candidate, id);
     }
   }
 

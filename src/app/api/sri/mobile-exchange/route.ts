@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
+import { setAuthCookies } from '@/lib/auth-cookies';
 import { config } from '@/services/sri-api/config';
 import { consumeMobileCode } from '@/services/sri-api/mobile-code-store';
 
@@ -31,12 +32,15 @@ export async function POST(req: Request) {
       { expiresIn: '30d' }
     );
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       accessToken,
       token: accessToken,
       message: 'Sesión móvil vinculada correctamente',
     });
+    // Sin la cookie, proxy.ts devuelve el teléfono a la pantalla de inicio de sesión.
+    setAuthCookies(response, { accessToken, maxAgeSec: 60 * 60 * 24 * 30 });
+    return response;
   } catch (error: any) {
     console.error('[Mobile Exchange Error]', error);
     return NextResponse.json(

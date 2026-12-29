@@ -1,18 +1,15 @@
 import { NextResponse } from 'next/server';
 import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
-import { getUserRuc } from '@/services/sri-api/user-resolver';
+import { getEmisorActivo } from '@/services/sri-api/user-resolver';
 
 export async function GET(req: Request) {
   try {
     const user = await verifyAuth(req);
-    let userRuc = null;
-    try {
-      userRuc = await getUserRuc(user, req);
-    } catch {}
+    const activo = await getEmisorActivo(user, req).catch(() => null);
 
     let emisor = null;
-    if (userRuc) {
+    if (activo) {
       emisor = await db.queryOne<any>(
         `SELECT ruc, razon_social, nombre_comercial, tipo_contribuyente, ambiente,
                 cert_valido_hasta, certificado_valido_hasta,
@@ -20,8 +17,8 @@ export async function GET(req: Request) {
                 CASE WHEN logo IS NULL THEN false ELSE true END AS tiene_logo,
                 whatsapp_numero, whatsapp_estado, notif_documentos, notif_generacion, notif_email,
                 whatsapp_notif_documentos, whatsapp_notif_generacion
-         FROM emisores WHERE ruc = $1 AND activo = true`,
-        [userRuc]
+         FROM emisores WHERE id = $1`,
+        [activo.id]
       );
     }
 
@@ -104,7 +101,8 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   try {
     const user = await verifyAuth(req);
-    const userRuc = await getUserRuc(user);
+    const emisor = await getEmisorActivo(user, req);
+    if (!emisor) return NextResponse.json({ message: 'Emisor no encontrado' }, { status: 404 });
     const body = await req.json();
 
     if (
@@ -118,12 +116,12 @@ export async function PUT(req: Request) {
           notif_generacion = COALESCE($2, notif_generacion),
           notif_email = COALESCE($3, notif_email),
           updated_at = NOW()
-         WHERE ruc = $4 AND activo = true`,
+         WHERE id = $4`,
         [
           body.notifDocumentos !== undefined ? Boolean(body.notifDocumentos) : null,
           body.notifGeneracion !== undefined ? Boolean(body.notifGeneracion) : null,
           body.notifEmail !== undefined ? Boolean(body.notifEmail) : null,
-          userRuc,
+          emisor.id,
         ]
       );
     }

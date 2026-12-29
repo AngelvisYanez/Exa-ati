@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
 import { db } from '@/services/sri-api/db';
+import { desvincularWhatsApp } from '@/services/sri-api/whatsapp-service';
 
 export async function POST(req: Request) {
   try {
@@ -15,12 +16,23 @@ export async function POST(req: Request) {
       );
     }
 
+    const emisor = await db.queryOne<{ id: string; whatsapp_estado: string | null; whatsapp_numero: string | null }>(
+      `SELECT id, whatsapp_estado, whatsapp_numero FROM emisores WHERE tenant_id = $1 AND ruc = $2 AND activo = true`,
+      [tenantId, ruc]
+    );
+
     // Desactivar el emisor en el tenant
     await db.query(
       `UPDATE emisores SET activo = false, updated_at = NOW()
        WHERE tenant_id = $1 AND ruc = $2 AND activo = true`,
       [tenantId, ruc]
     );
+
+    // La empresa ya no usa la app: su WhatsApp no debe quedar abierto en WAHA.
+    if (emisor && (emisor.whatsapp_numero || (emisor.whatsapp_estado || 'DESCONECTADO') !== 'DESCONECTADO')) {
+      await desvincularWhatsApp(emisor.id)
+        .catch((error) => console.error(`[Desvincular SRI] La sesión de WhatsApp de ${emisor.id} sigue abierta:`, error));
+    }
 
     // Si el tenant tiene este RUC como el principal, buscar otro RUC activo o poner null
     const tenant = await db.queryOne<{ ruc: string }>(
