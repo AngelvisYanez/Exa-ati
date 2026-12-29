@@ -538,7 +538,9 @@ function Documentos() {
           return;
         }
         if (!res.ok || !created.jobId) {
-          toast.error(created.error || created.message || "No se pudo sincronizar el período con el SRI");
+          // Sincronización automática: si falta la clave del SRI es un aviso, no un error del usuario.
+          const avisar = res.status === 400 ? toast.info : toast.error;
+          avisar(created.error || created.message || "No se pudo sincronizar el período con el SRI", { id: "sync-sri" });
           return;
         }
         setActiveJobs((prev) => {
@@ -799,7 +801,7 @@ function Documentos() {
                   <ChevronDown className="w-3.5 h-3.5 text-brand-gray-400 group-open/more:rotate-180 transition-transform duration-150" />
                 </summary>
                 <div
-                  className="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-brand-gray-200 bg-white p-1.5 shadow-lg flex flex-col gap-0.5"
+                  className="absolute left-0 lg:left-auto lg:right-0 z-20 mt-1.5 w-56 rounded-xl border border-brand-gray-200 bg-white p-1.5 shadow-lg flex flex-col gap-0.5"
                   onClick={(e) => {
                     const root = (e.currentTarget.parentElement as HTMLDetailsElement | null);
                     if (root) root.open = false;

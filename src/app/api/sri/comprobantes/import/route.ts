@@ -108,6 +108,14 @@ function extractDocumentosRelacionados(compData: any, rootName: string): string 
   }
 }
 
+async function leerXml(xml: string): Promise<any> {
+  try {
+    return await xmlBuilder.parseXml<any>(xml);
+  } catch {
+    throw new Error('El archivo está dañado o no es un XML válido');
+  }
+}
+
 /** El sobre del SRI trae la fecha en ISO o como dd/mm/aaaa hh:mm:ss (hora de Ecuador). Sin sobre, no se inventa. */
 function leerFechaAutorizacion(valor: unknown): Date | null {
   const texto = String((valor && typeof valor === 'object' ? (valor as { _?: string })._ : valor) ?? '').trim();
@@ -149,7 +157,7 @@ export async function POST(req: Request) {
         }
 
         // 1. Parser XML a Objeto
-        let parsed: any = await xmlBuilder.parseXml(xmlString);
+        let parsed: any = await leerXml(xmlString);
         let xmlComprobante = xmlString;
         let fechaAutorizacion: Date | null = null;
 
@@ -161,7 +169,7 @@ export async function POST(req: Request) {
             // A veces comprobante es un string con CDATA (XML anidado), lo volvemos a parsear
             if (typeof auth.comprobante === 'string') {
               xmlComprobante = auth.comprobante;
-              parsed = await xmlBuilder.parseXml(auth.comprobante);
+              parsed = await leerXml(auth.comprobante);
             } else {
               parsed = auth.comprobante;
             }
