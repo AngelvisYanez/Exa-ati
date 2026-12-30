@@ -74,10 +74,15 @@ model CuentaConsumoAti {
   concepto String   @db.VarChar(20)
   clave    String   @db.VarChar(64)
   mes      DateTime @db.Date
+  /// Día (Ecuador) del consumo; cuenta el tope diario de WhatsApp.
+  dia      DateTime? @db.Date
+  /// Empresa que envió el WhatsApp; cuenta el límite diario propio de cada empresa.
+  emisorId String?  @map("emisor_id") @db.Uuid
   cuenta   Cuenta   @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
 
   @@id([cuentaId, concepto, clave])
   @@index([cuentaId, concepto, mes], map: "cuenta_consumos_ati_mes_idx")
+  @@index([cuentaId, concepto, dia], map: "cuenta_consumos_ati_dia_idx")
   @@map("cuenta_consumos_ati")
 }
 
@@ -381,8 +386,13 @@ model Emisor {
   tipoContribuyente            String?   @map("tipo_contribuyente") @db.VarChar(50)
   whatsappNumero               String?   @map("whatsapp_numero") @db.VarChar(20)
   whatsappEstado               String    @default("DESCONECTADO") @map("whatsapp_estado") @db.VarChar(20)
-  /// Número que recibe los avisos; null = chat propio del número vinculado.
-  whatsappDestino              String?   @map("whatsapp_destino") @db.VarChar(20)
+  /// Destino de los avisos: +593… (número), …@g.us (grupo) o …@newsletter (canal); null = chat propio.
+  whatsappDestino              String?   @map("whatsapp_destino") @db.VarChar(100)
+  whatsappDestinoNombre        String?   @map("whatsapp_destino_nombre") @db.VarChar(150)
+  /// Avisos elegidos (códigos separados por comas); null = predeterminados del plan.
+  whatsappAvisos               String?   @map("whatsapp_avisos") @db.VarChar(200)
+  /// Máximo de WhatsApp al día de la empresa; null = tope del plan.
+  whatsappLimiteDiario         Int?      @map("whatsapp_limite_diario") @db.SmallInt
   notifDocumentos              Boolean   @default(true) @map("notif_documentos")
   notifGeneracion              Boolean   @default(true) @map("notif_generacion")
   notifEmail                   Boolean   @default(false) @map("notif_email")

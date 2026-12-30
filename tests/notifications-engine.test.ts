@@ -70,6 +70,8 @@ describe('notifications-engine', () => {
     const { buildNotifications } = await import('../src/services/sri-api/notifications-engine');
     // 1) comprobantes del tenant (fetchTenantComprobantes)
     mockDb.queryAll.mockResolvedValueOnce([]);
+    // 1b) comprobantes del mes en curso (aviso de IVA por WhatsApp)
+    mockDb.queryAll.mockResolvedValueOnce([]);
     // 2) autorizados recientes (cron)
     mockDb.queryAll.mockResolvedValueOnce([
       {
@@ -80,6 +82,8 @@ describe('notifications-engine', () => {
       },
     ]);
     // 3) timeouts
+    mockDb.queryAll.mockResolvedValueOnce([]);
+    // 3b) rechazados recientes
     mockDb.queryAll.mockResolvedValueOnce([]);
     // 4) scraping jobs
     mockDb.queryAll.mockResolvedValueOnce([]);
@@ -94,8 +98,10 @@ describe('notifications-engine', () => {
 
     mockDb.queryAll
       .mockResolvedValueOnce([]) // fetchTenantComprobantes
+      .mockResolvedValueOnce([]) // comprobantes del mes (IVA por WhatsApp)
       .mockResolvedValueOnce([]) // autorizados recientes
       .mockResolvedValueOnce([]) // timeouts
+      .mockResolvedValueOnce([]) // rechazados recientes
       .mockResolvedValueOnce([]) // scraping
       .mockResolvedValueOnce([
         {

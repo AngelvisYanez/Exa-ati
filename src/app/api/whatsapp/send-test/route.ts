@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     });
 
     const formattedMessage = `
-🤖 *OFSERCONT IA | Notificación Tributaria* 
+🤖 *EXA ATI | Notificación Tributaria* 
 🗓️ *Fecha:* ${nowStr}
 
 Hola *${emisor.razon_social}* 👋,
@@ -46,7 +46,7 @@ Este es el resumen de IVA de los comprobantes que tienes registrados:
 Este es un mensaje de prueba. Revisa el detalle en la plataforma antes de declarar.
     `.trim();
 
-    const resultado = await sendWhatsAppAlert(emisor.tenant_id, emisor.ruc, formattedMessage, 'generacion');
+    const resultado = await sendWhatsAppAlert(emisor.tenant_id, emisor.ruc, formattedMessage, 'prueba');
     if (!resultado.sent) {
       return NextResponse.json(
         { message: resultado.detalle },

@@ -101,6 +101,58 @@ export async function buscarChat(emisorId: string, digitos: string): Promise<str
   return res?.numberExists ? res.chatId || `${digitos}@c.us` : null;
 }
 
+/** Grupo o canal al que el número vinculado puede enviar avisos. */
+export type ChatDestino = { id: string; nombre: string };
+
+const textoId = (valor: unknown): string | null => {
+  if (typeof valor === 'string') return valor;
+  const serializado = (valor as { _serialized?: unknown } | null)?._serialized;
+  return typeof serializado === 'string' ? serializado : null;
+};
+const nombreChat = (valor: unknown) => (typeof valor === 'string' ? valor.trim() : '').slice(0, 150);
+const porNombre = (a: ChatDestino, b: ChatDestino) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+
+/**
+ * Grupos donde `miNumero` (solo dígitos) puede escribir. Cada motor de WAHA responde con otra forma:
+ * GOWS usa JID/Name/IsAnnounce/Participants y NOWEB o WEBJS usan id/subject/announce/participants.
+ * Se omiten las comunidades y los grupos de solo administradores donde no consta como administrador.
+ */
+export async function listarGrupos(emisorId: string, miNumero: string): Promise<ChatDestino[]> {
+  const res = await (await pedir('GET', `/api/${encodeURIComponent(nombreSesion(emisorId))}/groups`, undefined, 30_000)).json();
+  const grupos: any[] = Array.isArray(res) ? res : res && typeof res === 'object' ? Object.values(res) : [];
+  const esMio = (p: any) => [p?.PhoneNumber, p?.JID, p?.id, p?.phoneNumber]
+    .map(textoId).some((id) => id?.match(/^\d+/)?.[0] === miNumero);
+  const lista: ChatDestino[] = [];
+  for (const g of grupos) {
+    const id = textoId(g?.JID ?? g?.id);
+    if (!id?.endsWith('@g.us') || g?.IsParent || g?.isCommunity) continue;
+    if (g?.IsAnnounce ?? g?.announce) {
+      const yo = (g?.Participants ?? g?.participants ?? []).find(esMio);
+      const admin = yo && (yo.IsAdmin || yo.IsSuperAdmin || yo.isAdmin || yo.isSuperAdmin || ['admin', 'superadmin'].includes(yo.admin));
+      if (!admin) continue;
+    }
+    lista.push({ id, nombre: nombreChat(g?.Name ?? g?.name ?? g?.subject) || 'Grupo sin nombre' });
+  }
+  return lista.sort(porNombre);
+}
+
+/** Canales donde el número vinculado es propietario o administrador: solo ellos pueden publicar. */
+export async function listarCanales(emisorId: string): Promise<ChatDestino[]> {
+  let res: unknown;
+  try {
+    res = await (await pedir('GET', `/api/${encodeURIComponent(nombreSesion(emisorId))}/channels`, undefined, 20_000)).json();
+  } catch (error) {
+    // Un motor sin canales no debe impedir elegir un grupo; si WAHA no responde, sí se informa.
+    if (error instanceof WahaError && error.status !== null) return [];
+    throw error;
+  }
+  const canales: any[] = Array.isArray(res) ? res : [];
+  return canales
+    .filter((c) => ['OWNER', 'ADMIN'].includes(String(c?.role).toUpperCase()) && textoId(c?.id)?.endsWith('@newsletter'))
+    .map((c) => ({ id: textoId(c.id)!, nombre: nombreChat(c.name) || 'Canal sin nombre' }))
+    .sort(porNombre);
+}
+
 export async function enviarTexto(emisorId: string, chatId: string, text: string): Promise<void> {
   await pedir('POST', '/api/sendText', { session: nombreSesion(emisorId), chatId, text }, 20_000);
 }

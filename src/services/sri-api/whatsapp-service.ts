@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { CupoAtiAgotado, liberarNotificacionAti, reservarConsumoAti } from "@/services/billing/consumos-ati";
+import { avisosActivos, avisosDelPlan, planQueIncluye, type AvisoWhatsApp } from "@/lib/avisos-whatsapp";
+import { getPlanCodigoForTenant } from "./membership";
 import { db } from './db';
-import { borrarSesion, buscarChat, crearSesion, enviarTexto, iniciarSesion, leerSesion, wahaConfigurado, WahaError } from './waha';
+import { borrarSesion, buscarChat, crearSesion, enviarTexto, iniciarSesion, leerSesion, listarCanales, listarGrupos, wahaConfigurado, WahaError, type ChatDestino } from './waha';
 
-export type NotificationType = 'documentos' | 'generacion';
+/** Tipo de aviso, o `prueba` para el mensaje de prueba (no depende de los avisos elegidos). */
+export type TipoEnvio = AvisoWhatsApp | 'prueba';
 
 export type WhatsAppResultado =
   | { sent: true }
-  | { sent: false; motivo: 'sin-vincular' | 'canal-apagado' | 'preferencia' | 'cupo' | 'servicio'; detalle: string };
+  | { sent: false; motivo: 'sin-vincular' | 'canal-apagado' | 'plan' | 'preferencia' | 'cupo' | 'servicio'; detalle: string };
 
 export type EstadoWhatsApp = {
   estado: 'DESCONECTADO' | 'VINCULANDO' | 'CONECTADO';
@@ -90,6 +93,37 @@ export async function vincularWhatsApp(emisorId: string): Promise<EstadoWhatsApp
 
 export class DestinoInvalido extends Error {}
 
+/** `propio`: el chat del número vinculado. Los demás se deducen del valor guardado en whatsapp_destino. */
+export type TipoDestino = 'propio' | 'numero' | 'grupo' | 'canal';
+
+export function tipoDestino(destino: string | null | undefined): TipoDestino {
+  if (!destino) return 'propio';
+  if (destino.endsWith('@g.us')) return 'grupo';
+  if (destino.endsWith('@newsletter')) return 'canal';
+  return 'numero';
+}
+
+/** Chat de WAHA al que se envía: los números se guardan como +593…; grupos y canales, con su id completo. */
+export const chatIdDestino = (destino: string) => (destino.includes('@') ? destino : `${destino.replace('+', '')}@c.us`);
+
+export type DestinoGuardado = { destino: string | null; nombre: string | null; tipo: TipoDestino };
+
+/** Sesión conectada y lista para consultar o enviar; si no, explica qué falta. */
+async function sesionConectada(emisorId: string) {
+  const sesion = await sincronizarWhatsApp(emisorId);
+  if (sesion.estado !== 'CONECTADO') throw new DestinoInvalido('Vincula primero el WhatsApp de la empresa.');
+  if (!sesion.chatId) throw new WahaError('La sesión se está reconectando.', null);
+  return { ...sesion, chatId: sesion.chatId };
+}
+
+/** Grupos y canales del número vinculado donde puede publicar los avisos. */
+export async function listarDestinos(emisorId: string): Promise<{ grupos: ChatDestino[]; canales: ChatDestino[] }> {
+  const sesion = await sesionConectada(emisorId);
+  const miNumero = sesion.chatId.match(/^\d+/)?.[0] ?? '';
+  const [grupos, canales] = await Promise.all([listarGrupos(emisorId, miNumero), listarCanales(emisorId)]);
+  return { grupos, canales };
+}
+
 /** Deja el número en formato internacional sin `+`. Sin código de país se asume Ecuador. */
 export function normalizarDestino(valor: string): string | null {
   const limpio = valor.replace(/[\s().-]/g, '');
@@ -106,22 +140,47 @@ export function normalizarDestino(valor: string): string | null {
   return /^[1-9]\d{7,14}$/.test(digitos) ? digitos : null;
 }
 
+/** Guarda el destino solo si la empresa sigue vinculada: pudo desvincularse mientras se comprobaba. */
+async function escribirDestino(emisorId: string, destino: string, nombre: string | null): Promise<DestinoGuardado> {
+  const { rowCount } = await db.query(
+    `UPDATE emisores SET whatsapp_destino = $1, whatsapp_destino_nombre = $2, updated_at = NOW()
+     WHERE id = $3 AND whatsapp_estado = 'CONECTADO'`,
+    [destino, nombre, emisorId]
+  );
+  if (!rowCount) throw new DestinoInvalido('Vincula primero el WhatsApp de la empresa.');
+  return { destino, nombre, tipo: tipoDestino(destino) };
+}
+
 /**
- * Guarda el número que recibe los avisos, tras comprobar que tiene WhatsApp. Vacío vuelve al chat propio.
+ * Guarda quién recibe los avisos. Acepta un número (texto), o `{ tipo: 'grupo' | 'canal', id }` de la lista
+ * del número vinculado. Vacío o null vuelve al chat propio.
  * Lanza DestinoInvalido si el usuario debe corregir algo y WahaError si no se pudo comprobar.
  */
-export async function guardarDestino(emisorId: string, valor: unknown): Promise<string | null> {
+export async function guardarDestino(emisorId: string, valor: unknown): Promise<DestinoGuardado> {
   if (valor === null || (typeof valor === 'string' && !valor.trim())) {
-    await db.query('UPDATE emisores SET whatsapp_destino = NULL, updated_at = NOW() WHERE id = $1', [emisorId]);
-    return null;
+    await db.query('UPDATE emisores SET whatsapp_destino = NULL, whatsapp_destino_nombre = NULL, updated_at = NOW() WHERE id = $1', [emisorId]);
+    return { destino: null, nombre: null, tipo: 'propio' };
+  }
+  if (valor && typeof valor === 'object') {
+    const { tipo, id } = valor as { tipo?: unknown; id?: unknown };
+    if ((tipo !== 'grupo' && tipo !== 'canal') || typeof id !== 'string' || tipoDestino(id) !== tipo) {
+      throw new DestinoInvalido('Elige un grupo o canal de la lista.');
+    }
+    const { grupos, canales } = await listarDestinos(emisorId);
+    // Solo se admite lo que el número vinculado puede publicar ahora mismo.
+    const elegido = (tipo === 'grupo' ? grupos : canales).find((chat) => chat.id === id);
+    if (!elegido) {
+      throw new DestinoInvalido(tipo === 'grupo'
+        ? 'El número vinculado ya no está en ese grupo o no puede escribir en él. Actualiza la lista y elige otro.'
+        : 'El número vinculado no administra ese canal. Actualiza la lista y elige otro.');
+    }
+    return escribirDestino(emisorId, elegido.id, elegido.nombre);
   }
   const digitos = typeof valor === 'string' ? normalizarDestino(valor) : null;
   if (!digitos) {
     throw new DestinoInvalido('Revisa el número: usa 09XXXXXXXX o, si es de otro país, + y el código del país.');
   }
-  const sesion = await sincronizarWhatsApp(emisorId);
-  if (sesion.estado !== 'CONECTADO') throw new DestinoInvalido('Vincula primero el WhatsApp de la empresa.');
-  if (!sesion.chatId) throw new WahaError('La sesión se está reconectando.', null);
+  const sesion = await sesionConectada(emisorId);
 
   const chat = await buscarChat(emisorId, digitos);
   if (!chat) throw new DestinoInvalido('Ese número no tiene WhatsApp. Revísalo o usa otro.');
@@ -130,20 +189,15 @@ export async function guardarDestino(emisorId: string, valor: unknown): Promise<
   if (destino === sesion.numero) {
     throw new DestinoInvalido('Ese es el número vinculado. Usa otro o deja los avisos en tu propio chat.');
   }
-  // Si se desvinculó mientras se comprobaba, no debe quedar un destino guardado.
-  const { rowCount } = await db.query(
-    `UPDATE emisores SET whatsapp_destino = $1, updated_at = NOW() WHERE id = $2 AND whatsapp_estado = 'CONECTADO'`,
-    [destino, emisorId]
-  );
-  if (!rowCount) throw new DestinoInvalido('Vincula primero el WhatsApp de la empresa.');
-  return destino;
+  return escribirDestino(emisorId, destino, null);
 }
 
 /** Lanza si WAHA no confirma el cierre: no se debe decir "desvinculado" con el celular aún conectado. */
 export async function desvincularWhatsApp(emisorId: string): Promise<void> {
   if (wahaConfigurado()) await borrarSesion(emisorId);
   await db.query(
-    `UPDATE emisores SET whatsapp_numero = NULL, whatsapp_destino = NULL, whatsapp_estado = 'DESCONECTADO', updated_at = NOW() WHERE id = $1`,
+    `UPDATE emisores SET whatsapp_numero = NULL, whatsapp_destino = NULL, whatsapp_destino_nombre = NULL,
+            whatsapp_estado = 'DESCONECTADO', updated_at = NOW() WHERE id = $1`,
     [emisorId]
   );
 }
@@ -152,7 +206,7 @@ export async function sendWhatsAppAlert(
   tenantId: string,
   userRuc: string,
   message: string,
-  type: NotificationType,
+  type: TipoEnvio,
 ): Promise<WhatsAppResultado> {
   const fallo = (motivo: Extract<WhatsAppResultado, { sent: false }>['motivo'], detalle: string): WhatsAppResultado =>
     ({ sent: false, motivo, detalle });
@@ -160,8 +214,8 @@ export async function sendWhatsAppAlert(
 
   try {
     const emisor = await db.queryOne<any>(
-      `SELECT id, whatsapp_numero, whatsapp_estado, whatsapp_destino, notif_generacion,
-              whatsapp_notif_documentos, whatsapp_notif_generacion
+      `SELECT id, whatsapp_numero, whatsapp_estado, whatsapp_destino, whatsapp_destino_nombre, notif_generacion,
+              whatsapp_notif_documentos, whatsapp_notif_generacion, whatsapp_avisos, whatsapp_limite_diario
        FROM emisores WHERE ruc = $1 AND tenant_id = $2 AND activo = true`,
       [userRuc, tenantId]
     );
@@ -175,9 +229,15 @@ export async function sendWhatsAppAlert(
     if (!emisor.notif_generacion && emisor.whatsapp_estado !== 'VINCULANDO') {
       return fallo('canal-apagado', 'Las notificaciones por WhatsApp están apagadas. Actívalas en Configuración → Notificaciones.');
     }
-    const permitido = type === 'documentos' ? emisor.whatsapp_notif_documentos : emisor.whatsapp_notif_generacion;
-    if (!(permitido ?? true)) {
-      return fallo('preferencia', 'Este tipo de aviso está desactivado en tus preferencias de WhatsApp.');
+    if (type !== 'prueba') {
+      const planCodigo = await getPlanCodigoForTenant(tenantId);
+      if (!avisosDelPlan(planCodigo).includes(type)) {
+        const mejora = planQueIncluye(type);
+        return fallo('plan', mejora ? `Este aviso está disponible desde ${mejora}.` : 'Tu plan no incluye este aviso.');
+      }
+      if (!avisosActivos(emisor, planCodigo).includes(type)) {
+        return fallo('preferencia', 'Este tipo de aviso está desactivado en tus preferencias de WhatsApp.');
+      }
     }
 
     // Se consulta la sesión real antes de gastar cupo: pudo cerrarse desde el celular.
@@ -186,10 +246,15 @@ export async function sendWhatsAppAlert(
     if (!sesion.chatId) return fallo('servicio', 'WhatsApp se está reconectando. Inténtalo en un momento.');
 
     const destino: string = emisor.whatsapp_destino || sesion.numero;
-    const chatId = emisor.whatsapp_destino ? `${emisor.whatsapp_destino.replace('+', '')}@c.us` : sesion.chatId;
+    const chatId = emisor.whatsapp_destino ? chatIdDestino(emisor.whatsapp_destino) : sesion.chatId;
+    const tipo = tipoDestino(emisor.whatsapp_destino);
+    const etiqueta = emisor.whatsapp_destino_nombre ? `${tipo} «${emisor.whatsapp_destino_nombre}»` : destino;
 
     const clave = randomUUID();
-    const cuentaId = await reservarConsumoAti(tenantId, "whatsapp", clave);
+    const cuentaId = await reservarConsumoAti(tenantId, "whatsapp", clave, undefined, {
+      emisorId: emisor.id,
+      limite: emisor.whatsapp_limite_diario ?? null,
+    });
     if (cuentaId) reserva = { cuentaId, clave };
 
     await enviarTexto(emisor.id, chatId, message);
@@ -201,8 +266,8 @@ export async function sendWhatsAppAlert(
       [
         userRuc,
         tenantId,
-        `Notificación automática enviada a ${destino}`,
-        JSON.stringify({ recipient: destino, type }),
+        `Notificación automática enviada a ${etiqueta}`,
+        JSON.stringify({ recipient: destino, recipientType: tipo, recipientName: emisor.whatsapp_destino_nombre ?? null, type, aviso: type }),
       ]
     ).catch((error) => console.error('[WhatsApp Service] No se pudo auditar el envío:', error));
 
@@ -234,7 +299,7 @@ export async function avisarDescargaSri(jobId: string | number, exito: boolean):
       exito
         ? `*Descarga del SRI completada*\nTus comprobantes${periodo} ya están en Documentos.`
         : `*No se completó la descarga del SRI*\nHubo un problema con los comprobantes${periodo}. Revisa Documentos para reintentar.`,
-      'documentos'
+      'descargas'
     );
   } catch (error) {
     console.error(`[WhatsApp Service] No se pudo avisar la descarga ${jobId}:`, error);

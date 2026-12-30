@@ -21,7 +21,7 @@ export interface EmailPlantilla {
 
 export type EmailVars = Record<string, string | number | null | undefined>;
 
-const DEFAULT_APP_NAME = "OFSERCONT IA";
+const DEFAULT_APP_NAME = "EXA ATI";
 
 /** Sustituye {{clave}} en plantillas. Claves faltantes → cadena vacía. */
 export function renderTemplate(template: string, vars: EmailVars): string {

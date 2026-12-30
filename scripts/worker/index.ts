@@ -187,7 +187,7 @@ async function processJob(pool: any, job: any): Promise<void> {
         job.tenant_id,
         job.ruc,
         `🤖 *Sincronización SRI Completada*\nSe han descargado correctamente tus comprobantes del SRI para el período ${job.mes || '-'}/${job.anio || '-'}.`,
-        'documentos'
+        'descargas'
       );
     }
 
@@ -209,7 +209,7 @@ async function processJob(pool: any, job: any): Promise<void> {
           job.tenant_id,
           job.ruc,
           `⚠️ *Error en Sincronización SRI*\nOcurrió un problema al descargar los comprobantes del período ${job.mes || '-'}/${job.anio || '-'}. Revisa la plataforma para más detalles.`,
-          'documentos'
+          'descargas'
         );
       }
     }

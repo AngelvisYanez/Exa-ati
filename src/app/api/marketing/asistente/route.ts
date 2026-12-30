@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: 'Escribe una consulta de hasta 1000 caracteres.' }, { status: 400 });
 
   const message = parsed.data.message;
-  const oferta = PLANES_ATI.map((plan) => `${plan.nombre}: ${precioUsd(plan.mensualCentavos)} al mes o ${precioUsd(plan.anualCentavos)} al año, más IVA. ${plan.documentos} documentos emitidos y ${plan.whatsapp} notificaciones WhatsApp al mes.`).join(" ");
+  const oferta = PLANES_ATI.map((plan) => `${plan.nombre}: ${precioUsd(plan.mensualCentavos)} al mes o ${precioUsd(plan.anualCentavos)} al año, más IVA. ${plan.documentos} documentos emitidos y ${plan.whatsapp} notificaciones WhatsApp al mes (hasta ${plan.whatsappDiario} al día).`).join(" ");
   if (/\b(precio|precios|plan|planes|cuesta|cu[aá]nto|mensual|anual)\b/i.test(message)) {
     return NextResponse.json({ text: oferta, href: '/precios' });
   }

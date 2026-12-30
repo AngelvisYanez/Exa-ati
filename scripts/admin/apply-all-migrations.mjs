@@ -61,6 +61,8 @@ export const PG_FILES = [
   '029_pago_en_revision.sql',
   '030_comprobantes_origen.sql',
   '031_whatsapp_destino.sql',
+  '033_whatsapp_destino_grupos.sql',
+  '034_whatsapp_avisos.sql',
 ];
 
 export const MYSQL_FILES = [
@@ -86,6 +88,8 @@ export const MYSQL_FILES = [
   '030_comprobantes_origen_mysql.sql',
   '031_whatsapp_destino_mysql.sql',
   '032_claude_agent_mysql.sql',
+  '033_whatsapp_destino_grupos_mysql.sql',
+  '034_whatsapp_avisos_mysql.sql',
 ];
 
 export const EXPECTED_TABLES_PG = [
@@ -164,7 +168,9 @@ export const EXPECTED_TABLES_MYSQL = [
 /** Columnas críticas post-018/019/030/031 (tabla → columnas). */
 export const EXPECTED_COLUMNS = [
   { table: 'tenant_settings', columns: ['scraping_use_proxy', 'sri_connector_key_prefix', 'sri_connector_key_hash'] },
-  { table: 'emisores', columns: ['notif_email', 'whatsapp_notif_documentos', 'password_certificado', 'whatsapp_destino'] },
+  { table: 'emisores', columns: ['notif_email', 'whatsapp_notif_documentos', 'password_certificado', 'whatsapp_destino', 'whatsapp_destino_nombre', 'whatsapp_avisos', 'whatsapp_limite_diario'] },
+  // Los cupos de planes ATI solo existen en PostgreSQL.
+  { table: 'cuenta_consumos_ati', columns: ['dia', 'emisor_id'], pgOnly: true },
   { table: 'comprobantes', columns: ['origen'] },
 ];
 
@@ -400,7 +406,7 @@ async function migrateMysql() {
     }
 
     console.log('\n  📋 Columnas clave:');
-    for (const { table, columns } of EXPECTED_COLUMNS) {
+    for (const { table, columns } of EXPECTED_COLUMNS.filter((c) => !c.pgOnly)) {
       const [cols] = await conn.query(
         `SELECT column_name AS name FROM information_schema.columns
          WHERE table_schema = ? AND table_name = ? AND column_name IN (?)`,

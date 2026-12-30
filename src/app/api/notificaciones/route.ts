@@ -6,6 +6,7 @@ import {
   syncAndListNotifications,
 } from '@/services/sri-api/notifications-engine';
 import { getEmisorActivo, getUserRuc } from '@/services/sri-api/user-resolver';
+import { getPlanCodigoForTenant } from '@/services/sri-api/membership';
 
 export async function GET(req: Request) {
   try {
@@ -20,10 +21,12 @@ export async function GET(req: Request) {
 
     const emisor = activo && await db.queryOne<any>(
       `SELECT cert_valido_hasta, certificado_valido_hasta, whatsapp_estado,
-              notif_documentos, notif_generacion, notif_email
+              notif_documentos, notif_generacion, notif_email,
+              whatsapp_avisos, whatsapp_notif_documentos, whatsapp_notif_generacion
        FROM emisores WHERE id = ?`,
       [activo.id]
     );
+    if (emisor) emisor.plan_codigo = await getPlanCodigoForTenant(tenantId);
 
     const { notifications, channelsActive } = await syncAndListNotifications(
       userRuc,

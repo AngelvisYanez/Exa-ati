@@ -890,8 +890,8 @@ export function facturaRideDeMuestra(): RideData {
   return {
     emisor: {
       ruc: '1790000000001',
-      razonSocial: 'OFSERCONT CIA. LTDA.',
-      nombreComercial: 'OFSERCONT',
+      razonSocial: 'EMPRESA DEMO S.A.',
+      nombreComercial: 'EMPRESA DEMO',
       direccion: 'Av. Amazonas N34-120 y Republica, Quito',
       dirEstablecimiento: 'Av. Republica E7-45 y Amazonas',
       obligadoContabilidad: 'SI',

@@ -94,7 +94,7 @@ export function buildChatSystemPrompt(context: {
     })),
   };
 
-  return `Eres el Asistente Tributario IA de OFSERCONT para contribuyentes ecuatorianos.
+  return `Eres el Asistente Tributario IA de EXA ATI para contribuyentes ecuatorianos.
 
 REGLAS:
 - Responde SIEMPRE en español ecuatoriano, claro y profesional.

@@ -36,7 +36,7 @@ export default function DashboardTour({ user, hasModule, canManage, activeRuc, s
       title: "Lo que incluye tu plan",
       icon: BookOpen,
       description: `Puedes emitir hasta ${ati.documentos} documentos al mes.`,
-      detail: ati.whatsapp ? `Incluye ${ati.whatsapp} notificaciones por WhatsApp al mes.` : "El plan no incluye notificaciones por WhatsApp.",
+      detail: ati.whatsapp ? `Incluye ${ati.whatsapp} notificaciones por WhatsApp al mes, hasta ${ati.whatsappDiario} al día.` : "El plan no incluye notificaciones por WhatsApp.",
     }] : []),
     ...links.slice(0, 3).map((link) => ({
       title: link.label, icon: link.icon, description: link.guide,

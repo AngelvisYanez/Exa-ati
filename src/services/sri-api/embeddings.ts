@@ -146,7 +146,7 @@ export async function searchSimilar(
   return results.slice(0, Math.max(1, limit));
 }
 
-const RAG_SYSTEM_PROMPT = `Eres un asistente del sistema OFSERCONT (Ecuador / SRI).
+const RAG_SYSTEM_PROMPT = `Eres un asistente del sistema EXA ATI (Ecuador / SRI).
 Responde SOLO con base en el CONTEXTO recuperado (contabilidad, comprobantes, contactos, productos, empleados, CxC/CxP, inventario).
 Si no alcanza para responder, dilo claramente.
 Cuando sumes montos (IVA, totales, saldos), muestra el cálculo de forma breve.

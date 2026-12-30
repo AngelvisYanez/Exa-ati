@@ -23,6 +23,26 @@ const estadoConfig: Record<string, { label: string; color: string; bg: string }>
   CONECTADO: { label: "Conectado", color: "text-success", bg: "bg-success-pale" },
 };
 
+type TipoDestino = "propio" | "numero" | "grupo" | "canal";
+type ChatDestino = { id: string; nombre: string };
+type AvisoInfo = { codigo: string; nombre: string; detalle: string; incluido: boolean; activo: boolean; disponibleEn: string | null };
+type UsoWhatsapp = { empresaHoy: number; cuentaHoy: number; cuentaMes: number };
+type RespuestaAvisos = {
+  avisos?: AvisoInfo[];
+  limiteDiario?: number | null;
+  topeDiario?: number;
+  cupoMensual?: number | null;
+  uso?: UsoWhatsapp | null;
+};
+type RespuestaDestino = { whatsappDestino?: string | null; whatsappDestinoNombre?: string | null; whatsappDestinoTipo?: TipoDestino };
+
+const opcionesDestino: { tipo: TipoDestino; label: string }[] = [
+  { tipo: "propio", label: "Mi chat" },
+  { tipo: "numero", label: "Otro número" },
+  { tipo: "grupo", label: "Grupo" },
+  { tipo: "canal", label: "Canal" },
+];
+
 function getWaTime() {
   const d = new Date();
   return `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
@@ -52,14 +72,52 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
   const [destinoGuardado, setDestinoGuardado] = useState("");
   const [destinoError, setDestinoError] = useState<string | null>(null);
   const [guardandoDestino, setGuardandoDestino] = useState(false);
+  const [tipoGuardado, setTipoGuardado] = useState<TipoDestino>("propio");
+  const [nombreGuardado, setNombreGuardado] = useState("");
+  const [tipoSel, setTipoSel] = useState<TipoDestino>("propio");
+  const [chatSel, setChatSel] = useState("");
+  const [listas, setListas] = useState<{ grupos: ChatDestino[]; canales: ChatDestino[] } | null>(null);
+  const [cargandoListas, setCargandoListas] = useState(false);
+  const [listasError, setListasError] = useState<string | null>(null);
   const [waEstado, setWaEstado] = useState("DESCONECTADO");
   const [waQr, setWaQr] = useState<string | null>(null);
   const [servicioDisponible, setServicioDisponible] = useState(true);
   const [canalActivo, setCanalActivo] = useState(true);
-  const [notifDocumentos, setNotifDocumentos] = useState(true);
-  const [notifGeneracion, setNotifGeneracion] = useState(true);
+  const [avisos, setAvisos] = useState<AvisoInfo[]>([]);
+  const [guardandoAvisos, setGuardandoAvisos] = useState(false);
+  const [limiteDiario, setLimiteDiario] = useState<number | null>(null);
+  const [limiteTexto, setLimiteTexto] = useState("");
+  const [limiteError, setLimiteError] = useState<string | null>(null);
+  const [guardandoLimite, setGuardandoLimite] = useState(false);
+  const [topeDiario, setTopeDiario] = useState(0);
+  const [cupoMensual, setCupoMensual] = useState<number | null>(null);
+  const [uso, setUso] = useState<UsoWhatsapp | null>(null);
   const [loadingWa, setLoadingWa] = useState(true);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  /** Avisos disponibles según el plan, límite diario y uso. */
+  const aplicarAvisos = (res: RespuestaAvisos) => {
+    setAvisos(res.avisos ?? []);
+    setLimiteDiario(res.limiteDiario ?? null);
+    setLimiteTexto(res.limiteDiario ? String(res.limiteDiario) : "");
+    setLimiteError(null);
+    setTopeDiario(res.topeDiario ?? 0);
+    setCupoMensual(res.cupoMensual ?? null);
+    setUso(res.uso ?? null);
+  };
+
+  /** Refleja el destino guardado (número, grupo o canal) en el formulario. */
+  const aplicarDestino = (res: RespuestaDestino) => {
+    const valor = res.whatsappDestino || "";
+    const tipo = res.whatsappDestinoTipo || (valor ? "numero" : "propio");
+    setDestinoGuardado(valor);
+    setTipoGuardado(tipo);
+    setNombreGuardado(res.whatsappDestinoNombre || "");
+    setTipoSel(tipo);
+    setDestino(tipo === "numero" ? valor : "");
+    setChatSel(tipo === "grupo" || tipo === "canal" ? valor : "");
+    setDestinoError(null);
+  };
 
   useEffect(() => {
     const loadMobileQr = async () => {
@@ -82,10 +140,8 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
         if (res.success) {
           setWaEstado(res.whatsappEstado);
           setWaNumero(res.whatsappNumero || "");
-          setDestino(res.whatsappDestino || "");
-          setDestinoGuardado(res.whatsappDestino || "");
-          setNotifDocumentos(res.notifDocumentos);
-          setNotifGeneracion(res.notifGeneracion);
+          aplicarDestino(res);
+          aplicarAvisos(res);
           setCanalActivo(res.canalActivo);
           setWaQr(res.qr);
           setServicioDisponible(res.servicioDisponible);
@@ -121,8 +177,8 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
           const conectado = res.whatsappEstado === "CONECTADO";
           setWaEstado(res.whatsappEstado);
           setWaNumero(res.whatsappNumero || "");
-          setDestino(res.whatsappDestino || "");
-          setDestinoGuardado(res.whatsappDestino || "");
+          aplicarDestino(res);
+          setListas(null);
           setCanalActivo(res.canalActivo);
           setActionMsg(conectado ? "WhatsApp vinculado correctamente." : "El código QR venció sin escanearse. Genera otro para continuar.");
           onChange?.();
@@ -181,9 +237,8 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
       if (res.success) {
         setWaEstado("DESCONECTADO");
         setWaNumero("");
-        setDestino("");
-        setDestinoGuardado("");
-        setDestinoError(null);
+        aplicarDestino({});
+        setListas(null);
         setWaQr(null);
         setActionMsg("WhatsApp desvinculado.");
         onChange?.();
@@ -199,34 +254,104 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
     }
   };
 
-  const handleUpdatePreferences = async (docVal: boolean, genVal: boolean) => {
-    const prevDoc = notifDocumentos;
-    const prevGen = notifGeneracion;
-    setNotifDocumentos(docVal);
-    setNotifGeneracion(genVal);
+  const cambiarAviso = async (codigo: string, activo: boolean) => {
+    const previos = avisos;
+    const siguientes = avisos.map((a) => (a.codigo === codigo ? { ...a, activo } : a));
+    setAvisos(siguientes);
+    setGuardandoAvisos(true);
     try {
-      await sriClient.updateWhatsappPreferences(docVal, genVal);
-    } catch (err) {
-      setNotifDocumentos(prevDoc);
-      setNotifGeneracion(prevGen);
-      toast.error("Error al guardar preferencias de WhatsApp");
+      await sriClient.updateWhatsappAvisos({ avisos: siguientes.filter((a) => a.incluido && a.activo).map((a) => a.codigo) });
+    } catch (err: unknown) {
+      setAvisos(previos);
+      toast.error(err instanceof Error ? err.message : "No se pudieron guardar los avisos. Inténtalo de nuevo.");
+    } finally {
+      setGuardandoAvisos(false);
     }
   };
 
-  const guardarDestino = async (valor: string) => {
+  const guardarLimite = async (valor: number | null) => {
+    setGuardandoLimite(true);
+    setLimiteError(null);
+    try {
+      const res = await sriClient.updateWhatsappAvisos({ limiteDiario: valor });
+      setLimiteDiario(res.limiteDiario ?? null);
+      setLimiteTexto(res.limiteDiario ? String(res.limiteDiario) : "");
+      toast.success(res.limiteDiario
+        ? `Recibirás hasta ${res.limiteDiario} avisos al día en esta empresa`
+        : `Se usa el tope de tu plan: ${topeDiario} avisos al día`);
+    } catch (err: unknown) {
+      setLimiteError(err instanceof Error ? err.message : "No se pudo guardar el límite. Inténtalo de nuevo.");
+    } finally {
+      setGuardandoLimite(false);
+    }
+  };
+
+  const limiteEfectivo = limiteDiario ?? topeDiario;
+
+  const cargarListas = async () => {
+    setCargandoListas(true);
+    setListasError(null);
+    try {
+      const res = await sriClient.getWhatsappDestinos();
+      setListas({ grupos: res.grupos, canales: res.canales });
+    } catch (err: unknown) {
+      setListasError(err instanceof Error ? err.message : "No se pudo leer la lista. Inténtalo de nuevo.");
+    } finally {
+      setCargandoListas(false);
+    }
+  };
+
+  // Los grupos y canales se leen del número vinculado solo cuando se van a elegir.
+  useEffect(() => {
+    if (waEstado === "CONECTADO" && (tipoSel === "grupo" || tipoSel === "canal") && !listas && !cargandoListas && !listasError) {
+      cargarListas();
+    }
+    // cargarListas solo depende del estado que ya vigila este efecto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waEstado, tipoSel, listas, cargandoListas, listasError]);
+
+  const guardarDestino = async (valor: string | { tipo: "grupo" | "canal"; id: string }) => {
     setGuardandoDestino(true);
     setDestinoError(null);
     try {
       const res = await sriClient.updateWhatsappDestino(valor);
-      setDestino(res.destino || "");
-      setDestinoGuardado(res.destino || "");
-      toast.success(res.destino ? `Los avisos llegarán al ${res.destino}` : "Los avisos llegarán a tu propio chat");
+      aplicarDestino({ whatsappDestino: res.destino, whatsappDestinoNombre: res.destinoNombre, whatsappDestinoTipo: res.destinoTipo });
+      toast.success(
+        res.destinoTipo === "grupo" ? `Los avisos se publicarán en el grupo «${res.destinoNombre}»`
+          : res.destinoTipo === "canal" ? `Los avisos se publicarán en el canal «${res.destinoNombre}»`
+            : res.destino ? `Los avisos llegarán al ${res.destino}` : "Los avisos llegarán a tu propio chat"
+      );
     } catch (err: unknown) {
-      setDestinoError(err instanceof Error ? err.message : "No se pudo guardar el número. Inténtalo de nuevo.");
+      setDestinoError(err instanceof Error ? err.message : "No se pudo guardar el destino. Inténtalo de nuevo.");
     } finally {
       setGuardandoDestino(false);
     }
   };
+
+  const guardarSeleccion = () => {
+    if (tipoSel === "propio") return guardarDestino("");
+    if (tipoSel === "numero") return guardarDestino(destino);
+    if (!chatSel) {
+      setDestinoError(tipoSel === "grupo" ? "Elige un grupo de la lista." : "Elige un canal de la lista.");
+      return;
+    }
+    return guardarDestino({ tipo: tipoSel, id: chatSel });
+  };
+
+  const sinCambios = tipoSel === tipoGuardado && (
+    tipoSel === "propio" ||
+    (tipoSel === "numero" ? destino.trim() === destinoGuardado : chatSel === destinoGuardado)
+  );
+  const chatsDisponibles = tipoSel === "grupo" ? listas?.grupos ?? [] : tipoSel === "canal" ? listas?.canales ?? [] : [];
+  // El destino guardado pudo dejar de estar disponible: se muestra para que se entienda qué está activo.
+  const chatsOpciones = tipoSel === tipoGuardado && destinoGuardado && !chatsDisponibles.some((c) => c.id === destinoGuardado)
+    ? [{ id: destinoGuardado, nombre: `${nombreGuardado || destinoGuardado} (ya no disponible)` }, ...chatsDisponibles]
+    : chatsDisponibles;
+  const resumenDestino =
+    tipoGuardado === "grupo" ? `Los avisos se publican en el grupo «${nombreGuardado}».`
+      : tipoGuardado === "canal" ? `Los avisos se publican en el canal «${nombreGuardado}».`
+        : tipoGuardado === "numero" ? `Los avisos salen del número vinculado y llegan al ${destinoGuardado}.`
+          : "Ahora llegan a tu propio chat, que normalmente no suena. Elige otro número, un grupo o un canal para que suenen.";
 
   const handleSendTestNotification = async () => {
     try {
@@ -385,7 +510,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                 {permitido && waEstado === "DESCONECTADO" && (
                   <div className="flex flex-col items-start gap-3">
                     <p className="text-sm text-brand-gray-600">
-                      Vincula el WhatsApp de esta empresa con un código QR, igual que en WhatsApp Web. Después podrás elegir qué número recibe los avisos.
+                      Vincula el WhatsApp de esta empresa con un código QR, igual que en WhatsApp Web. Después podrás elegir si los avisos llegan a otro número, a un grupo o a un canal.
                     </p>
                     <button
                       type="button"
@@ -447,77 +572,223 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        guardarDestino(destino);
+                        guardarSeleccion();
                       }}
-                      className="flex flex-col gap-2 border-t border-brand-gray-100 pt-3"
+                      className="flex flex-col gap-3 border-t border-brand-gray-100 pt-3"
                     >
-                      <label htmlFor="wa-destino" className="text-[11px] font-semibold text-brand-gray-500 uppercase">
-                        Número que recibe los avisos
-                      </label>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          id="wa-destino"
-                          type="tel"
-                          autoComplete="off"
-                          placeholder="09XXXXXXXX"
-                          value={destino}
-                          onChange={(e) => {
-                            setDestino(e.target.value);
-                            setDestinoError(null);
-                          }}
-                          aria-invalid={!!destinoError}
-                          aria-describedby={destinoError ? "wa-destino-error wa-destino-ayuda" : "wa-destino-ayuda"}
-                          className="flex-1 min-w-0 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
-                        />
-                        <button
-                          type="submit"
-                          disabled={guardandoDestino || destino.trim() === destinoGuardado}
-                          className="border border-brand-gray-200 text-brand-gray-700 text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-default"
-                        >
-                          {guardandoDestino ? "Guardando…" : "Guardar número"}
-                        </button>
-                      </div>
+                      <fieldset className="flex flex-col gap-2">
+                        <legend className="text-[11px] font-semibold text-brand-gray-500 uppercase mb-2">
+                          Dónde recibir los avisos
+                        </legend>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {opcionesDestino.map((opcion) => (
+                            <label
+                              key={opcion.tipo}
+                              className={`text-center text-sm font-semibold px-3 py-2 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-red/30 ${
+                                tipoSel === opcion.tipo
+                                  ? "border-brand-red bg-brand-red/5 text-brand-red"
+                                  : "border-brand-gray-200 text-brand-gray-600 hover:bg-brand-gray-50"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="wa-tipo-destino"
+                                value={opcion.tipo}
+                                checked={tipoSel === opcion.tipo}
+                                onChange={() => {
+                                  setTipoSel(opcion.tipo);
+                                  setDestinoError(null);
+                                  if (opcion.tipo === "grupo" || opcion.tipo === "canal") {
+                                    setChatSel(tipoGuardado === opcion.tipo ? destinoGuardado : "");
+                                  }
+                                }}
+                                className="sr-only"
+                              />
+                              {opcion.label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+
+                      {tipoSel === "numero" && (
+                        <div className="flex flex-col gap-1.5">
+                          <label htmlFor="wa-destino" className="text-xs font-semibold text-brand-gray-600">
+                            Número que recibe los avisos
+                          </label>
+                          <input
+                            id="wa-destino"
+                            type="tel"
+                            autoComplete="off"
+                            placeholder="09XXXXXXXX"
+                            value={destino}
+                            onChange={(e) => {
+                              setDestino(e.target.value);
+                              setDestinoError(null);
+                            }}
+                            aria-invalid={!!destinoError}
+                            aria-describedby={destinoError ? "wa-destino-error wa-destino-ayuda" : "wa-destino-ayuda"}
+                            className="min-w-0 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+                          />
+                        </div>
+                      )}
+
+                      {(tipoSel === "grupo" || tipoSel === "canal") && (
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label htmlFor="wa-chat" className="text-xs font-semibold text-brand-gray-600">
+                              {tipoSel === "grupo" ? "Grupo del número vinculado" : "Canal del número vinculado"}
+                            </label>
+                            <button
+                              type="button"
+                              onClick={cargarListas}
+                              disabled={cargandoListas}
+                              className="text-xs font-semibold text-brand-gray-600 hover:underline cursor-pointer disabled:opacity-50"
+                            >
+                              {cargandoListas ? "Actualizando…" : "Actualizar lista"}
+                            </button>
+                          </div>
+                          {listasError ? (
+                            <p role="alert" className="text-xs text-brand-red">{listasError}</p>
+                          ) : !listas && cargandoListas ? (
+                            <p role="status" className="text-xs text-brand-gray-500">
+                              {tipoSel === "grupo" ? "Leyendo los grupos de tu WhatsApp…" : "Leyendo los canales de tu WhatsApp…"}
+                            </p>
+                          ) : listas && chatsOpciones.length === 0 ? (
+                            <p className="text-xs text-brand-gray-500">
+                              {tipoSel === "grupo"
+                                ? "El número vinculado no está en grupos donde pueda escribir. Agrégalo a un grupo (o hazlo administrador si solo escriben los administradores) y actualiza la lista."
+                                : "El número vinculado no administra ningún canal. Crea uno en WhatsApp o pide que lo hagan administrador, y actualiza la lista."}
+                            </p>
+                          ) : listas ? (
+                            <select
+                              id="wa-chat"
+                              value={chatSel}
+                              onChange={(e) => {
+                                setChatSel(e.target.value);
+                                setDestinoError(null);
+                              }}
+                              aria-invalid={!!destinoError}
+                              aria-describedby={destinoError ? "wa-destino-error wa-destino-ayuda" : "wa-destino-ayuda"}
+                              className="min-w-0 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 bg-white focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+                            >
+                              <option value="" disabled>
+                                {tipoSel === "grupo" ? "Elige un grupo" : "Elige un canal"}
+                              </option>
+                              {chatsOpciones.map((chat) => (
+                                <option key={chat.id} value={chat.id}>{chat.nombre}</option>
+                              ))}
+                            </select>
+                          ) : null}
+                        </div>
+                      )}
+
                       {destinoError && (
                         <p id="wa-destino-error" role="alert" className="text-xs text-brand-red">{destinoError}</p>
                       )}
-                      <p id="wa-destino-ayuda" className="text-xs text-brand-gray-500">
-                        {destinoGuardado
-                          ? `Los avisos salen del número vinculado y llegan al ${destinoGuardado}.`
-                          : "Ahora llegan a tu propio chat, que normalmente no suena. Escribe otro número para que suenen."}
-                      </p>
-                      {destinoGuardado && (
+                      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <p id="wa-destino-ayuda" className="text-xs text-brand-gray-500">{resumenDestino}</p>
                         <button
-                          type="button"
-                          onClick={() => guardarDestino("")}
-                          disabled={guardandoDestino}
-                          className="self-start text-xs font-semibold text-brand-gray-600 hover:underline cursor-pointer disabled:opacity-50"
+                          type="submit"
+                          disabled={guardandoDestino || sinCambios}
+                          className="shrink-0 border border-brand-gray-200 text-brand-gray-700 text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-default"
                         >
-                          Usar mi propio chat
+                          {guardandoDestino ? "Guardando…" : "Guardar destino"}
                         </button>
-                      )}
+                      </div>
                     </form>
 
-                    <div className="flex flex-col gap-2 border-t border-brand-gray-100 pt-3">
-                      <p className="text-[11px] font-semibold text-brand-gray-500 uppercase">Qué avisos recibir</p>
-                      <label className="flex items-start gap-2.5 text-sm text-brand-gray-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={notifDocumentos}
-                          onChange={(e) => handleUpdatePreferences(e.target.checked, notifGeneracion)}
-                          className="accent-brand-red mt-0.5"
-                        />
-                        <span>Resultado de las descargas de comprobantes del SRI</span>
-                      </label>
-                      <label className="flex items-start gap-2.5 text-sm text-brand-gray-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={notifGeneracion}
-                          onChange={(e) => handleUpdatePreferences(notifDocumentos, e.target.checked)}
-                          className="accent-brand-red mt-0.5"
-                        />
-                        <span>Alertas de riesgo tributario alto</span>
-                      </label>
-                    </div>
+                    <fieldset className="flex flex-col gap-2.5 border-t border-brand-gray-100 pt-3">
+                      <legend className="text-[11px] font-semibold text-brand-gray-500 uppercase mb-2.5">Qué avisos recibir</legend>
+                      {avisos.map((aviso) => (
+                        <label
+                          key={aviso.codigo}
+                          className={`flex items-start gap-2.5 text-sm ${aviso.incluido ? "text-brand-gray-700 cursor-pointer" : "text-brand-gray-400 cursor-not-allowed"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={aviso.incluido && aviso.activo}
+                            disabled={!aviso.incluido || guardandoAvisos}
+                            onChange={(e) => cambiarAviso(aviso.codigo, e.target.checked)}
+                            aria-describedby={`wa-aviso-${aviso.codigo}`}
+                            className="accent-brand-red mt-0.5 shrink-0"
+                          />
+                          <span className="flex flex-col gap-0.5 min-w-0">
+                            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                              {aviso.nombre}
+                              {!aviso.incluido && (
+                                <span className="text-[10px] font-semibold uppercase bg-brand-gray-100 text-brand-gray-500 px-1.5 py-0.5 rounded">
+                                  {aviso.disponibleEn ? `Con ${aviso.disponibleEn}` : "No incluido"}
+                                </span>
+                              )}
+                            </span>
+                            <span id={`wa-aviso-${aviso.codigo}`} className="text-xs text-brand-gray-500">{aviso.detalle}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+
+                    {topeDiario > 0 && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const n = Number(limiteTexto);
+                          if (!limiteTexto.trim()) return guardarLimite(null);
+                          if (!Number.isInteger(n) || n < 1 || n > topeDiario) {
+                            setLimiteError(`Elige entre 1 y ${topeDiario} avisos al día.`);
+                            return;
+                          }
+                          guardarLimite(n);
+                        }}
+                        className="flex flex-col gap-1.5 border-t border-brand-gray-100 pt-3"
+                      >
+                        <label htmlFor="wa-limite" className="text-[11px] font-semibold text-brand-gray-500 uppercase">
+                          Máximo de avisos al día
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            id="wa-limite"
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={topeDiario}
+                            step={1}
+                            placeholder={`${topeDiario} (tope del plan)`}
+                            value={limiteTexto}
+                            onChange={(e) => {
+                              setLimiteTexto(e.target.value);
+                              setLimiteError(null);
+                            }}
+                            aria-invalid={!!limiteError}
+                            aria-describedby={limiteError ? "wa-limite-error wa-limite-ayuda" : "wa-limite-ayuda"}
+                            className="w-full sm:w-44 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 tabular-nums focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+                          />
+                          <button
+                            type="submit"
+                            disabled={guardandoLimite || limiteTexto.trim() === (limiteDiario ? String(limiteDiario) : "")}
+                            className="border border-brand-gray-200 text-brand-gray-700 text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                          >
+                            {guardandoLimite ? "Guardando…" : "Guardar límite"}
+                          </button>
+                        </div>
+                        {limiteError && (
+                          <p id="wa-limite-error" role="alert" className="text-xs text-brand-red">{limiteError}</p>
+                        )}
+                        <p id="wa-limite-ayuda" className="text-xs text-brand-gray-500">
+                          Tu plan permite hasta {topeDiario} al día{cupoMensual ? ` y ${cupoMensual} al mes` : ""}. Al llegar al límite, los demás avisos del día no salen por WhatsApp, pero siguen en Notificaciones.
+                          {uso && ` Hoy van ${uso.empresaHoy} de ${limiteEfectivo} en esta empresa${cupoMensual ? `; este mes, ${uso.cuentaMes} de ${cupoMensual}` : ""}.`}
+                        </p>
+                        {limiteDiario !== null && (
+                          <button
+                            type="button"
+                            onClick={() => guardarLimite(null)}
+                            disabled={guardandoLimite}
+                            className="self-start text-xs font-semibold text-brand-gray-600 hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            Usar el tope del plan
+                          </button>
+                        )}
+                      </form>
+                    )}
 
                     <div className="flex gap-2 flex-wrap">
                       <button

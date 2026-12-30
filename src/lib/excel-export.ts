@@ -16,7 +16,7 @@ export async function generateExcelReport(options: {
   filename: string;
 }): Promise<void> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "OFSERCONT IA - Sistema Contable SRI";
+  workbook.creator = "EXA ATI - Asistente tributario";
   workbook.created = new Date();
 
   const worksheet = workbook.addWorksheet(options.title.slice(0, 31));

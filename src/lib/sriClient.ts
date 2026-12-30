@@ -498,12 +498,25 @@ export const sriClient = {
     });
   },
 
-  /** Número que recibe los avisos; vacío los devuelve al chat propio. */
-  async updateWhatsappDestino(destino: string) {
+  /** Avisos elegidos (códigos del catálogo) y límite diario propio; null usa el tope del plan. */
+  async updateWhatsappAvisos(cambios: { avisos?: string[]; limiteDiario?: number | null }) {
+    return request('/whatsapp/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(cambios),
+    });
+  },
+
+  /** Destino de los avisos: un número, un grupo o canal de la lista, o vacío para el chat propio. */
+  async updateWhatsappDestino(destino: string | { tipo: 'grupo' | 'canal'; id: string }) {
     return request('/whatsapp/preferences', {
       method: 'PUT',
       body: JSON.stringify({ destino }),
     });
+  },
+
+  /** Grupos y canales del número vinculado donde se pueden publicar los avisos. */
+  async getWhatsappDestinos(): Promise<{ grupos: { id: string; nombre: string }[]; canales: { id: string; nombre: string }[] }> {
+    return request('/whatsapp/destinos');
   },
 
   /** Abre la sesión de WhatsApp de la empresa. El QR llega en getWhatsappStatus. */

@@ -50,7 +50,7 @@ export default function PreciosPlanes({ titulo = true }: { titulo?: boolean }) {
             </div>
             <ul className="mb-5 mt-5 space-y-2 border-y border-brand-gray-200 py-4 text-sm font-bold">
               <li>Hasta {plan.documentos} documentos emitidos al mes</li>
-              <li>{plan.whatsapp ? `${plan.whatsapp} notificaciones por WhatsApp al mes` : "Sin notificaciones por WhatsApp"}</li>
+              <li>{plan.whatsapp ? `${plan.whatsapp} notificaciones por WhatsApp al mes, hasta ${plan.whatsappDiario} al día` : "Sin notificaciones por WhatsApp"}</li>
             </ul>
             <ul className="mb-6 flex-1 space-y-3">
               {funciones.map((funcion) => (

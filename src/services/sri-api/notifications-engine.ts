@@ -3,6 +3,7 @@ import { buildAuditAlerts, fetchTenantComprobantes } from './audit-engine';
 import { calculateTaxSummary } from './tax-calculator';
 import { db } from './db';
 import { sendWhatsAppAlert } from './whatsapp-service';
+import { avisosActivos, type AvisoWhatsApp, type PreferenciasAvisos } from '@/lib/avisos-whatsapp';
 
 export type NotificationChannel = 'App' | 'Email' | 'WhatsApp';
 export type NotificationType = 'vencimiento' | 'presentacion' | 'alerta' | 'recordatorio' | 'sri';
@@ -31,7 +32,31 @@ export type NotificationCandidate = {
   unread: boolean;
   actionLabel?: string;
   actionHref?: string;
+  /** Solo WhatsApp: tipo de aviso, para respetar el plan y lo que eligió la empresa. */
+  aviso?: AvisoWhatsApp;
 };
+
+/** Datos del emisor que usa el motor. `plan_codigo` y las preferencias de avisos filtran los WhatsApp. */
+export type EmisorNotificaciones = PreferenciasAvisos & {
+  certificado_valido_hasta?: string | Date | null;
+  cert_valido_hasta?: string | Date | null;
+  whatsapp_estado?: string | null;
+  notif_documentos?: boolean | number | null;
+  notif_generacion?: boolean | number | null;
+  notif_email?: boolean | number | null;
+  plan_codigo?: string | null;
+};
+
+/** Mes AAAA-MM de una fecha: una clave por mes evita avisar una sola vez en la vida de la empresa. */
+const claveMes = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** Umbral del aviso de firma: uno a 30, 15 y 7 días y otro al vencer. */
+function tramoFirma(dias: number): string {
+  if (dias < 0) return 'vencida';
+  if (dias <= 7) return '7';
+  if (dias <= 15) return '15';
+  return '30';
+}
 
 export type ChannelPrefs = {
   app: boolean;
@@ -137,14 +162,12 @@ export async function buildNotifications(
 export async function buildNotificationCandidates(
   userRuc: string,
   tenantId: string,
-  emisor?: {
-    certificado_valido_hasta?: string | Date | null;
-    cert_valido_hasta?: string | Date | null;
-    whatsapp_estado?: string | null;
-  } | null,
+  emisor?: EmisorNotificaciones | null,
   range?: { fechaDesde?: string; fechaHasta?: string }
 ): Promise<NotificationCandidate[]> {
   const notifications: NotificationCandidate[] = [];
+  // Consultar un período pasado no debe enviar mensajes.
+  const periodoActual = isDateInRange(new Date().toISOString(), range);
   const comprobantes = await fetchTenantComprobantes(tenantId, userRuc, range);
   const summary = calculateTaxSummary(comprobantes, userRuc);
   const periodAt = periodAnchorDate(range);
@@ -174,9 +197,34 @@ export async function buildNotificationCandidates(
     });
   }
 
+  if (periodoActual) {
+    // Sin rango la app trae todo el historial: el aviso usa solo el IVA del mes en curso.
+    const ahora = new Date();
+    const ivaMes = range?.fechaDesde || range?.fechaHasta
+      ? summary.ivaAPagarNeto
+      : calculateTaxSummary(await fetchTenantComprobantes(tenantId, userRuc, {
+        fechaDesde: `${claveMes(ahora)}-01`,
+        fechaHasta: ahora.toISOString().slice(0, 10),
+      }), userRuc).ivaAPagarNeto;
+    if (ivaMes > 0) {
+      notifications.push({
+        dedupeKey: `iva-pendiente-${claveMes(periodAt)}-whatsapp`,
+        type: 'vencimiento',
+        title: 'IVA por declarar',
+        body: `Este mes llevas $${ivaMes.toFixed(2)} de IVA estimado a pagar. Revísalo y preséntalo a tiempo.`,
+        at: periodAt,
+        channel: 'WhatsApp',
+        unread: true,
+        actionLabel: 'Presentar ahora',
+        actionHref: '/declaraciones/presentar',
+        aviso: 'iva',
+      });
+    }
+  }
+
   if (alto.length > 0) {
     // Una alerta por mes: con una clave fija solo se habría avisado una vez en la vida del tenant.
-    const mes = `${periodAt.getFullYear()}-${String(periodAt.getMonth() + 1).padStart(2, '0')}`;
+    const mes = claveMes(periodAt);
     const alerta = {
       type: 'alerta' as const,
       title: `${alto.length} alerta(s) de riesgo alto detectada(s)`,
@@ -187,9 +235,8 @@ export async function buildNotificationCandidates(
       actionHref: '/auditoria',
     };
     notifications.push({ ...alerta, dedupeKey: `auditoria-alerta-${mes}`, channel: 'App' });
-    // Consultar un período pasado no debe enviar mensajes.
-    if (isDateInRange(new Date().toISOString(), range)) {
-      notifications.push({ ...alerta, dedupeKey: `auditoria-alerta-${mes}-whatsapp`, channel: 'WhatsApp' });
+    if (periodoActual) {
+      notifications.push({ ...alerta, dedupeKey: `auditoria-alerta-${mes}-whatsapp`, channel: 'WhatsApp', aviso: 'riesgo' });
     }
   }
 
@@ -223,6 +270,23 @@ export async function buildNotificationCandidates(
       unread: certDaysLeft <= 15,
       actionLabel: 'Ir a configuración',
       actionHref: '/configuracion?tab=general',
+    });
+
+    // Un aviso por tramo y por certificado: renovar la firma vuelve a avisar del nuevo vencimiento.
+    notifications.push({
+      dedupeKey: `cert-expira-whatsapp-${new Date(expiry!).toISOString().slice(0, 10)}-${tramoFirma(certDaysLeft)}`,
+      type: 'sri',
+      title: certDaysLeft < 0 ? 'Firma electrónica vencida' : 'Firma electrónica por vencer',
+      body:
+        certDaysLeft < 0
+          ? `Tu firma venció hace ${Math.abs(certDaysLeft)} días. Renuévala para seguir emitiendo comprobantes.`
+          : `Tu firma vence en ${certDaysLeft} días. Renuévala antes para no dejar de emitir comprobantes.`,
+      at,
+      channel: 'WhatsApp',
+      unread: true,
+      actionLabel: 'Ir a configuración',
+      actionHref: '/configuracion?tab=general',
+      aviso: 'firma',
     });
 
     if (smtpConfigured()) {
@@ -264,7 +328,7 @@ export async function buildNotificationCandidates(
 
   const haceUnaHora = new Date(Date.now() - 3600000).toISOString();
   const autorizadosRecientes = await db.queryAll<any>(
-    `SELECT clave_acceso, secuencial, emisor_razon_social, updated_at
+    `SELECT clave_acceso, secuencial, emisor_razon_social, emisor_ruc, updated_at
      FROM comprobantes
      WHERE estado = 'AUTORIZADO'
        AND updated_at >= ?
@@ -287,6 +351,21 @@ export async function buildNotificationCandidates(
       actionLabel: 'Ver documento',
       actionHref: '/documentos',
     });
+    // Por WhatsApp solo los que emitió la empresa, no los recibidos de proveedores.
+    if (periodoActual && doc.emisor_ruc === userRuc) {
+      notifications.push({
+        dedupeKey: `cron-auth-${doc.clave_acceso}-whatsapp`,
+        type: 'presentacion',
+        title: 'Comprobante autorizado por el SRI',
+        body: `Secuencial ${doc.secuencial}. Ya puedes enviarlo a tu cliente.`,
+        at,
+        channel: 'WhatsApp',
+        unread: false,
+        actionLabel: 'Ver documento',
+        actionHref: '/documentos',
+        aviso: 'autorizados',
+      });
+    }
   }
 
   const timeoutsRecientes = await db.queryAll<any>(
@@ -313,6 +392,53 @@ export async function buildNotificationCandidates(
       actionLabel: 'Ver documento',
       actionHref: '/documentos',
     });
+    if (periodoActual) {
+      notifications.push({
+        dedupeKey: `cron-timeout-${doc.clave_acceso}-whatsapp`,
+        type: 'alerta',
+        title: 'El SRI no respondió a un comprobante',
+        body: `Secuencial ${doc.secuencial}: pasaron 24 horas sin autorización. Revísalo y vuelve a enviarlo.`,
+        at,
+        channel: 'WhatsApp',
+        unread: true,
+        actionLabel: 'Ver documento',
+        actionHref: '/documentos',
+        aviso: 'comprobantes-error',
+      });
+    }
+  }
+
+  const rechazadosRecientes = await db.queryAll<any>(
+    `SELECT clave_acceso, secuencial, estado, updated_at
+     FROM comprobantes
+     WHERE estado IN ('DEVUELTA', 'NO AUTORIZADO', 'NO_AUTORIZADO', 'RECHAZADO')
+       AND updated_at >= ?
+       AND (tenant_id = ? OR emisor_ruc = ?)
+     ORDER BY updated_at DESC
+     LIMIT 3`,
+    [haceUnaHora, tenantId, userRuc]
+  );
+
+  for (const doc of rechazadosRecientes) {
+    const at = doc.updated_at ? new Date(doc.updated_at) : new Date();
+    const rechazo = {
+      type: 'alerta' as const,
+      title: 'Comprobante rechazado por el SRI',
+      body: `Secuencial ${doc.secuencial} · ${String(doc.estado).replace('_', ' ')}. Revisa el motivo, corrígelo y vuelve a enviarlo.`,
+      at,
+      unread: true,
+      actionLabel: 'Ver documento',
+      actionHref: '/documentos',
+    };
+    notifications.push({ ...rechazo, dedupeKey: `rechazo-${doc.clave_acceso}-${doc.estado}`, channel: 'App' });
+    if (periodoActual) {
+      notifications.push({
+        ...rechazo,
+        dedupeKey: `rechazo-${doc.clave_acceso}-${doc.estado}-whatsapp`,
+        channel: 'WhatsApp',
+        aviso: 'comprobantes-error',
+      });
+    }
   }
 
   const scrapingJobs = await db.queryAll<any>(
@@ -488,9 +614,12 @@ async function deliverExternal(
       tenantId,
       userRuc,
       `*${candidate.title}*\n${candidate.body}`,
-      candidate.type === 'alerta' || candidate.type === 'vencimiento' ? 'generacion' : 'documentos'
+      candidate.aviso ?? 'riesgo'
     );
-    if (!resultado.sent && resultado.motivo === 'servicio') fallosRecientes.set(notificationId, Date.now());
+    // Sin servicio o sin cupo no se reintenta en cada carga: se espera antes de volver a probar.
+    if (!resultado.sent && (resultado.motivo === 'servicio' || resultado.motivo === 'cupo')) {
+      fallosRecientes.set(notificationId, Date.now());
+    }
     return resultado.sent;
   }
 
@@ -531,14 +660,7 @@ async function deliverExternal(
 export async function syncAndListNotifications(
   userRuc: string,
   tenantId: string,
-  emisor?: {
-    certificado_valido_hasta?: string | Date | null;
-    cert_valido_hasta?: string | Date | null;
-    whatsapp_estado?: string | null;
-    notif_documentos?: boolean | number | null;
-    notif_generacion?: boolean | number | null;
-    notif_email?: boolean | number | null;
-  } | null,
+  emisor?: EmisorNotificaciones | null,
   range?: { fechaDesde?: string; fechaHasta?: string }
 ): Promise<{ notifications: AppNotification[]; prefs: ChannelPrefs; channelsActive: number }> {
   const prefs: ChannelPrefs = {
@@ -548,11 +670,14 @@ export async function syncAndListNotifications(
   };
 
   const candidates = await buildNotificationCandidates(userRuc, tenantId, emisor, range);
+  // Avisos que el plan incluye y la empresa eligió; sin plan conocido decide el envío.
+  const avisos = emisor?.plan_codigo !== undefined ? avisosActivos(emisor, emisor.plan_codigo) : null;
 
   for (const candidate of candidates) {
     if (candidate.channel === 'App' && !prefs.app) continue;
     if (candidate.channel === 'Email' && !prefs.email) continue;
     if (candidate.channel === 'WhatsApp' && !prefs.whatsapp) continue;
+    if (candidate.channel === 'WhatsApp' && candidate.aviso && avisos && !avisos.includes(candidate.aviso)) continue;
 
     const { id, entregada } = await upsertNotification(tenantId, userRuc, candidate);
     if (!entregada && candidate.channel !== 'App') {

@@ -9,9 +9,9 @@ export const PLAN_UNICO = {
 } as const;
 
 export const PLANES_ATI = [
-  { codigo: "ati-basico", nombre: "ATI Básico", descripcion: "Para empezar a facturar y tener tus compras al día.", mensualCentavos: 990, anualCentavos: 9900, documentos: 30, whatsapp: 0 },
-  { codigo: "ati-negocio", nombre: "ATI Negocio", descripcion: "Para tiendas y negocios que venden y manejan stock.", mensualCentavos: 1590, anualCentavos: 15900, documentos: 100, whatsapp: 100 },
-  { codigo: "ati-total", nombre: "ATI Total", descripcion: "Todo EXA ATI, con inteligencia artificial a tu lado.", mensualCentavos: 2290, anualCentavos: 22900, documentos: 200, whatsapp: 300 },
+  { codigo: "ati-basico", nombre: "ATI Básico", descripcion: "Para empezar a facturar y tener tus compras al día.", mensualCentavos: 990, anualCentavos: 9900, documentos: 30, whatsapp: 0, whatsappDiario: 0 },
+  { codigo: "ati-negocio", nombre: "ATI Negocio", descripcion: "Para tiendas y negocios que venden y manejan stock.", mensualCentavos: 1590, anualCentavos: 15900, documentos: 100, whatsapp: 100, whatsappDiario: 10 },
+  { codigo: "ati-total", nombre: "ATI Total", descripcion: "Todo EXA ATI, con inteligencia artificial a tu lado.", mensualCentavos: 2290, anualCentavos: 22900, documentos: 200, whatsapp: 300, whatsappDiario: 30 },
 ] as const;
 
 export const PLAN_ATI_RECOMENDADO = PLANES_ATI[1];

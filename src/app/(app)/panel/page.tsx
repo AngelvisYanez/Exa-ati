@@ -189,7 +189,7 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
       <DashboardSection title="Cupos del plan" description={plan.name}>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3 rounded-lg bg-brand-gray-50 px-3 py-2"><dt>Emisiones por mes</dt><dd className="font-semibold tabular-nums">{plan.ati.documentos}</dd></div>
-          <div className="flex justify-between gap-3 rounded-lg bg-brand-gray-50 px-3 py-2"><dt>Notificaciones por WhatsApp al mes</dt><dd className="shrink-0 font-semibold tabular-nums">{plan.ati.whatsapp || "Sin cupo"}</dd></div>
+          <div className="flex justify-between gap-3 rounded-lg bg-brand-gray-50 px-3 py-2"><dt>Notificaciones por WhatsApp al mes</dt><dd className="shrink-0 font-semibold tabular-nums">{plan.ati.whatsapp ? `${plan.ati.whatsapp} (${plan.ati.whatsappDiario} al día)` : "Sin cupo"}</dd></div>
         </dl>
       </DashboardSection>
     ),
