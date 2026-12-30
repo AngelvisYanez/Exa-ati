@@ -10,7 +10,7 @@ export default function AutorizacionesPage() {
 
   return (
     <>
-      <title>Autorizaciones - OFSERCONT IA</title>
+      <title>Autorizaciones - EXA ATI</title>
       <Topbar title="Autorizaciones" />
       <main className="ui-page flex-1">
         {hasSriLinked ? (

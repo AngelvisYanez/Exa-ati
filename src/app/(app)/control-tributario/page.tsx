@@ -54,7 +54,7 @@ const sections = [
 export default function ControlTributarioPage() {
   return (
     <>
-      <title>Control Tributario - OFSERCONT IA</title>
+      <title>Control Tributario - EXA ATI</title>
       <Topbar title="Control Tributario" />
       <main className="ui-page flex-1">
         <PageHeader

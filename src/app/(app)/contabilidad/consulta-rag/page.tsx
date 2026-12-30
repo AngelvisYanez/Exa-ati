@@ -292,7 +292,7 @@ export default function ConsultaRAGPage() {
 
   return (
     <>
-      <title>Consulta RAG - OFSERCONT IA</title>
+      <title>Consulta RAG - EXA ATI</title>
       <Topbar title="Consulta Inteligente RAG" />
       <main className="ui-page flex-1">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

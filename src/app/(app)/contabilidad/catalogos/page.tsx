@@ -75,7 +75,7 @@ export default function CatalogosPage() {
 
   return (
     <>
-      <title>Catálogos - OFSERCONT IA</title>
+      <title>Catálogos - EXA ATI</title>
       <Topbar title="Catálogos" backLink={{ href: "/contabilidad", label: "Contabilidad" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

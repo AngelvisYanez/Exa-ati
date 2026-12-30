@@ -98,7 +98,7 @@ export default function NuevoAtsPage() {
 
   return (
     <>
-      <title>Nuevo ATS - OFSERCONT IA</title>
+      <title>Nuevo ATS - EXA ATI</title>
       <Topbar title="Nuevo ATS" backLink={{ href: "/declaraciones/ats", label: "ATS" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Generar ATS</h1>

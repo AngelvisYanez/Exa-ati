@@ -106,7 +106,7 @@ export default function ContactosPage() {
 
   return (
     <>
-      <title>Contactos - OFSERCONT IA</title>
+      <title>Contactos - EXA ATI</title>
       <Topbar title="Contactos" />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

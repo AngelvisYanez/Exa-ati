@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PLANES_ATI, PLAN_UNICO, precioUsd } from "./plan-unico";
 
 /** Constantes SEO / GEO Ecuador para marketing EXA ATI. */
@@ -25,10 +26,43 @@ export const ECUADOR_CITIES = [
   "Portoviejo",
 ] as const;
 
-export const HOME_TITLE = `EXA ATI · Facturación electrónica SRI, punto de venta e inventario desde ${precioUsd(PLANES_ATI[0].mensualCentavos)}`;
-export const HOME_DESCRIPTION = `Facturación electrónica SRI, descarga de facturas, punto de venta, inventario y asistente IA. Tres planes desde ${precioUsd(PLANES_ATI[0].mensualCentavos)} al mes + IVA. Prueba gratis ${PLAN_UNICO.pruebaDias} días.`;
+export const HOME_TITLE = "EXA ATI - Asistente tributario inteligente para no obligados";
+export const HOME_DESCRIPTION = "Asistente tributario para no obligados a llevar contabilidad en Ecuador. Emite facturas electrónicas, consulta tus comprobantes del SRI y organiza tus cobros.";
+
+export function marketingPageMetadata(path: string, title: string, description: string): Metadata {
+  const socialTitle = path === "/" ? title : `${title} | EXA ATI`;
+  const image = {
+    url: "/marketing/hero-bg.jpg",
+    width: 1280,
+    height: 720,
+    alt: "EXA ATI",
+  };
+
+  return {
+    title: path === "/" ? { absolute: title } : title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      locale: "es_EC",
+      siteName: "EXA ATI",
+      url: path,
+      title: socialTitle,
+      description,
+      images: [image],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: socialTitle,
+      description,
+      images: [image],
+    },
+  };
+}
 
 export const HOME_FAQS = [
+  { q: "¿Para quién es EXA ATI?", a: "EXA ATI está pensado para personas naturales y emprendedores no obligados a llevar contabilidad en Ecuador que necesitan facturar y organizar sus comprobantes y cobros." },
+  { q: "¿Qué puedo hacer con el SRI desde EXA ATI?", a: "Puedes emitir facturas electrónicas y consultar y descargar comprobantes de compras y ventas al vincular tu RUC. EXA ATI reúne esa información para que puedas revisar tu actividad tributaria." },
   { q: "¿Cuánto cuesta EXA ATI?", a: PLANES_ATI.map((plan) => `${plan.nombre}: ${precioUsd(plan.mensualCentavos)} al mes o ${precioUsd(plan.anualCentavos)} al año, más IVA.`).join(" ") },
   { q: "¿Qué documentos cuentan para el límite?", a: "ATI Básico incluye 30 documentos emitidos al mes, ATI Negocio incluye 100 y ATI Total incluye 200. Las descargas de compras y ventas no consumen este cupo." },
   { q: "¿Cuántas notificaciones por WhatsApp incluye cada plan?", a: "ATI Negocio incluye 100 al mes y ATI Total, 300. ATI Básico no incluye notificaciones por WhatsApp." },
@@ -44,7 +78,6 @@ export function buildOrganizationJsonLd(siteUrl: string) {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "EXA ATI",
-    alternateName: ["OFSERCONT IA", "exa — Asistente Tributario Inteligente"],
     url: siteUrl,
     logo: `${siteUrl}/exa-ati-on-light.png`,
     description:
@@ -77,6 +110,7 @@ export function buildSoftwareJsonLd(siteUrl: string) {
     inLanguage: "es-EC",
     audience: {
       "@type": "Audience",
+      audienceType: "Personas naturales no obligadas a llevar contabilidad",
       geographicArea: {
         "@type": "Country",
         name: "Ecuador",

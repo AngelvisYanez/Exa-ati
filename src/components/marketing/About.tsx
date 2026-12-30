@@ -57,7 +57,7 @@ export default function About() {
             </Reveal>
             <Reveal delay={0.16}>
               <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-brand-gray-500">
-                OFSERCONT IA une la operación diaria del negocio —emisión,
+                EXA ATI une la operación diaria del negocio —emisión,
                 inventario, punto de venta, cartera— con el cumplimiento
                 tributario ecuatoriano: sync de comprobantes, ATS, control
                 tributario y contabilidad. Un panel, en español, para todo el

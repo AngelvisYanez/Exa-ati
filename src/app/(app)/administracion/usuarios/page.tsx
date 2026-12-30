@@ -108,7 +108,7 @@ export default function AdminUsuariosPage() {
 
   return (
     <>
-      <title>Usuarios - Admin - OFSERCONT IA</title>
+      <title>Usuarios - Admin - EXA ATI</title>
       <Topbar title="Usuarios" backLink={{ href: "/administracion", label: "Admin" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

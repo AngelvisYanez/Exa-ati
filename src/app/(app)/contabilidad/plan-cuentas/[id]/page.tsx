@@ -126,7 +126,7 @@ export default function EditarCuentaPage() {
 
   return (
     <>
-      <title>Editar Cuenta - OFSERCONT IA</title>
+      <title>Editar Cuenta - EXA ATI</title>
       <Topbar title="Editar Cuenta" backLink={{ href: "/contabilidad/plan-cuentas", label: "Plan de Cuentas" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Editar Cuenta Contable</h1>

@@ -169,7 +169,7 @@ function EditarPlanContent() {
 
   return (
     <>
-      <title>Editar plan - Admin - OFSERCONT IA</title>
+      <title>Editar plan - Admin - EXA ATI</title>
       <Topbar title="Editar plan" backLink={{ href: "/administracion/planes", label: "Planes" }} />
       <main className="ui-page flex-1 max-w-3xl">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

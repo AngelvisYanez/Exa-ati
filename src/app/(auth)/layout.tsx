@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Cuenta",
-  description: "Accede o crea tu cuenta en OFSERCONT IA.",
+  description: "Accede o crea tu cuenta en EXA ATI.",
   robots: { index: true, follow: false },
 };
 

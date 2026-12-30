@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Topbar from "@/components/layout/Topbar";
 import WhatsAppMobilePanel from "@/components/panels/WhatsAppMobilePanel";
 import IaConfigPanel from "@/components/panels/IaConfigPanel";
+import { IA_CONFIG_ROLES } from "@/lib/ia-config-access";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ProxyConfigPanel from "@/components/panels/ProxyConfigPanel";
 import { VincularSriForm } from "@/components/configuracion/VincularSriForm";
@@ -49,50 +50,57 @@ import {
 } from "lucide-react";
 import {
   ConfigTabsNav,
-  type ConfigTabId,
   type ConfigTabDef,
+  configTabHref,
 } from "@/components/configuracion/ConfigTabs";
 
-type ConfigTab = ConfigTabId;
+const generalTab: ConfigTabDef = {
+  id: "general",
+  label: "Empresa y SRI",
+  description: "Perfil tributario, firma electrónica y empresas vinculadas.",
+  icon: Building2,
+};
 
 const tabs: ConfigTabDef[] = [
-  {
-    id: "general",
-    label: "General & SRI",
-    icon: <User className="w-4 h-4 shrink-0" />,
-  },
-  {
-    id: "clientes",
-    label: "Clientes / Usuarios",
-    roles: ["ADMIN", "SUPERADMIN"],
-    icon: <Users className="w-4 h-4 shrink-0" />,
-  },
+  generalTab,
   {
     id: "notificaciones",
     label: "Notificaciones",
-    icon: <Bell className="w-4 h-4 shrink-0" />,
+    description: "Elige por dónde llegan los avisos de la empresa activa.",
+    icon: Bell,
   },
   {
     id: "integraciones",
-    label: "Móvil & WhatsApp",
-    icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+    label: "Móvil y WhatsApp",
+    description: "Vincula un dispositivo y consulta el estado del canal de WhatsApp.",
+    icon: MessageSquare,
+  },
+  {
+    id: "clientes",
+    label: "Usuarios y accesos",
+    description: "Administra las cuentas de clientes y los RUC a los que tienen acceso.",
+    roles: ["ADMIN", "SUPERADMIN"],
+    icon: Users,
   },
   {
     id: "ia",
     label: "Inteligencia IA",
-    icon: <Bot className="w-4 h-4 shrink-0" />,
+    description: "Configura los agentes y las conexiones del asistente en esta empresa.",
+    roles: IA_CONFIG_ROLES,
+    icon: Bot,
   },
   {
     id: "desarrollo",
-    label: "Desarrollo & Proxies",
+    label: "Conexión al SRI",
+    description: "Revisa el modo de conexión que usa esta empresa.",
     roles: ["SUPERADMIN", "ADMIN"],
-    icon: <Code className="w-4 h-4 shrink-0" />,
+    icon: Code,
   },
 ];
 
 function ConfiguracionContent() {
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab") as ConfigTab | null;
+  const tabParam = searchParams.get("tab");
   const { user, activeRuc, refreshSriStatus, setActiveRuc } = useAuth();
   const whatsappPermitido = planAti(user?.planCodigo)?.whatsapp !== 0;
 
@@ -101,10 +109,12 @@ function ConfiguracionContent() {
     return user && t.roles.includes(user.rol);
   });
 
-  const [activeTab, setActiveTab] = useState<ConfigTab>(
-    tabParam && allowedTabs.some((t) => t.id === tabParam) ? tabParam : "general"
-  );
+  const canManageUsers = allowedTabs.some((tab) => tab.id === "clientes");
+  const currentTab = allowedTabs.find((tab) => tab.id === tabParam) ?? generalTab;
+  const activeTab = currentTab.id;
+  const needsIssuer = activeTab === "general" || activeTab === "notificaciones";
   const [loading, setLoading] = useState(true);
+  const configRequest = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [perfil, setPerfil] = useState<any>(null);
   const [emisores, setEmisores] = useState<any[]>([]);
@@ -113,7 +123,6 @@ function ConfiguracionContent() {
   const [whatsappNotif, setWhatsappNotif] = useState(true);
   const [appNotif, setAppNotif] = useState(true);
   const [emailDisponible, setEmailDisponible] = useState(false);
-  const [showRevokeConfirm, setShowRevokeConfirm] = useState(false);
   const [loginBanner, setLoginBanner] = useState<string | null>(null);
   const [vincularOpen, setVincularOpen] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);
@@ -137,6 +146,8 @@ function ConfiguracionContent() {
   // Estados para Clientes
   const [clientes, setClientes] = useState<any[]>([]);
   const [loadingClientes, setLoadingClientes] = useState(false);
+  const [errorClientes, setErrorClientes] = useState(false);
+  const clientesRequest = useRef(0);
   const [userSearch, setUserSearch] = useState("");
   const [userView, setUserView] = useViewMode("config-usuarios");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -203,8 +214,7 @@ function ConfiguracionContent() {
         } catch {
           toast.error("Error al canjear el código móvil");
         }
-        window.history.replaceState({}, document.title, `/configuracion?tab=integraciones`);
-        setActiveTab("integraciones");
+        window.history.replaceState(null, "", configTabHref("integraciones"));
       })();
       return;
     }
@@ -214,21 +224,17 @@ function ConfiguracionContent() {
       setAuthToken(token);
       setLoginBanner("Sesión móvil vinculada correctamente.");
       toast.success("Sesión móvil vinculada correctamente");
-      window.history.replaceState({}, document.title, `/configuracion?tab=integraciones`);
-      setActiveTab("integraciones");
+      window.history.replaceState(null, "", configTabHref("integraciones"));
     } else if (searchParams.get("logged") === "1") {
       setLoginBanner("Sesión móvil vinculada correctamente.");
-      setActiveTab("integraciones");
+      window.history.replaceState(null, "", configTabHref("integraciones"));
     }
   }, [searchParams]);
 
-  useEffect(() => {
-    if (tabParam && allowedTabs.some((t) => t.id === tabParam)) {
-      setActiveTab(tabParam);
-    }
-  }, [tabParam, user]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
+    const request = ++configRequest.current;
+    setLoading(true);
+    setError(null);
     if (!sriClient.isAuthenticated()) {
       setError("Inicia sesión para ver la configuración de tu emisor.");
       setLoading(false);
@@ -236,6 +242,7 @@ function ConfiguracionContent() {
     }
     try {
       const res = await sriClient.getConfiguracion();
+      if (request !== configRequest.current) return;
       if (res.success) {
         setPerfil(res.perfil);
         setEmisores(res.emisores || []);
@@ -244,8 +251,11 @@ function ConfiguracionContent() {
         setEmailNotif(res.notificaciones?.email ?? false);
         setWhatsappNotif(res.notificaciones?.whatsapp ?? true);
         setEmailDisponible(Boolean(res.notificaciones?.emailDisponible));
+      } else {
+        setError(res.message || "No se pudo cargar la configuración.");
       }
     } catch (err: any) {
+      if (request !== configRequest.current) return;
       if (
         err.message?.includes("404") ||
         err.message?.includes("not encontrado") ||
@@ -256,13 +266,14 @@ function ConfiguracionContent() {
         setError(err.message || "Error al cargar configuración");
       }
     } finally {
-      setLoading(false);
+      if (request === configRequest.current) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadConfig();
-  }, [activeRuc]);
+    void loadConfig();
+    return () => { configRequest.current++; };
+  }, [activeRuc, user?.tenantId, loadConfig]);
 
   useEffect(() => {
     if (!perfil) return;
@@ -290,26 +301,32 @@ function ConfiguracionContent() {
     };
   }, [perfil]);
 
-  const loadClientes = async () => {
-    if (user?.rol !== "ADMIN" && user?.rol !== "SUPERADMIN") return;
+  const loadClientes = useCallback(async () => {
+    if (!canManageUsers) return;
+    const request = ++clientesRequest.current;
     setLoadingClientes(true);
+    setErrorClientes(false);
     try {
       const res = await sriClient.getClientes();
+      if (request !== clientesRequest.current) return;
       if (res.success && res.clientes) {
         setClientes(res.clientes);
+      } else {
+        setErrorClientes(true);
       }
-    } catch (err: any) {
-      console.error("Error al cargar clientes:", err);
+    } catch {
+      if (request === clientesRequest.current) setErrorClientes(true);
     } finally {
-      setLoadingClientes(false);
+      if (request === clientesRequest.current) setLoadingClientes(false);
     }
-  };
+  }, [canManageUsers]);
 
   useEffect(() => {
-    if (activeTab === "clientes") {
-      loadClientes();
-    }
-  }, [activeTab]);
+    if (activeTab !== "clientes") return;
+    setClientes([]);
+    void loadClientes();
+    return () => { clientesRequest.current++; };
+  }, [activeTab, user?.tenantId, loadClientes]);
 
   const handleLogoPick = (file: File | null) => {
     if (!file) return;
@@ -541,51 +558,66 @@ function ConfiguracionContent() {
 
   return (
     <>
-      <title>Configuración - OFSERCONT IA</title>
+      <title>Configuración - EXA ATI</title>
       <meta
         name="description"
         content="Configuración de seguridad, contribuyente, notificaciones e integraciones."
       />
 
-      <Topbar title="Configuración" period="Sistema" />
+      <Topbar title="Configuración" period="" />
 
       <main className="ui-page flex-1">
         <PageHeader
-          title="Configuración del Sistema"
-          description="Gestión integral de tu perfil tributario SRI, firma electrónica, notificaciones e integraciones."
+          title="Configuración"
+          description={canManageUsers
+            ? "Ajustes de la empresa activa, accesos del equipo e integraciones."
+            : "Consulta el perfil tributario y ajusta los canales de aviso de tu empresa."}
+          actions={perfil && !loading && (
+            <div className="flex min-w-0 max-w-full items-center gap-2.5 rounded-xl border border-brand-gray-200 bg-white px-3 py-2 sm:max-w-64">
+              <Building2 aria-hidden className="size-4 shrink-0 text-brand-red" />
+              <div className="min-w-0">
+                <p className="text-xs text-brand-gray-600">Emisor activo</p>
+                <p className="truncate text-sm font-semibold text-brand-gray-900" title={perfil.razonSocial}>{perfil.razonSocial}</p>
+                <p className="font-mono text-xs text-brand-gray-600">{perfil.ruc}</p>
+              </div>
+            </div>
+          )}
         />
 
         {loginBanner && (
-          <div className="bg-success-pale border border-success-light/40 text-success text-xs sm:text-sm rounded-xl px-4 py-3 flex items-center gap-2 shadow-2xs">
-            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+          <div role="status" className="bg-success-pale border border-success-light/40 text-success text-xs sm:text-sm rounded-xl px-4 py-3 flex items-center gap-2 shadow-2xs">
+            <CheckCircle2 aria-hidden className="w-4 h-4 text-success shrink-0" />
             <span>{loginBanner}</span>
           </div>
         )}
 
-        {error && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm rounded-xl px-4 py-3 flex items-center gap-2 shadow-2xs">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>{error}</span>
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[13rem_minmax(0,1fr)] xl:items-start xl:gap-5 2xl:grid-cols-[15rem_minmax(0,1fr)]">
+          <ConfigTabsNav tabs={allowedTabs} activeTab={activeTab} />
+          <section className="min-w-0 space-y-4" aria-labelledby="configuracion-seccion">
+            <div className="border-b border-brand-gray-200 pb-3">
+              <h2 id="configuracion-seccion" className="text-lg font-bold text-brand-gray-900">{currentTab.label}</h2>
+              <p className="mt-0.5 text-sm leading-relaxed text-brand-gray-600">{currentTab.description}</p>
+            </div>
+
+        {needsIssuer && loading ? (
+          <div role="status" className="flex min-h-36 items-center justify-center gap-2 rounded-xl border border-brand-gray-200 bg-white px-4 text-sm text-brand-gray-600">
+            <Loader2 aria-hidden className="size-5 animate-spin text-brand-red motion-reduce:animate-none" />
+            <span>Cargando configuración…</span>
           </div>
-        )}
-
-        {/* TABS NAVEGACIÓN */}
-        <ConfigTabsNav
-          tabs={allowedTabs}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-        />
-
-        {loading ? (
-          <div className="bg-white border border-brand-gray-200 rounded-2xl p-12 text-center text-xs sm:text-sm text-brand-gray-500 flex flex-col items-center gap-3 shadow-2xs">
-            <Loader2 className="w-6 h-6 animate-spin text-brand-red" />
-            <span>Cargando perfil y configuraciones tributarias...</span>
+        ) : needsIssuer && error ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <p role="alert" className="flex min-w-0 items-center gap-2 text-sm text-amber-900">
+              <AlertCircle aria-hidden className="size-4 shrink-0" /> {error}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadConfig()}>Reintentar</Button>
           </div>
         ) : (
           <>
             {/* TAB GENERAL & SRI */}
-            {activeTab === "general" && perfil && (
-              <div className="flex flex-col gap-6">
+            {activeTab === "general" && (
+              <div className="flex min-w-0 flex-col gap-4">
+                {perfil ? (
+                  <>
                 {/* Perfil del Contribuyente */}
                 <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                   <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between flex-wrap gap-2">
@@ -599,7 +631,7 @@ function ConfiguracionContent() {
                       </p>
                     </div>
                     <Badge className="bg-success-pale text-success hover:bg-success-pale font-semibold text-[11px] px-2.5 py-0.5">
-                      ✓ SRI Activo
+                      RUC vinculado
                     </Badge>
                   </div>
 
@@ -612,7 +644,7 @@ function ConfiguracionContent() {
                           className="w-14 h-14 rounded-2xl object-contain bg-white border border-brand-gray-200 shrink-0"
                         />
                       ) : (
-                        <div className="w-14 h-14 bg-gradient-to-br from-brand-red via-brand-red-mid to-brand-red-bright rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-md shrink-0">
+                        <div aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-brand-red-subtle text-lg font-bold text-brand-red">
                           {initials}
                         </div>
                       )}
@@ -629,9 +661,13 @@ function ConfiguracionContent() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-brand-gray-100">
+                    <details className="rounded-xl border border-brand-gray-200">
+                      <summary className="cursor-pointer rounded-xl px-3.5 py-3 text-sm font-semibold text-brand-gray-800 hover:bg-brand-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red">
+                        Editar datos del contribuyente
+                      </summary>
+                      <div className="grid grid-cols-1 gap-3 border-t border-brand-gray-100 p-3.5 sm:grid-cols-2">
                       <label className="flex flex-col gap-1.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-gray-400">Nombre comercial</span>
+                        <span className="text-xs font-semibold text-brand-gray-700">Nombre comercial</span>
                         <Input
                           value={nombreComercial}
                           onChange={(e) => setNombreComercial(e.target.value)}
@@ -640,7 +676,7 @@ function ConfiguracionContent() {
                         />
                       </label>
                       <label className="flex flex-col gap-1.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-gray-400">Dirección</span>
+                        <span className="text-xs font-semibold text-brand-gray-700">Dirección</span>
                         <Input
                           value={direccionEmpresa}
                           onChange={(e) => setDireccionEmpresa(e.target.value)}
@@ -649,7 +685,7 @@ function ConfiguracionContent() {
                         />
                       </label>
                       <label className="flex flex-col gap-1.5 sm:col-span-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-gray-400">Logo (PNG o JPG, máx. 800 KB)</span>
+                        <span className="text-xs font-semibold text-brand-gray-700">Logo (PNG o JPG, máx. 800 KB)</span>
                         <Input
                           key={logoInputKey}
                           type="file"
@@ -657,7 +693,7 @@ function ConfiguracionContent() {
                           onChange={(e) => handleLogoPick(e.target.files?.[0] || null)}
                         />
                       </label>
-                      <div className="flex items-center gap-2 sm:col-span-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                         <Button
                           type="button"
                           size="sm"
@@ -682,17 +718,18 @@ function ConfiguracionContent() {
                           </Button>
                         ) : null}
                       </div>
-                    </div>
+                      </div>
+                    </details>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-brand-gray-100">
+                    <dl className="grid grid-cols-1 gap-x-5 gap-y-3 border-t border-brand-gray-100 pt-4 min-[360px]:grid-cols-2 lg:grid-cols-3">
                       {[
-                        { label: "Régimen tributario", value: perfil.regimen },
-                        { label: "Estado en SRI", value: perfil.estadoSri, highlight: true },
+                        { label: "Régimen tributario", value: perfil.regimen || "Sin registrar" },
+                        { label: "Estado en SRI", value: perfil.estadoSri, highlight: perfil.estadoSri === "ACTIVO" },
                         { label: "Última sincronización", value: formatSync(perfil.ultimaSincronizacion) },
                         {
                           label: "Firma digital",
                           value: perfil.firmaDigital,
-                          highlight: !perfil.firmaDigital?.includes("Expirada"),
+                          highlight: perfil.firmaDigital?.startsWith("Válida"),
                         },
                         {
                           label: "WhatsApp",
@@ -701,20 +738,20 @@ function ConfiguracionContent() {
                         },
                         { label: "Número WhatsApp", value: whatsappInfo?.numero || "No configurado" },
                       ].map((f) => (
-                        <div key={f.label} className="bg-brand-gray-50/70 border border-brand-gray-200/60 rounded-xl p-3 flex flex-col gap-1">
-                          <span className="text-[10px] text-brand-gray-400 font-semibold uppercase tracking-wider">
+                        <div key={f.label} className="min-w-0 space-y-0.5">
+                          <dt className="text-xs text-brand-gray-600">
                             {f.label}
-                          </span>
-                          <span
-                            className={`text-xs font-bold ${
+                          </dt>
+                          <dd
+                            className={`break-words text-sm font-semibold ${
                               f.highlight ? "text-success" : "text-brand-gray-800"
                             }`}
                           >
                             {f.value}
-                          </span>
+                          </dd>
                         </div>
                       ))}
-                    </div>
+                    </dl>
                   </div>
                 </section>
 
@@ -761,11 +798,13 @@ function ConfiguracionContent() {
                     ) : perfil?.firmaDigital && !perfil.firmaDigital.includes("No registrada") ? (
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-brand-gray-50 border border-brand-gray-200 rounded-xl p-4">
                         <div className="flex items-center gap-3">
-                          <ShieldCheck className="w-5 h-5 text-success shrink-0" />
+                          <ShieldCheck aria-hidden className={`size-5 shrink-0 ${perfil.firmaDigital.startsWith("Válida") ? "text-success" : "text-amber-700"}`} />
                           <div>
                             <p className="text-xs font-bold text-brand-gray-800">{perfil.firmaDigital}</p>
                             <p className="text-[11px] text-brand-gray-500 font-medium">
-                              Firma válida para comprobantes SRI.
+                              {perfil.firmaDigital.startsWith("Válida")
+                                ? "Disponible para firmar comprobantes."
+                                : "Reemplaza el certificado para volver a firmar."}
                             </p>
                           </div>
                         </div>
@@ -795,6 +834,8 @@ function ConfiguracionContent() {
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-bold text-brand-gray-800">Cargar nuevo archivo .p12</h4>
                           <button
+                            type="button"
+                            aria-label="Cerrar carga del certificado"
                             onClick={() => {
                               setShowCertUpload(false);
                               setCertFile(null);
@@ -810,10 +851,11 @@ function ConfiguracionContent() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider mb-1 block">
+                            <label htmlFor="config-cert-ruc" className="mb-1 block text-xs font-semibold text-brand-gray-700">
                               Vincular a RUC
                             </label>
                             <select
+                              id="config-cert-ruc"
                               value={certRuc || activeRuc || perfil?.ruc || ""}
                               onChange={(e) => setCertRuc(e.target.value)}
                               className="w-full bg-white border border-brand-gray-200 rounded-xl p-2.5 text-xs text-brand-gray-800 focus:border-brand-red outline-none cursor-pointer font-medium"
@@ -830,10 +872,11 @@ function ConfiguracionContent() {
                           </div>
 
                           <div>
-                            <label className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider mb-1 block">
+                            <label htmlFor="config-cert-password" className="mb-1 block text-xs font-semibold text-brand-gray-700">
                               Contraseña de la firma
                             </label>
                             <Input
+                              id="config-cert-password"
                               type="password"
                               placeholder="Clave del certificado"
                               value={certPassword}
@@ -844,10 +887,11 @@ function ConfiguracionContent() {
                         </div>
 
                         <div>
-                          <label className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider mb-1 block">
+                          <label htmlFor="config-cert-file" className="mb-1 block text-xs font-semibold text-brand-gray-700">
                             Archivo digital (.p12)
                           </label>
                           <Input
+                            id="config-cert-file"
                             type="file"
                             accept=".p12"
                             onChange={(e) => setCertFile(e.target.files?.[0] || null)}
@@ -855,7 +899,7 @@ function ConfiguracionContent() {
                           />
                         </div>
 
-                        <div className="flex gap-2.5 pt-1">
+                        <div className="flex flex-wrap gap-2.5 pt-1">
                           <Button
                             type="button"
                             onClick={async () => {
@@ -916,8 +960,8 @@ function ConfiguracionContent() {
                 </section>
 
                 {/* ACCIONES RÁPIDAS */}
-                {user?.rol !== "USER" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {user && user.rol !== "USER" && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -939,35 +983,26 @@ function ConfiguracionContent() {
                       <RefreshCw className="w-4 h-4 text-brand-sky shrink-0" />
                       Documentos / Descarga SRI
                     </Link>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setActiveTab("integraciones")}
-                      className="bg-white hover:bg-brand-gray-50 text-brand-gray-800 text-xs font-semibold py-3 h-auto rounded-2xl border border-brand-gray-200 flex items-center justify-center gap-2 shadow-2xs"
-                    >
-                      <MessageSquare className="w-4 h-4 text-success shrink-0" />
-                      WhatsApp & Móvil
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setActiveTab("ia")}
-                      className="bg-white hover:bg-brand-gray-50 text-brand-gray-800 text-xs font-semibold py-3 h-auto rounded-2xl border border-brand-gray-200 flex items-center justify-center gap-2 shadow-2xs"
-                    >
-                      <Bot className="w-4 h-4 text-brand-red shrink-0" />
-                      Configurar Inteligencia IA
-                    </Button>
                   </div>
+                )}
+                  </>
+                ) : !canManageUsers && (
+                  <EmptyState
+                    className="rounded-xl border border-brand-gray-200 bg-white"
+                    icon={<Building2 aria-hidden className="size-5" />}
+                    title="No tienes un emisor activo"
+                    description="Pide a un administrador que te asigne un RUC para consultar el perfil del contribuyente."
+                  />
                 )}
 
                 {/* EMPRESAS / RUCS VINCULADOS */}
-                {(user?.rol === "ADMIN" || user?.rol === "SUPERADMIN") && (
+                {canManageUsers && (
                   <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                     <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between flex-wrap gap-2">
                       <div>
                         <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
                           <Building2 className="w-4 h-4 text-brand-red" />
-                          Empresas / RUCs Vinculados
+                          RUC vinculados
                         </h2>
                         <p className="text-[11px] text-brand-gray-500 mt-0.5">
                           Administra tus cuentas del portal SRI conectadas en el sistema.
@@ -981,7 +1016,7 @@ function ConfiguracionContent() {
                           className="bg-brand-red hover:bg-brand-red-mid text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
                         >
                           <Plus className="w-4 h-4" />
-                          Conectar Empresa SRI
+                          Vincular RUC
                         </Button>
                       )}
                     </div>
@@ -1016,7 +1051,8 @@ function ConfiguracionContent() {
                       {emisores.length === 0 ? (
                         <EmptyState
                           icon={<Building2 className="w-5 h-5" />}
-                          title="No hay empresas vinculadas."
+                          title="Aún no hay RUC vinculados"
+                          description="Vincula el primer RUC para habilitar el perfil tributario y la firma electrónica."
                           compact
                         />
                       ) : (
@@ -1024,7 +1060,7 @@ function ConfiguracionContent() {
                           {emisores.map((e) => (
                             <div
                               key={e.ruc}
-                              className={`flex items-center justify-between p-4 border rounded-2xl transition-all ${
+                              className={`flex flex-wrap items-center justify-between gap-3 p-4 border rounded-2xl transition-colors ${
                                 e.ruc === activeRuc
                                   ? "border-brand-red bg-brand-red-subtle/40 shadow-2xs"
                                   : "border-brand-gray-200 bg-white hover:border-brand-gray-300"
@@ -1089,11 +1125,8 @@ function ConfiguracionContent() {
                     <div>
                       <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
                         <Users className="w-4 h-4 text-brand-red" />
-                        Gestión de Usuarios Clientes
+                        Cuentas de acceso
                       </h2>
-                      <p className="text-[11px] text-brand-gray-500 mt-0.5 font-medium">
-                        Crea cuentas de acceso restringidas para tus clientes y asócialas a sus RUCs.
-                      </p>
                     </div>
                     <Button
                       size="sm"
@@ -1108,7 +1141,7 @@ function ConfiguracionContent() {
                       className="bg-brand-red hover:bg-brand-red-mid text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
                     >
                       <Plus className="w-4 h-4" />
-                      Agregar Usuario
+                      Agregar usuario
                     </Button>
                   </div>
 
@@ -1122,6 +1155,11 @@ function ConfiguracionContent() {
                     />
                     {loadingClientes ? (
                       <TableSkeleton rows={5} columns={6} />
+                    ) : errorClientes ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        <p role="alert">No se pudo cargar la lista de usuarios.</p>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void loadClientes()}>Reintentar</Button>
+                      </div>
                     ) : clientes.length === 0 ? (
                       <EmptyState
                         icon={<Users className="w-5 h-5" />}
@@ -1311,7 +1349,16 @@ function ConfiguracionContent() {
             )}
 
             {/* TAB NOTIFICACIONES */}
-            {activeTab === "notificaciones" && (
+            {activeTab === "notificaciones" && !perfil && (
+              <EmptyState
+                className="rounded-xl border border-brand-gray-200 bg-white"
+                icon={<Bell aria-hidden className="size-5" />}
+                title="Las notificaciones requieren un emisor"
+                description={canManageUsers ? "Vincula un RUC antes de activar los avisos." : "Pide a un administrador que te asigne un RUC para configurar los avisos."}
+                action={canManageUsers && <Link href={configTabHref("general")} className={buttonVariants({ variant: "outline" })}>Ir a Empresa y SRI</Link>}
+              />
+            )}
+            {activeTab === "notificaciones" && perfil && (
               <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="px-5 py-4 border-b border-brand-gray-100">
                   <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
@@ -1319,7 +1366,7 @@ function ConfiguracionContent() {
                     Canales de Notificación
                   </h2>
                   <p className="text-[11px] text-brand-gray-500 mt-0.5 font-medium">
-                    Elige cómo quieres recibir alertas tributarias y resúmenes contables.
+                    Los cambios se guardan al activar o desactivar un canal.
                   </p>
                 </div>
 
@@ -1353,7 +1400,7 @@ function ConfiguracionContent() {
                       desc: whatsappPermitido
                         ? whatsappInfo?.estado === "CONECTADO"
                           ? `Avisos al ${whatsappInfo.numero}`
-                          : "Escanea el código QR en la pestaña Móvil & WhatsApp"
+                          : "Escanea el código QR en Móvil y WhatsApp"
                         : "ATI Básico no incluye notificaciones por WhatsApp",
                       icon: <MessageSquare className="w-5 h-5 text-success shrink-0" />,
                       state: whatsappPermitido && whatsappNotif,
@@ -1403,7 +1450,7 @@ function ConfiguracionContent() {
             {/* TAB IA */}
             {activeTab === "ia" && (
               <section className="bg-white border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
-                <IaConfigPanel />
+                <IaConfigPanel key={user?.tenantId} />
               </section>
             )}
 
@@ -1415,6 +1462,8 @@ function ConfiguracionContent() {
             )}
           </>
         )}
+          </section>
+        </div>
       </main>
 
       {/* Modal de Creación de Cliente */}

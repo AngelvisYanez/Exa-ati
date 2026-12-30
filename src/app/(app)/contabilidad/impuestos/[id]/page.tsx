@@ -101,7 +101,7 @@ export default function EditarImpuestoPage() {
 
   return (
     <>
-      <title>Editar Impuesto - OFSERCONT IA</title>
+      <title>Editar Impuesto - EXA ATI</title>
       <Topbar title="Editar Impuesto" backLink={{ href: "/contabilidad/impuestos", label: "Impuestos" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Editar Impuesto</h1>

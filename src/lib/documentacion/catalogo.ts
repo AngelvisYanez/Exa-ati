@@ -263,11 +263,11 @@ export const guides: readonly Guide[] = [
     keywords: "chat acciones IA inteligencia proveedor gemini claude propuesta confirmación consultar operar",
     links: [
       { href: "/asistente", label: "Abrir Asistente IA", module: "chat" },
-      { href: "/configuracion?tab=ia", label: "Abrir Inteligencia IA", module: "configuracion" },
+      { href: "/configuracion?tab=ia", label: "Abrir Inteligencia IA", module: "configuracion", roles: admins },
     ],
     sections: [
       { id: "consultas-y-acciones", title: "Consultar o preparar una acción", body: "El asistente operativo y su panel Acciones muestran capacidades según empresa, rol y plan. Puedes consultar disponibilidad desde el panel Acciones aunque el proveedor de IA esté indisponible.", steps: ["Confirma la empresa activa y abre Asistente IA.", "Haz una consulta o selecciona una operación en Acciones.", "Si se prepara una propuesta, revisa los datos, el efecto y la empresa antes de confirmar. Los cambios pueden requerir confirmaciones separadas y las propuestas vencen."] },
-      { id: "proveedor", title: "Revisar la configuración de IA", body: "En Configuración → Inteligencia IA, revisa el proveedor que usa el asistente operativo cuando tengas acceso. Introduce las claves solo en los campos de configuración. Para instrucciones del sistema, usa el chat de la documentación, que responde a partir de las guías." },
+      { id: "proveedor", title: "Disponibilidad del asistente", body: "Si el asistente está indisponible, avisa a un administrador de tu empresa para que revise la conexión. Para instrucciones del sistema, usa el chat de la documentación." },
     ],
   },
   {

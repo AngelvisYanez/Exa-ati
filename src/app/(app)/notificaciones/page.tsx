@@ -163,7 +163,7 @@ export default function NotificacionesPage() {
 
   return (
     <>
-      <title>Notificaciones - OFSERCONT IA</title>
+      <title>Notificaciones - EXA ATI</title>
       <meta name="description" content="Centro de notificaciones tributarias. Vencimientos, declaraciones, alertas del SRI y recordatorios en un solo lugar." />
 
       <Topbar title="Notificaciones" period={formatDateRangeLabel(dateRange)} />

@@ -128,7 +128,7 @@ export default function PagosEnRevisionPage() {
   const { user } = useAuth();
   return (
     <ModuleGate module="admin.metodos-pago">
-      <title>Pagos en revisión - Admin - OFSERCONT IA</title>
+      <title>Pagos en revisión - Admin - EXA ATI</title>
       <Topbar title="Pagos en revisión" period="" backLink={{ href: "/administracion/metodos-pago", label: "Métodos" }} />
       {user?.rol === "SUPERADMIN" ? <PagosEnRevision /> : (
         <main className="ui-page flex-1 text-sm">Solo el administrador general de EXA ATI puede ver estos pagos.</main>

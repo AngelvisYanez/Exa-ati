@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { Plus } from "lucide-react";
 import { Reveal } from "./Reveal";
 import { cn } from "@/lib/utils";
@@ -56,21 +56,17 @@ export default function Faq({ items }: { items: { q: string; a: string }[] }) {
                       </motion.span>
                     </button>
                   </dt>
-                  <AnimatePresence initial={false}>
-                    {isOpen ? (
-                      <motion.dd
-                        id={`faq-panel-${i}`}
-                        aria-labelledby={`faq-btn-${i}`}
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <p className="pb-5 text-sm leading-relaxed text-brand-gray-500">{f.a}</p>
-                      </motion.dd>
-                    ) : null}
-                  </AnimatePresence>
+                  <motion.dd
+                    id={`faq-panel-${i}`}
+                    aria-labelledby={`faq-btn-${i}`}
+                    aria-hidden={!isOpen}
+                    initial={false}
+                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
+                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <p className="pb-5 text-sm leading-relaxed text-brand-gray-500">{f.a}</p>
+                  </motion.dd>
                 </div>
               );
             })}

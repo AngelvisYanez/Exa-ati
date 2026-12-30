@@ -183,7 +183,7 @@ export default function AuditoriaPage() {
 
   return (
     <>
-      <title>Auditoría IA - OFSERCONT IA</title>
+      <title>Auditoría IA - EXA ATI</title>
       <meta name="description" content="Panel de auditoría inteligente. Detecta inconsistencias, riesgos y errores en tus comprobantes electrónicos." />
 
       <Topbar title="Auditoría IA" period={formatDateRangeLabel(dateRange)} />

@@ -290,7 +290,7 @@ export default function AdminDashboardPage() {
 
   return (
     <>
-      <title>Admin Dashboard - OFSERCONT IA</title>
+      <title>Admin Dashboard - EXA ATI</title>
       <Topbar title="Panel de Administración" />
       <main className="ui-page flex-1">
         <div>

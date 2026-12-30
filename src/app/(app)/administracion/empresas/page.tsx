@@ -88,7 +88,7 @@ export default function AdminEmpresasPage() {
   if (!authLoading && user && !canManage) {
     return (
       <>
-        <title>Empresas - Admin - OFSERCONT IA</title>
+        <title>Empresas - Admin - EXA ATI</title>
         <Topbar title="Empresas" backLink={{ href: "/administracion", label: "Admin" }} />
         <main className="ui-page flex-1">
           <EmptyState
@@ -103,7 +103,7 @@ export default function AdminEmpresasPage() {
 
   return (
     <>
-      <title>Empresas - Admin - OFSERCONT IA</title>
+      <title>Empresas - Admin - EXA ATI</title>
       <Topbar title="Empresas" backLink={{ href: "/administracion", label: "Admin" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

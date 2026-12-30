@@ -120,7 +120,7 @@ export default function VerReportePage() {
 
   return (
     <>
-      <title>Reporte {reporte.tipo} - OFSERCONT IA</title>
+      <title>Reporte {reporte.tipo} - EXA ATI</title>
       <Topbar title={`Reporte Form. ${reporte.tipo}`} backLink={{ href: "/declaraciones/reportes", label: "Reportes" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

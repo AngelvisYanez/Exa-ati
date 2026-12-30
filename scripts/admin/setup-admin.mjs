@@ -93,7 +93,7 @@ async function runMigration002(conn, dbName) {
       CREATE TABLE tenant_settings (
         id CHAR(36) NOT NULL DEFAULT (UUID()),
         tenant_id CHAR(36) NOT NULL,
-        llm_provider ENUM('gemini','claude') DEFAULT 'gemini',
+        llm_provider VARCHAR(50) NOT NULL DEFAULT 'gemini',
         llm_model VARCHAR(100) NULL,
         gemini_api_key_encrypted VARCHAR(500) NULL,
         claude_api_key_encrypted VARCHAR(500) NULL,

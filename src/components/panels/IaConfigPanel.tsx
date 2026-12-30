@@ -1,273 +1,271 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { sriClient } from "@/lib/sriClient";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Bot, Sparkles, Check, Key, ShieldCheck, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { agentsIn, IA_MODELS, LLM_AGENTS, type IaProvider, type LlmAgent, type LlmProvider } from "@/lib/ia-providers";
+import { sriClient } from "@/lib/sriClient";
 
-const GEMINI_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-pro",
-  "gemini-2.0-flash",
-  "gemini-1.5-flash",
-  "gemini-1.5-pro",
-];
+type DirectProvider = "gemini" | "claude";
+type DirectChoice = DirectProvider | "disabled";
 
-const CLAUDE_MODELS = [
-  "claude-3-7-sonnet-20250219",
-  "claude-3-5-sonnet-20241022",
-  "claude-3-5-haiku-20241022",
-  "claude-3-opus-20240229",
+const labels: Record<LlmProvider, string> = {
+  "claude-agent": "Claude Agent",
+  "codex-agent": "ChatGPT (Codex)",
+  gemini: "Google Gemini",
+  claude: "Claude (API)",
+};
+const directChoices: { id: DirectChoice; label: string }[] = [
+  { id: "gemini", label: labels.gemini },
+  { id: "claude", label: labels.claude },
+  { id: "disabled", label: "Ninguna" },
 ];
+const notConfigured: Record<LlmProvider, boolean> = { "claude-agent": false, "codex-agent": false, gemini: false, claude: false };
+const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 export default function IaConfigPanel() {
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [provider, setProvider] = useState<"gemini" | "claude">("gemini");
+  const [provider, setProvider] = useState<IaProvider | null>(null);
+  const [configured, setConfigured] = useState(notConfigured);
+  const [maskedKeys, setMaskedKeys] = useState<Record<DirectProvider, string | null>>({ gemini: null, claude: null });
+  const [direct, setDirect] = useState<DirectChoice>("gemini");
   const [model, setModel] = useState("");
-  const [geminiKey, setGeminiKey] = useState("");
-  const [claudeKey, setClaudeKey] = useState("");
-  const [configured, setConfigured] = useState({ gemini: false, claude: false });
-  const [maskedKeys, setMaskedKeys] = useState<{ gemini: string | null; claude: string | null }>({
-    gemini: null,
-    claude: null,
-  });
+  const [apiKey, setApiKey] = useState("");
+  const [pending, setPending] = useState<LlmAgent | "save" | "test" | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  function applyConfig(result: Awaited<ReturnType<typeof sriClient.getIaConfig>>) {
+    setProvider(result.provider);
+    setConfigured({ ...notConfigured, ...result.configured });
+    setMaskedKeys(result.maskedKeys ?? { gemini: null, claude: null });
+  }
 
   useEffect(() => {
-    sriClient
-      .getIaConfig()
-      .then((res) => {
-        if (res.success) {
-          setProvider(res.provider || "gemini");
-          setModel(res.model || "");
-          setConfigured(res.configured || { gemini: false, claude: false });
-          setMaskedKeys(res.maskedKeys || { gemini: null, claude: null });
-        }
-      })
-      .catch(() => toast.error("Error al cargar configuración de IA"))
-      .finally(() => setLoading(false));
+    let active = true;
+    sriClient.getIaConfig().then((result) => {
+      if (!active) return;
+      if (!result.success) {
+        setLoadError(true);
+        return;
+      }
+      applyConfig(result);
+      const saved: IaProvider = result.provider;
+      if (saved === "gemini" || saved === "claude" || saved === "disabled") {
+        setDirect(saved);
+        setModel(saved === "disabled" ? "" : result.model ?? "");
+      } else {
+        setDirect(!result.configured?.gemini && result.configured?.claude ? "claude" : "gemini");
+      }
+    }).catch(() => {
+      if (active) setLoadError(true);
+    });
+    return () => { active = false; };
   }, []);
 
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const res = await sriClient.updateIaConfig({
-        provider,
-        model: model || undefined,
-        geminiApiKey: geminiKey || undefined,
-        claudeApiKey: claudeKey || undefined,
-      });
-      toast.success(res.message || "Configuración guardada correctamente");
-      setGeminiKey("");
-      setClaudeKey("");
-      setConfigured(res.configured);
-      setMaskedKeys(res.maskedKeys);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error al guardar configuración");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleTest = async () => {
-    setTesting(true);
-    try {
-      const res = await sriClient.testIaConnection({
-        provider,
-        model: model || undefined,
-        apiKey: provider === "gemini" ? geminiKey : claudeKey,
-      });
-      if (res.success) toast.success(res.message);
-      else toast.error(res.message);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error de conexión");
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const isActive =
-    (provider === "gemini" && configured.gemini) ||
-    (provider === "claude" && configured.claude);
-
-  if (loading) {
+  if (loadError) return <p role="alert" className="text-sm">No se pudo cargar la configuración de IA. Recarga la página.</p>;
+  if (!provider) {
     return (
-      <div className="p-8 text-center text-sm text-brand-gray-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-brand-red" />
-        <span>Cargando configuración de Inteligencia IA...</span>
-      </div>
+      <p role="status" className="flex items-center gap-2 text-sm text-brand-gray-600">
+        <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Cargando Inteligencia IA…
+      </p>
     );
   }
 
+  const activeAgents = agentsIn(provider);
+  const usesAgents = activeAgents.length > 0;
+  const busy = pending !== null;
+  // Al apagar el último agente responde la conexión directa elegida, si tiene clave.
+  const directReady: DirectChoice = direct !== "disabled" && configured[direct] ? direct : "disabled";
+  // Las claves de la empresa tienen prioridad sobre las del servidor.
+  const canReadFiles = configured.gemini || configured.claude;
+  const fileReader = maskedKeys.gemini ? labels.gemini : maskedKeys.claude ? labels.claude : "la clave del servidor";
+
+  async function toggle(agent: LlmAgent) {
+    if (busy) return;
+    const next = activeAgents.includes(agent) ? activeAgents.filter((item) => item !== agent) : [...activeAgents, agent];
+    const nextProvider: IaProvider = next.length === LLM_AGENTS.length ? "agents-auto" : next.at(0) ?? directReady;
+    setPending(agent);
+    try {
+      const nextModel = nextProvider === directReady && model ? model : null;
+      applyConfig(await sriClient.updateIaConfig({ provider: nextProvider, model: nextModel }));
+      if (next.length) toast.success("Configuración de IA guardada");
+      else if (nextProvider === "disabled") toast.warning("El asistente quedó apagado. Activa un agente o guarda una conexión directa.");
+      else toast.success(`Ahora responde ${labels[nextProvider as DirectProvider]}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "No se pudo guardar la configuración."));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function saveDirect() {
+    if (busy) return;
+    const key = apiKey.trim();
+    if (direct !== "disabled" && !key && !configured[direct]) {
+      toast.error(`Escribe la clave de API de ${labels[direct]}.`);
+      return;
+    }
+    setPending("save");
+    try {
+      applyConfig(await sriClient.updateIaConfig({
+        // Con un agente activo solo se guarda la clave: el agente sigue respondiendo.
+        ...(!usesAgents && { provider: direct, model: direct === "disabled" ? null : model || null }),
+        ...(direct === "gemini" && key && { geminiApiKey: key }),
+        ...(direct === "claude" && key && { claudeApiKey: key }),
+      }));
+      setApiKey("");
+      toast.success(usesAgents ? "Clave guardada" : direct === "disabled" ? "Asistente apagado" : "Conexión directa guardada");
+    } catch (error) {
+      toast.error(errorMessage(error, "No se pudo guardar la configuración."));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function test(target: LlmProvider) {
+    if (busy) return;
+    setPending("test");
+    try {
+      const isDirect = target === direct;
+      const result = await sriClient.testIaConnection({
+        provider: target,
+        model: (isDirect && model) || undefined,
+        apiKey: (isDirect && apiKey.trim()) || undefined,
+      });
+      if (result.success) toast.success(result.message);
+      else toast.error(result.message);
+    } catch (error) {
+      toast.error(errorMessage(error, "No se pudo probar la conexión."));
+    } finally {
+      setPending(null);
+    }
+  }
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-brand-gray-100">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-brand-red animate-pulse" />
-          <h3 className="text-sm font-bold text-brand-gray-800">Motor de Inteligencia Artificial</h3>
+    <div aria-busy={busy} className="space-y-6">
+      <section aria-labelledby="ia-agentes">
+        <h3 id="ia-agentes" className="text-sm font-bold text-brand-gray-800">Agentes</h3>
+        <div className="divide-y divide-brand-gray-100">
+          {LLM_AGENTS.map((agent) => {
+            const selected = activeAgents.includes(agent);
+            return (
+              <div key={agent} className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-brand-gray-800">{labels[agent]}</p>
+                  <p className="text-xs text-brand-gray-600">
+                    {pending === agent ? (selected ? "Desactivando…" : "Comprobando que responda…")
+                      : configured[agent] ? (selected ? "Activo" : "Disponible. Se comprueba al activarlo.")
+                      : "Pendiente de configurar en el servidor"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  {selected && (
+                    <Button type="button" variant="outline" size="sm" disabled={busy} aria-label={`Probar ${labels[agent]}`} onClick={() => void test(agent)}>
+                      Probar
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={selected}
+                    aria-label={labels[agent]}
+                    disabled={busy || (!selected && !configured[agent])}
+                    onClick={() => void toggle(agent)}
+                    className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${selected ? "bg-success" : "bg-brand-gray-200"}`}
+                  >
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${selected ? "left-[22px]" : "left-0.5"}`} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
-        <Badge
-          variant={isActive ? "default" : "secondary"}
-          className={isActive ? "bg-success-pale text-success hover:bg-success-pale font-semibold" : ""}
-        >
-          {isActive ? "✓ Asistente Activo" : "Requiere API Key"}
-        </Badge>
-      </div>
+        {usesAgents && (
+          <p className="text-xs text-brand-gray-600">
+            {activeAgents.length > 1 && "Claude responde primero y ChatGPT lo releva si no está disponible. "}
+            {canReadFiles ? `Los PDF y las fotos se leen con ${fileReader}.` : "Para leer PDF y fotos, guarda abajo una clave de Gemini o Claude."}
+          </p>
+        )}
+      </section>
 
-      <Card className="border-brand-gray-200 shadow-2xs">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-bold flex items-center gap-2 text-brand-gray-800">
-            <Bot className="w-4 h-4 text-brand-red" />
-            Proveedor y Modelo IA
-          </CardTitle>
-          <CardDescription className="text-xs text-brand-gray-500">
-            Selecciona el modelo que procesará las consultas tributarias y ejecutará acciones contables.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setProvider("gemini")}
-              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                provider === "gemini"
-                  ? "border-brand-red bg-brand-red-subtle/60 shadow-2xs font-semibold"
-                  : "border-brand-gray-200 bg-white hover:bg-brand-gray-50"
-              }`}
-            >
-              <div className="w-8 h-8 rounded-lg bg-sky-100 text-brand-sky flex items-center justify-center font-bold text-xs shrink-0">
-                G
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-brand-gray-800 flex items-center justify-between">
-                  <span>Google Gemini</span>
-                  {configured.gemini && <Check className="w-3.5 h-3.5 text-success" />}
-                </div>
-                <p className="text-[11px] text-brand-gray-500 font-normal mt-0.5">
-                  Rápido y optimizado para consultas y emisión de facturas.
-                </p>
-              </div>
-            </button>
+      <section aria-labelledby="ia-directa" className="space-y-3 border-t border-brand-gray-100 pt-5">
+        <div>
+          <h3 id="ia-directa" className="text-sm font-bold text-brand-gray-800">Conexión directa</h3>
+          <p className="text-xs text-brand-gray-600">
+            {usesAgents ? "Lee los PDF y las fotos, y responde si apagas los agentes."
+              : provider === "disabled" ? "El asistente está apagado."
+              : !configured[provider as DirectProvider] ? `Falta la clave de ${labels[provider as DirectProvider]}.` : `Ahora responde ${labels[provider as DirectProvider]}.`}
+          </p>
+        </div>
 
-            <button
-              type="button"
-              onClick={() => setProvider("claude")}
-              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                provider === "claude"
-                  ? "border-brand-red bg-brand-red-subtle/60 shadow-2xs font-semibold"
-                  : "border-brand-gray-200 bg-white hover:bg-brand-gray-50"
-              }`}
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs shrink-0">
-                C
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-brand-gray-800 flex items-center justify-between">
-                  <span>Anthropic Claude</span>
-                  {configured.claude && <Check className="w-3.5 h-3.5 text-success" />}
-                </div>
-                <p className="text-[11px] text-brand-gray-500 font-normal mt-0.5">
-                  Alta precisión analítica para proyecciones y auditorías.
-                </p>
-              </div>
-            </button>
-          </div>
+        <fieldset disabled={busy} className="flex flex-wrap gap-x-5 gap-y-2">
+          <legend className="sr-only">Proveedor de la conexión directa</legend>
+          {directChoices.map(({ id, label }) => (
+            <label key={id} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-brand-gray-800">
+              <input
+                type="radio"
+                name="ia-directa"
+                className="accent-brand-red"
+                checked={direct === id}
+                onChange={() => { setDirect(id); setModel(""); setApiKey(""); }}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-brand-gray-700">Modelo específico</Label>
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="w-full border border-brand-gray-200 rounded-xl px-3 py-2 text-xs bg-white text-brand-gray-800 outline-none focus:border-brand-red cursor-pointer"
-            >
-              <option value="">Predeterminado ({provider === "gemini" ? "gemini-2.5-flash" : "claude-3-7-sonnet"})</option>
-              {(provider === "gemini" ? GEMINI_MODELS : CLAUDE_MODELS).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Key inputs */}
-          <div className="space-y-3 pt-2 border-t border-brand-gray-100">
-            {provider === "gemini" ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-brand-gray-700 flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-brand-gray-400" />
-                    Gemini API Key
-                  </Label>
-                  {maskedKeys.gemini && (
-                    <span className="text-[11px] text-success font-mono font-medium">
-                      Guardada: {maskedKeys.gemini}
-                    </span>
-                  )}
-                </div>
-                <Input
-                  type="password"
-                  placeholder={configured.gemini ? "Ingresa una nueva API Key para reemplazar" : "AIzaSy..."}
-                  value={geminiKey}
-                  onChange={(e) => setGeminiKey(e.target.value)}
-                  className="bg-white text-xs"
-                />
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-brand-gray-700 flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-brand-gray-400" />
-                    Claude API Key (Anthropic)
-                  </Label>
-                  {maskedKeys.claude && (
-                    <span className="text-[11px] text-success font-mono font-medium">
-                      Guardada: {maskedKeys.claude}
-                    </span>
-                  )}
-                </div>
-                <Input
-                  type="password"
-                  placeholder={configured.claude ? "Ingresa una nueva API Key para reemplazar" : "sk-ant-..."}
-                  value={claudeKey}
-                  onChange={(e) => setClaudeKey(e.target.value)}
-                  className="bg-white text-xs"
-                />
-              </div>
+        {direct !== "disabled" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs font-semibold text-brand-gray-700">
+              <span className="block">Clave de API</span>
+              <Input
+                type="password"
+                autoComplete="off"
+                value={apiKey}
+                disabled={busy}
+                placeholder={configured[direct] ? "Escribe otra para reemplazarla" : ""}
+                onChange={(event) => setApiKey(event.target.value)}
+              />
+              <span className="block font-normal text-brand-gray-600">
+                {maskedKeys[direct] ? `Guardada: ••••${maskedKeys[direct].slice(-4)}` : configured[direct] ? "Usa la clave del servidor" : "Sin clave guardada"}
+              </span>
+            </label>
+            {!usesAgents && (
+              <label className="space-y-1.5 text-xs font-semibold text-brand-gray-700">
+                <span className="block">Modelo</span>
+                <select
+                  value={model}
+                  disabled={busy}
+                  onChange={(event) => setModel(event.target.value)}
+                  className="h-8 w-full rounded-lg border border-input bg-white px-2.5 text-sm font-normal text-brand-gray-800"
+                >
+                  <option value="">Predeterminado del servidor</option>
+                  {model && !IA_MODELS[direct].includes(model) && <option value={model}>{model} (guardado)</option>}
+                  {IA_MODELS[direct].map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
             )}
           </div>
+        )}
 
-          <div className="flex gap-2.5 pt-3">
-            <Button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-brand-red hover:bg-brand-red-mid text-white text-xs font-semibold px-4 py-2 rounded-xl"
-            >
-              {saving ? "Guardando..." : "Guardar Configuración"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleTest}
-              disabled={testing}
-              className="text-xs font-semibold rounded-xl"
-            >
-              {testing ? "Probando..." : "Probar Conexión"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="p-3 bg-sky-50/60 border border-sky-200/60 rounded-xl text-xs text-brand-sky flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-brand-sky shrink-0" />
-        <span>Tus credenciales de IA se almacenan de forma segura y encriptada en la base de datos de tu oficina tributaria.</span>
-      </div>
+        <div className="flex flex-wrap gap-2">
+          {direct === "disabled" ? (
+            !usesAgents && provider !== "disabled" && (
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => void saveDirect()}>Apagar asistente</Button>
+            )
+          ) : (
+            <>
+              <Button type="button" disabled={busy || (usesAgents && !apiKey.trim())} onClick={() => void saveDirect()}>
+                {pending === "save" ? "Guardando…" : usesAgents ? "Guardar clave" : "Guardar conexión"}
+              </Button>
+              <Button type="button" variant="outline" disabled={busy || (!apiKey.trim() && !configured[direct])} onClick={() => void test(direct)}>
+                {pending === "test" ? "Probando…" : "Probar conexión"}
+              </Button>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -51,7 +51,7 @@ function NuevoRolContent() {
 
   return (
     <>
-      <title>Nuevo Rol - Admin - OFSERCONT IA</title>
+      <title>Nuevo Rol - Admin - EXA ATI</title>
       <Topbar title="Nuevo Rol" backLink={{ href: "/administracion/roles", label: "Roles" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Nuevo Rol</h1>

@@ -1,24 +1,29 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth, requireTenantId } from '@/services/sri-api/auth-helper';
-import { testLlmConnection } from '@/services/sri-api/llm-client';
+import { z } from 'zod';
+import { LLM_PROVIDERS } from '@/lib/ia-providers';
+import { resolveLlmModel, testLlmConnection } from '@/services/sri-api/llm-client';
+import { AgentUnavailable, AgentUsageLimit } from '@/services/sri-api/agent-process';
 import { getTenantLlmConfig } from '@/services/sri-api/tenant-llm-config';
+import { iaConfigError, requireIaConfigTenant } from '../access';
+
+const connection = z.object({
+  provider: z.enum(LLM_PROVIDERS),
+  model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,98}$/).optional(),
+  apiKey: z.string().trim().max(1024).optional(),
+});
 
 export async function POST(req: Request) {
   try {
-    const user = await verifyAuth(req);
-    const tenantId = requireTenantId(user);
-    const body = await req.json();
-
-    const provider = body.provider as 'gemini' | 'claude';
-    let apiKey = body.apiKey as string | undefined;
-    const model =
-      body.model ||
-      (provider === 'gemini'
-        ? process.env.GEMINI_MODEL || 'gemini-3.5-flash'
-        : process.env.CLAUDE_MODEL || 'claude-3-7-sonnet-20250219');
+    const tenantId = await requireIaConfigTenant(req);
+    const parsed = connection.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ success: false, message: 'Revisa el proveedor y el modelo de IA.' }, { status: 400 });
+    const { provider } = parsed.data;
+    const isAgent = provider === 'claude-agent' || provider === 'codex-agent';
+    let apiKey = parsed.data.apiKey;
+    const config = isAgent ? null : await getTenantLlmConfig(tenantId);
+    const model = resolveLlmModel(provider, parsed.data.model);
 
     if (!apiKey) {
-      const config = await getTenantLlmConfig(tenantId);
       apiKey = provider === 'gemini' ? config?.geminiKey : config?.claudeKey;
     }
 
@@ -27,24 +32,24 @@ export async function POST(req: Request) {
       apiKey = process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
     }
 
-    if (!apiKey) {
+    if (!apiKey && !isAgent) {
       return NextResponse.json(
         { success: false, message: `No hay API key configurada para ${provider}` },
         { status: 400 }
       );
     }
 
-    const ok = await testLlmConnection(provider, apiKey, model);
+    const ok = await testLlmConnection(provider, isAgent ? undefined : apiKey, model);
+    const label = { 'claude-agent': 'Claude Agent', 'codex-agent': 'ChatGPT (Codex)', claude: 'Claude', gemini: 'Gemini' }[provider];
     return NextResponse.json({
       success: ok,
-      message: ok ? `Conexión exitosa con ${provider}` : 'La API no devolvió respuesta válida',
+      message: ok ? `Conexión exitosa con ${label}` : 'El proveedor no devolvió una respuesta válida.',
       provider,
       model,
     });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, message: error.message || 'Error al probar conexión IA' },
-      { status: 500 }
-    );
+  } catch (error) {
+    if (error instanceof AgentUsageLimit) return NextResponse.json({ success: false, message: error.message }, { status: 429 });
+    if (error instanceof AgentUnavailable) return NextResponse.json({ success: false, message: error.message }, { status: 503 });
+    return iaConfigError(error, 'Error al probar conexión IA');
   }
 }

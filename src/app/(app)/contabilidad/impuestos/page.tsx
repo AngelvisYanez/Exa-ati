@@ -89,7 +89,7 @@ export default function ImpuestosPage() {
 
   return (
     <>
-      <title>Impuestos - OFSERCONT IA</title>
+      <title>Impuestos - EXA ATI</title>
       <Topbar title="Impuestos" backLink={{ href: "/contabilidad", label: "Contabilidad" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

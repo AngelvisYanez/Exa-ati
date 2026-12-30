@@ -99,7 +99,7 @@ export default function AdminPruebasPage() {
 
   return (
     <>
-      <title>Consola de Pruebas de Diagnóstico (Payload Admin) - OFSERCONT IA</title>
+      <title>Consola de Pruebas de Diagnóstico (Payload Admin) - EXA ATI</title>
       <Topbar title="Consola de Pruebas de Módulos (Admin Payload)" />
 
       <main className="ui-page flex-1">

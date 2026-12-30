@@ -165,7 +165,7 @@ export default function PresentarDeclaracionPage() {
 
   return (
     <>
-      <title>Presentar al SRI - OFSERCONT IA</title>
+      <title>Presentar al SRI - EXA ATI</title>
       <meta name="description" content="Presenta tu declaración de IVA al SRI de forma segura y automatizada con el Agente Declaraciones." />
 
       <Topbar

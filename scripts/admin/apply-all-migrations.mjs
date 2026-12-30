@@ -85,6 +85,7 @@ export const MYSQL_FILES = [
   '028_compras_foto_mysql.sql',
   '030_comprobantes_origen_mysql.sql',
   '031_whatsapp_destino_mysql.sql',
+  '032_claude_agent_mysql.sql',
 ];
 
 export const EXPECTED_TABLES_PG = [

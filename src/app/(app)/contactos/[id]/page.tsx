@@ -139,7 +139,7 @@ export default function EditarContactoPage() {
 
   return (
     <>
-      <title>Editar Contacto - OFSERCONT IA</title>
+      <title>Editar Contacto - EXA ATI</title>
       <Topbar title="Editar Contacto" backLink={{ href: "/contactos", label: "Contactos" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Editar Contacto</h1>

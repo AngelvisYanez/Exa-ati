@@ -73,7 +73,7 @@ export default function BalancePage() {
 
   return (
     <>
-      <title>Balance de Comprobación - OFSERCONT IA</title>
+      <title>Balance de Comprobación - EXA ATI</title>
       <Topbar title="Balance de Comprobación" />
       <main className="ui-page flex-1">
         <div className="flex items-center gap-3 flex-wrap">

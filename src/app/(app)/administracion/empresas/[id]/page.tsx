@@ -122,7 +122,7 @@ export default function EditarEmpresaPage() {
 
   return (
     <>
-      <title>Editar Empresa - Admin - OFSERCONT IA</title>
+      <title>Editar Empresa - Admin - EXA ATI</title>
       <Topbar title="Editar Empresa" backLink={{ href: "/administracion/empresas", label: "Empresas" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Editar Empresa</h1>

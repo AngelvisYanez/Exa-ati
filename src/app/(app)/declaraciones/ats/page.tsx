@@ -93,7 +93,7 @@ export default function AtsPage() {
 
   return (
     <>
-      <title>ATS - OFSERCONT IA</title>
+      <title>ATS - EXA ATI</title>
       <Topbar title="ATS" backLink={{ href: "/declaraciones", label: "Declaraciones" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

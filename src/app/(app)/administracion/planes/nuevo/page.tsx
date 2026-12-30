@@ -101,7 +101,7 @@ function NuevoPlanContent() {
 
   return (
     <>
-      <title>Nuevo plan - Admin - OFSERCONT IA</title>
+      <title>Nuevo plan - Admin - EXA ATI</title>
       <Topbar title="Nuevo plan" backLink={{ href: "/administracion/planes", label: "Planes" }} />
       <main className="ui-page flex-1 max-w-3xl">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

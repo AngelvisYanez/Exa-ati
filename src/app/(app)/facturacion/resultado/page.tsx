@@ -62,7 +62,7 @@ function ResultadoContent() {
 export default function BillingResultadoPage() {
   return (
     <>
-      <title>Resultado del pago - OFSERCONT IA</title>
+      <title>Resultado del pago - EXA ATI</title>
       <Topbar title="Resultado del pago" />
       <main className="ui-page flex-1">
         <Suspense

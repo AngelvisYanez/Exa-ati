@@ -179,7 +179,7 @@ export default function DiarioPage() {
 
   return (
     <>
-      <title>Libro Diario - OFSERCONT IA</title>
+      <title>Libro Diario - EXA ATI</title>
       <Topbar title="Libro Diario" />
       <main className="ui-page flex-1">
         <div className="flex items-center gap-3 flex-wrap">

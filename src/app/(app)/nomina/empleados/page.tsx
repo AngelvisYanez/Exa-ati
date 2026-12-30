@@ -87,7 +87,7 @@ export default function EmpleadosPage() {
 
   return (
     <>
-      <title>Gestión de Empleados - OFSERCONT IA</title>
+      <title>Gestión de Empleados - EXA ATI</title>
       <Topbar title="Ficha de Empleados" backLink={{ href: "/control-tributario", label: "Control Tributario" }} />
 
       <main className="ui-page flex-1">

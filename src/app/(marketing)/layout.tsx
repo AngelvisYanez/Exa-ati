@@ -11,42 +11,9 @@ const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: {
-    default:
-      HOME_TITLE,
-    template: "%s | EXA ATI",
-  },
-  description:
-    HOME_DESCRIPTION,
+  title: { default: HOME_TITLE, template: "%s | EXA ATI" },
+  description: HOME_DESCRIPTION,
   robots: { index: true, follow: true },
-  openGraph: {
-    type: "website",
-    locale: "es_EC",
-    url: siteUrl,
-    siteName: "EXA ATI",
-    title: "EXA ATI — Facturación SRI y operación en Ecuador",
-    description:
-      HOME_DESCRIPTION,
-    images: [
-      { url: "/marketing/hero-bg.jpg", width: 1024, height: 576, alt: "EXA ATI" },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "EXA ATI — Asistente Tributario Inteligente Ecuador",
-    description:
-      HOME_DESCRIPTION,
-  },
-  alternates: { canonical: siteUrl },
-  keywords: [
-    "facturación electrónica Ecuador",
-    "software SRI Ecuador",
-    "facturación Quito",
-    "facturación Guayaquil",
-    "comprobantes electrónicos SRI",
-    "EXA ATI",
-    "OFSERCONT IA",
-  ],
 };
 
 const FOOTER_COLS = [
@@ -156,7 +123,7 @@ export default function MarketingLayout({
           </div>
 
           <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-[11px] text-white/45 sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} EXA ATI / OFSERCONT IA. Ecuador.</p>
+            <p>© {new Date().getFullYear()} EXA ATI. Ecuador.</p>
             <p>Plataforma en la nube · Facturación electrónica alineada al SRI</p>
           </div>
         </div>

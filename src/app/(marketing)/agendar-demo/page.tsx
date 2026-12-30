@@ -1,20 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowUpRight, CalendarDays, Check, Video } from "lucide-react";
 import DemoBooking from "@/components/marketing/DemoBooking";
 import { currentDemoDate } from "@/lib/demo-agenda";
+import { marketingPageMetadata } from "@/lib/marketing";
 
-const title = "Agenda una demo en vivo";
-const description = "Reserva un cupo para conocer la facturación electrónica SRI, el punto de venta y el inventario de EXA ATI.";
-
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: "/agendar-demo" },
-  openGraph: { title, description, url: "/agendar-demo" },
-  twitter: { title, description },
-};
+export const metadata = marketingPageMetadata(
+  "/agendar-demo",
+  "Agenda una demo en vivo",
+  "Reserva una demostración de EXA ATI y conoce cómo emitir facturas electrónicas, organizar tus comprobantes y gestionar tus cobros en Ecuador.",
+);
 
 export default async function AgendarDemoPage() {
   await connection();

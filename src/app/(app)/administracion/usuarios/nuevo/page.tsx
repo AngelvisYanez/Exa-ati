@@ -119,7 +119,7 @@ export default function NuevoUsuarioPage() {
 
   return (
     <>
-      <title>Nuevo Usuario - Admin - OFSERCONT IA</title>
+      <title>Nuevo Usuario - Admin - EXA ATI</title>
       <Topbar title="Nuevo Usuario" backLink={{ href: "/administracion/usuarios", label: "Usuarios" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Nuevo Usuario</h1>

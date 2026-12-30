@@ -66,7 +66,7 @@ function NuevoReporteForm() {
 
   return (
     <>
-      <title>Nuevo Reporte - OFSERCONT IA</title>
+      <title>Nuevo Reporte - EXA ATI</title>
       <Topbar title="Nuevo Reporte" backLink={{ href: "/declaraciones/reportes", label: "Reportes" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Generar Reporte Fiscal</h1>

@@ -1,3 +1,5 @@
+import type { IaProvider, LlmProvider } from '@/lib/ia-providers';
+
 const API_URL = process.env.NEXT_PUBLIC_SRI_API_URL || '/api';
 
 const TOKEN_KEY = 'sri_access_token';
@@ -595,8 +597,8 @@ export const sriClient = {
   },
 
   async updateIaConfig(data: {
-    provider?: 'gemini' | 'claude';
-    model?: string;
+    provider?: IaProvider;
+    model?: string | null;
     geminiApiKey?: string;
     claudeApiKey?: string;
   }) {
@@ -607,7 +609,7 @@ export const sriClient = {
   },
 
   async testIaConnection(data: {
-    provider: 'gemini' | 'claude';
+    provider: LlmProvider;
     model?: string;
     apiKey?: string;
   }) {

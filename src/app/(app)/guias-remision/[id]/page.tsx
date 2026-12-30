@@ -109,7 +109,7 @@ export default function VerGuiaPage() {
 
   return (
     <>
-      <title>Guía {secuencial} - OFSERCONT IA</title>
+      <title>Guía {secuencial} - EXA ATI</title>
       <Topbar title={`Guía ${secuencial}`} backLink={{ href: "/guias-remision", label: "Guías de Remisión" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

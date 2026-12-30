@@ -40,7 +40,7 @@ const sections = [
 export default function DeclaracionesPage() {
   return (
     <>
-      <title>Declaraciones - OFSERCONT IA</title>
+      <title>Declaraciones - EXA ATI</title>
       <Topbar title="Declaraciones" />
       <main className="ui-page flex-1">
         <PageHeader

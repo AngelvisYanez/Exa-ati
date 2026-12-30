@@ -1,5 +1,9 @@
 import { CatalogoInvalido } from './catalogo-productos';
 import { getTenantLlmConfig, type TenantLlmConfig } from './tenant-llm-config';
+import { claudeAgentConfig, runClaudeAgent } from './claude-agent';
+import { codexAgentConfig, runCodexAgent } from './codex-agent';
+import { AgentUnavailable, AgentUsageLimit } from './agent-process';
+import { IA_MODELS, type LlmProvider } from '@/lib/ia-providers';
 
 const MAX_TOKENS_IMAGEN = 16_000;
 
@@ -8,18 +12,32 @@ export type ChatMessage = {
   content: string;
 };
 
-export type LlmProvider = 'gemini' | 'claude';
+export type { LlmProvider } from '@/lib/ia-providers';
 
 type ChatTool = { name: string; description: string; parameters: Record<string, unknown> };
 type ToolOptions = { disableTools?: boolean; tools?: ChatTool[]; amplia?: boolean };
 /** Con un documento adjunto hay más que leer y que responder. */
 const limites = (amplia?: boolean) => amplia ? { tokens: 6000, ms: 60_000 } : { tokens: 1200, ms: 25_000 };
+let claudePausedUntil = 0;
 
 function getAnthropicKey(): string | undefined {
   return process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
 }
 
 export function resolveLlmProvider(tenantConfig?: TenantLlmConfig | null): LlmProvider | null {
+  if (tenantConfig?.provider === 'disabled') return null;
+  if (tenantConfig?.provider === 'claude-agent') return claudeAgentConfig() ? 'claude-agent' : null;
+  if (tenantConfig?.provider === 'codex-agent') return codexAgentConfig() ? 'codex-agent' : null;
+  if (tenantConfig?.provider === 'agents-auto') {
+    const codexReady = !!codexAgentConfig();
+    if (claudeAgentConfig() && (!codexReady || Date.now() >= claudePausedUntil)) return 'claude-agent';
+    return codexReady ? 'codex-agent' : null;
+  }
+  return resolveDirectProvider(tenantConfig);
+}
+
+/** Proveedor con clave de API. También lee los PDF y las fotos cuando la empresa usa un agente. */
+export function resolveDirectProvider(tenantConfig?: TenantLlmConfig | null): 'gemini' | 'claude' | null {
   if (tenantConfig) {
     if (tenantConfig.provider === 'gemini' && tenantConfig.geminiKey) return 'gemini';
     if (tenantConfig.provider === 'claude' && tenantConfig.claudeKey) return 'claude';
@@ -38,17 +56,24 @@ export function resolveLlmProvider(tenantConfig?: TenantLlmConfig | null): LlmPr
   return null;
 }
 
+export function resolveLlmModel(provider: LlmProvider | null, configuredModel?: string | null) {
+  if (provider === 'claude-agent') return configuredModel || process.env.CLAUDE_AGENT_MODEL || '';
+  if (provider === 'codex-agent') return configuredModel || process.env.CODEX_AGENT_MODEL || '';
+  if (provider === 'gemini') {
+    const model = configuredModel || process.env.GEMINI_MODEL;
+    return model && !['gemini-3.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'].includes(model)
+      ? model : IA_MODELS.gemini[0];
+  }
+  if (configuredModel && !['claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'].includes(configuredModel)) {
+    return configuredModel;
+  }
+  return process.env.CLAUDE_MODEL || IA_MODELS.claude[0];
+}
+
 export async function resolveLlmForTenant(tenantId?: string | null) {
   const tenantConfig = tenantId ? await getTenantLlmConfig(tenantId) : null;
   const provider = resolveLlmProvider(tenantConfig);
-  const configuredModel =
-    tenantConfig?.model ||
-    (provider === 'gemini'
-      ? process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-      : process.env.CLAUDE_MODEL || 'claude-sonnet-4-6');
-  const model = provider === 'claude' && configuredModel === 'claude-3-7-sonnet-20250219'
-    ? 'claude-sonnet-4-6'
-    : configuredModel;
+  const model = resolveLlmModel(provider, tenantConfig?.provider === provider ? tenantConfig?.model : null);
 
   const geminiKey = tenantConfig?.geminiKey || process.env.GEMINI_API_KEY;
   const claudeKey = tenantConfig?.claudeKey || getAnthropicKey();
@@ -832,8 +857,6 @@ const SRI_TOOLS_CLAUDE = [
   },
 ];
 
-const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-
 async function callGemini(
   systemPrompt: string,
   history: ChatMessage[],
@@ -842,7 +865,7 @@ async function callGemini(
   model: string,
   options?: ToolOptions
 ): Promise<{ text: string; toolCall?: { name: string; args: any } | null }> {
-  const modelsToTry = Array.from(new Set([model, ...GEMINI_FALLBACK_MODELS]));
+  const modelsToTry = Array.from(new Set([model, ...IA_MODELS.gemini]));
   let lastError: Error | null = null;
 
   for (const currentModel of modelsToTry) {
@@ -1016,8 +1039,17 @@ type Lectura = { tenantId: string; instrucciones: string; tipo: string; base64: 
 /** Envía un archivo al proveedor de la empresa. Sin herramientas: el modelo no puede ejecutar nada. */
 async function consultarArchivo({ tenantId, instrucciones, tipo, base64, campos }: Lectura & { campos?: Record<string, CampoImagen> }): Promise<{ texto: string; completo: boolean }> {
   const objeto = campos ? 'la foto' : 'el archivo';
-  const { provider, model, geminiKey, claudeKey } = await resolveLlmForTenant(tenantId);
-  if (!provider) throw new CatalogoInvalido(`Para leer ${campos ? 'fotos' : 'este archivo'} configura un proveedor en Configuración → Inteligencia IA.`, 503);
+  const resolved = await resolveLlmForTenant(tenantId);
+  const { geminiKey, claudeKey } = resolved;
+  let { provider, model } = resolved;
+  if (!provider) throw new CatalogoInvalido(`La IA para leer ${campos ? 'fotos' : 'este archivo'} no está disponible. Avisa a un administrador de tu empresa.`, 503);
+  if (provider === 'claude-agent' || provider === 'codex-agent') {
+    provider = resolveDirectProvider(resolved.tenantConfig);
+    model = resolveLlmModel(provider);
+    if (!provider) {
+      throw new CatalogoInvalido('Para leer PDF y fotos, un administrador debe guardar una clave de Gemini o Claude en Configuración → Inteligencia IA. Excel, CSV y Word funcionan sin ella.', 422);
+    }
+  }
   const gemini = provider === 'gemini';
   const [url, headers, body] = gemini ? [
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -1043,7 +1075,7 @@ async function consultarArchivo({ tenantId, instrucciones, tipo, base64, campos 
     console.error('[Leer archivo]', provider, model, tipo, respuesta.status);
     throw new CatalogoInvalido(respuesta.status === 429 ? 'El proveedor de IA está saturado o sin cupo. Inténtalo en unos minutos.'
       : respuesta.status === 400 && tipo === 'application/pdf' ? 'El proveedor de IA no pudo abrir el PDF. Comprueba que no tenga contraseña ni demasiadas páginas.'
-      : `El proveedor de IA rechazó ${objeto}. Revisa la clave y el modelo en Configuración → Inteligencia IA.`, 502);
+      : `El proveedor de IA rechazó ${objeto}. Avisa a un administrador de tu empresa.`, 502);
   }
   const data = await respuesta.json();
   const fin = gemini ? data?.candidates?.[0]?.finishReason : data?.stop_reason;
@@ -1073,7 +1105,13 @@ export async function transcribirArchivo(lectura: Lectura): Promise<{ texto: str
   return leido;
 }
 
-export async function testLlmConnection(provider: LlmProvider, apiKey: string, model: string) {
+export async function testLlmConnection(provider: LlmProvider, apiKey: string | undefined, model: string) {
+  if (provider === 'claude-agent' || provider === 'codex-agent') {
+    const run = provider === 'claude-agent' ? runClaudeAgent : runCodexAgent;
+    const result = await run({ system: 'Responde solo: OK', history: [], message: 'Prueba de conexión', model, timeout: limites().ms });
+    return /^ok\b/i.test(result.text.trim());
+  }
+  if (!apiKey) return false;
   const result = await (provider === 'gemini'
     ? callGemini('Responde solo: OK', [], 'test', apiKey, model)
     : callClaude('Responde solo: OK', [], 'test', apiKey, model));
@@ -1100,12 +1138,39 @@ export async function generateChatResponse(params: {
     );
   }
 
+  const model = provider === resolved.provider ? resolved.model : resolveLlmModel(provider);
+  if (provider === 'claude-agent' || provider === 'codex-agent') {
+    const options = {
+      system: params.systemPrompt,
+      history: params.history,
+      message: params.userMessage,
+      model,
+      tools: params.disableTools ? [] : params.tools,
+      timeout: limites(params.amplia).ms,
+    };
+    const run = provider === 'claude-agent' ? runClaudeAgent : runCodexAgent;
+    try {
+      const result = await run(options);
+      return { ...result, provider, model: model || 'predeterminado' };
+    } catch (error) {
+      const unavailable = error instanceof AgentUnavailable;
+      if (!(error instanceof AgentUsageLimit || unavailable) || provider !== 'claude-agent' ||
+        params.provider || resolved.tenantConfig?.provider !== 'agents-auto' || !codexAgentConfig()) {
+        throw error;
+      }
+      // Con todos los turnos ocupados, Claude sigue siendo válido para la próxima consulta.
+      if (!unavailable || error.reason === 'session') claudePausedUntil = Date.now() + 60_000;
+      const codexModel = resolveLlmModel('codex-agent');
+      const result = await runCodexAgent({ ...options, model: codexModel });
+      return { ...result, provider: 'codex-agent', model: codexModel || 'predeterminado' };
+    }
+  }
+
   const apiKey = provider === 'gemini' ? resolved.geminiKey : resolved.claudeKey;
   if (!apiKey) {
     throw new Error(`No hay API key configurada para ${provider}.`);
   }
 
-  const model = resolved.model;
   const callOpts = { disableTools: !!params.disableTools, tools: params.tools, amplia: params.amplia };
   const result =
     provider === 'gemini'

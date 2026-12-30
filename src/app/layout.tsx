@@ -17,8 +17,8 @@ const dmMono = DM_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "OFSERCONT IA",
-    template: "%s | OFSERCONT IA",
+    default: "EXA ATI",
+    template: "%s | EXA ATI",
   },
   description: "Asistente Tributario Inteligente para Ecuador — SRI, declaraciones y contabilidad.",
   icons: {
@@ -38,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="es"
+      lang="es-EC"
       className={`${dmSans.variable} ${dmMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-brand-gray-50">

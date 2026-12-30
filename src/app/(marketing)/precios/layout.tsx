@@ -1,19 +1,11 @@
-import type { Metadata } from "next";
-import { HOME_DESCRIPTION, getSiteUrl } from "@/lib/marketing";
+import { marketingPageMetadata } from "@/lib/marketing";
+import { PLANES_ATI, PLAN_UNICO, precioUsd } from "@/lib/plan-unico";
 
-const siteUrl = getSiteUrl();
-
-export const metadata: Metadata = {
-  title: "Planes y precios de facturación SRI",
-  description: HOME_DESCRIPTION,
-  alternates: { canonical: `${siteUrl}/precios` },
-  openGraph: {
-    title: "Planes y precios EXA ATI",
-    description: HOME_DESCRIPTION,
-    url: `${siteUrl}/precios`,
-    locale: "es_EC",
-  },
-};
+export const metadata = marketingPageMetadata(
+  "/precios",
+  "Planes y precios de facturación electrónica SRI",
+  `Compara los planes de EXA ATI para facturar en Ecuador desde ${precioUsd(PLANES_ATI[0].mensualCentavos)} al mes más IVA. Prueba gratis durante ${PLAN_UNICO.pruebaDias} días.`,
+);
 
 export default function PreciosLayout({
   children,

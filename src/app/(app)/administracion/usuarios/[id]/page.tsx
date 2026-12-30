@@ -219,7 +219,7 @@ export default function EditarUsuarioPage() {
 
   return (
     <>
-      <title>Editar Usuario - Admin - OFSERCONT IA</title>
+      <title>Editar Usuario - Admin - EXA ATI</title>
       <Topbar
         title="Editar Usuario"
         backLink={{ href: "/administracion/usuarios", label: "Usuarios" }}

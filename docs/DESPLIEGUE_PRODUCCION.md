@@ -143,6 +143,16 @@ Claves en Plesk (`/opt/exa-ati/private/gitlab-ci/`):
 | `id_ed25519_clone` | Clone/fetch del repo desde el servidor |
 | `id_ed25519_ci` | Privada que GitLab CI usa para SSH al host (`PLESK_SSH_PRIVATE_KEY`) |
 
+### Agentes del asistente
+
+Para habilitar Claude Agent, configurar `CLAUDE_AGENT_BIN=/opt/plesk/node/26/bin/claude` y `CLAUDE_AGENT_CONFIG_DIR` con la ruta absoluta de un perfil dedicado a EXA-ATI. El perfil y sus credenciales se aprovisionan fuera de Git con permisos restrictivos para `exaati` y un método de autenticación autorizado para este uso. Opcionalmente, `CLAUDE_AGENT_MODEL` establece el modelo predeterminado del agente.
+
+Para habilitar ChatGPT (Codex), configurar `CODEX_AGENT_BIN=/opt/plesk/node/26/bin/codex` y `CODEX_AGENT_HOME` con un perfil dedicado a EXA-ATI, escribible solo para `exaati`. Autenticarlo con `codex login --device-auth` desde ese perfil. Opcionalmente, `CODEX_AGENT_MODEL` establece su modelo predeterminado.
+
+En **Configuración → Inteligencia IA**, un administrador puede activar cada agente para la empresa. Al activarlo, la aplicación le hace una consulta breve y rechaza el cambio si no responde o no tiene sesión. Con ambos activos, Claude atiende primero y Codex recibe la consulta si Claude alcanza su límite, pierde la sesión o tiene todos los turnos ocupados. La aplicación vuelve a comprobar Claude después de un minuto. Validar cada perfil con una consulta sintética antes de desplegar y luego comprobar una consulta de solo lectura con una sesión legítima. Los agentes procesan texto y el contenido extraído de Excel, CSV y Word. Los PDF y las fotos se leen con la clave de Gemini o Claude de la empresa o del servidor; sin ninguna, se rechazan con un aviso.
+
+`AGENT_MAX_CONCURRENT` limita los procesos simultáneos de cada agente en el servidor (2 por defecto, máximo 16). Las demás consultas esperan hasta 15 segundos. Medir la memoria de Plesk antes de aumentarlo.
+
 ## 7. Activación y recuperación
 
 Antes de interrumpir la versión actual, registrar y comprobar release, entorno y configuración anteriores, respaldos y procedimiento de restauración compatible con los datos actuales. Conservar la configuración anterior protegida sin sobrescribirla durante la preparación.

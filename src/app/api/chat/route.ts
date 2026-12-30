@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
 import { normalizeChatHtml } from '@/lib/chat-html';
 import { generateChatResponse, resolveLlmForTenant } from '@/services/sri-api/llm-client';
+import { AgentUnavailable, AgentUsageLimit } from '@/services/sri-api/agent-process';
 import { AssistantError, getAssistantAccess } from '@/services/sri-api/assistant-access';
 import { assistantActions, availableAssistantActions } from '@/services/sri-api/assistant-catalog';
 import { prepareAssistantAction, executeAssistantAction } from '@/services/sri-api/assistant-execution';
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
       return response(output.text, output);
     }
     const llm = await resolveLlmForTenant(access.tenantId);
-    if (!llm.provider) throw new AssistantError(503, 'El proveedor de IA no está disponible. Revisa Configuración → Inteligencia IA.');
+    if (!llm.provider) throw new AssistantError(503, 'El asistente de IA no está disponible. Avisa a un administrador de tu empresa.');
 
     const history = [...(body.history ?? [])];
     while (history[0]?.role === 'assistant') history.shift();
@@ -173,6 +174,8 @@ La aplicación completó una lectura. Responde con los datos disponibles. Si el 
     }
     return response(reply.text, { provider: reply.provider });
   } catch (error) {
+    if (error instanceof AgentUsageLimit) return NextResponse.json({ message: 'Los agentes disponibles alcanzaron su límite de uso. Inténtalo más tarde.' }, { status: 429 });
+    if (error instanceof AgentUnavailable) return NextResponse.json({ message: error.message }, { status: 503 });
     if (error instanceof AssistantError) return NextResponse.json({ message: error.message }, { status: error.status });
     if (error instanceof Error && error.message.startsWith('No autorizado')) {
       return NextResponse.json({ message: 'Inicia sesión para usar el asistente.' }, { status: 401 });

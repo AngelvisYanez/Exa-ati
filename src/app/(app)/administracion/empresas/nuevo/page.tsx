@@ -47,7 +47,7 @@ export default function NuevaEmpresaPage() {
 
   return (
     <>
-      <title>Nueva Empresa - Admin - OFSERCONT IA</title>
+      <title>Nueva Empresa - Admin - EXA ATI</title>
       <Topbar title="Nueva Empresa" backLink={{ href: "/administracion/empresas", label: "Empresas" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Nueva Empresa</h1>

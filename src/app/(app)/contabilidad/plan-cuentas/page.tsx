@@ -168,7 +168,7 @@ export default function PlanCuentasPage() {
 
   return (
     <>
-      <title>Plan de Cuentas - OFSERCONT IA</title>
+      <title>Plan de Cuentas - EXA ATI</title>
       <Topbar title="Plan de Cuentas" backLink={{ href: "/contabilidad", label: "Contabilidad" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

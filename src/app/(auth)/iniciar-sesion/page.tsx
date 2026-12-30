@@ -152,7 +152,7 @@ function LoginPageInner() {
           <h1 className="text-lg sm:text-xl font-bold text-brand-gray-900 tracking-tight">
             Iniciar sesión
           </h1>
-          <p className="text-sm text-brand-gray-500 mt-1">Accede a tu cuenta de OFSERCONT IA</p>
+          <p className="text-sm text-brand-gray-500 mt-1">Accede a tu cuenta de EXA ATI</p>
         </div>
       </div>
 

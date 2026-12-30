@@ -124,7 +124,7 @@ export default function NuevoContactoPage() {
 
   return (
     <>
-      <title>Nuevo Contacto - OFSERCONT IA</title>
+      <title>Nuevo Contacto - EXA ATI</title>
       <Topbar title="Nuevo Contacto" backLink={{ href: "/contactos", label: "Contactos" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Nuevo Contacto</h1>

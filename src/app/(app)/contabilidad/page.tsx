@@ -86,7 +86,7 @@ const sections = [
 export default function ContabilidadPage() {
   return (
     <>
-      <title>Contabilidad - OFSERCONT IA</title>
+      <title>Contabilidad - EXA ATI</title>
       <Topbar title="Contabilidad" />
       <main className="ui-page flex-1">
         <PageHeader

@@ -1,10 +1,13 @@
 import { db } from './db';
 import { encryption } from './encryption';
+import type { IaProvider } from '@/lib/ia-providers';
+import { claudeAgentConfig } from './claude-agent';
+import { codexAgentConfig } from './codex-agent';
 
-export type LlmProvider = 'gemini' | 'claude';
+export type { LlmProvider } from '@/lib/ia-providers';
 
 export type TenantLlmConfig = {
-  provider: LlmProvider;
+  provider: IaProvider;
   model: string | null;
   geminiKey?: string;
   claudeKey?: string;
@@ -53,7 +56,7 @@ export async function getTenantLlmConfig(tenantId: string): Promise<TenantLlmCon
 export async function saveTenantLlmConfig(
   tenantId: string,
   data: {
-    provider?: LlmProvider;
+    provider?: IaProvider;
     model?: string | null;
     geminiApiKey?: string;
     claudeApiKey?: string;
@@ -107,24 +110,18 @@ export async function saveTenantLlmConfig(
 
 export async function getTenantLlmConfigMasked(tenantId: string) {
   const config = await getTenantLlmConfig(tenantId);
-  if (!config) {
-    return {
-      provider: 'gemini' as LlmProvider,
-      model: null,
-      configured: { gemini: false, claude: false },
-      maskedKeys: { gemini: null, claude: null },
-    };
-  }
   return {
-    provider: config.provider,
-    model: config.model,
+    provider: config?.provider ?? 'gemini',
+    model: config?.model ?? null,
     configured: {
-      gemini: !!config.geminiKey || !!process.env.GEMINI_API_KEY,
-      claude: !!config.claudeKey || !!(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY),
+      gemini: !!config?.geminiKey || !!process.env.GEMINI_API_KEY,
+      claude: !!config?.claudeKey || !!(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY),
+      'claude-agent': !!claudeAgentConfig(),
+      'codex-agent': !!codexAgentConfig(),
     },
     maskedKeys: {
-      gemini: maskKey(config.geminiKey),
-      claude: maskKey(config.claudeKey),
+      gemini: maskKey(config?.geminiKey),
+      claude: maskKey(config?.claudeKey),
     },
   };
 }

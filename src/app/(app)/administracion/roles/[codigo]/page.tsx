@@ -152,7 +152,7 @@ function EditarRolContent() {
 
   return (
     <>
-      <title>{`Rol ${codigo} - Admin - OFSERCONT IA`}</title>
+      <title>{`Rol ${codigo} - Admin - EXA ATI`}</title>
       <Topbar title={`Rol ${codigo}`} backLink={{ href: "/administracion/roles", label: "Roles" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start gap-2">

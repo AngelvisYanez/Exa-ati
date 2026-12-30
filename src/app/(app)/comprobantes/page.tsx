@@ -110,7 +110,7 @@ export default function ComprobantesPage() {
 
   return (
     <>
-      <title>Comprobantes - OFSERCONT IA</title>
+      <title>Comprobantes - EXA ATI</title>
       <meta name="description" content="Historial de declaraciones presentadas al SRI con descarga de comprobantes." />
 
       <Topbar title="Comprobantes" period={formatDateRangeLabel(dateRange)} />

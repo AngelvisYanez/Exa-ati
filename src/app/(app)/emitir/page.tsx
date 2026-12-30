@@ -537,8 +537,8 @@ function EmitirPageContent() {
     finally { setEmitiendo(false); }
   };
 
-  if (!hasSriLinked) return (<><title>Emitir - OFSERCONT IA</title><Topbar title="Emitir Comprobantes" /><main className="ui-page flex-1 w-full"><EmptyState title="Vincula tu RUC del SRI en Configuración para emitir comprobantes." /></main></>);
-  if (!selectedTipo) return (<><title>Emitir - OFSERCONT IA</title><Topbar title="Emitir Comprobantes Electrónicos" /><main className="ui-page flex-1"><p className="text-sm text-brand-gray-500">Selecciona el tipo de comprobante a emitir:</p><div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{TIPOS.map(t => (<button key={t.cod} onClick={() => setSelectedTipo(t)} className={`border rounded-xl p-5 flex flex-col gap-3 text-left transition-all cursor-pointer hover:shadow-md ${COLOR_MAP[t.color]}`}><div className="w-10 h-10 rounded-lg border flex items-center justify-center">{t.icon}</div><div><p className="text-sm font-bold">{t.label}</p><p className="text-xs text-brand-gray-500 mt-0.5">{t.desc}</p></div><div className="text-[10px] font-bold flex items-center gap-1 mt-auto">Emitir →</div></button>))}</div></main></>);
+  if (!hasSriLinked) return (<><title>Emitir - EXA ATI</title><Topbar title="Emitir Comprobantes" /><main className="ui-page flex-1 w-full"><EmptyState title="Vincula tu RUC del SRI en Configuración para emitir comprobantes." /></main></>);
+  if (!selectedTipo) return (<><title>Emitir - EXA ATI</title><Topbar title="Emitir Comprobantes Electrónicos" /><main className="ui-page flex-1"><p className="text-sm text-brand-gray-500">Selecciona el tipo de comprobante a emitir:</p><div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{TIPOS.map(t => (<button key={t.cod} onClick={() => setSelectedTipo(t)} className={`border rounded-xl p-5 flex flex-col gap-3 text-left transition-all cursor-pointer hover:shadow-md ${COLOR_MAP[t.color]}`}><div className="w-10 h-10 rounded-lg border flex items-center justify-center">{t.icon}</div><div><p className="text-sm font-bold">{t.label}</p><p className="text-xs text-brand-gray-500 mt-0.5">{t.desc}</p></div><div className="text-[10px] font-bold flex items-center gap-1 mt-auto">Emitir →</div></button>))}</div></main></>);
 
   const t = selectedTipo.cod;
   const totales = t === '01' || t === '03' || t === '04' ? calcTotal(detalles) : null;
@@ -546,7 +546,7 @@ function EmitirPageContent() {
   if (t === '01') {
     return (
       <>
-        <title>Nueva factura - OFSERCONT IA</title>
+        <title>Nueva factura - EXA ATI</title>
         <Topbar title="Nueva factura" />
         <FacturaEmitirForm
           emisores={emisores}
@@ -614,7 +614,7 @@ function EmitirPageContent() {
 
   return (
     <>
-      <title>Emitir {selectedTipo.label} - OFSERCONT IA</title>
+      <title>Emitir {selectedTipo.label} - EXA ATI</title>
       <Topbar title={`Emitir ${selectedTipo.label}`} />
       <main className="ui-page flex-1">
         <Button variant="outline" size="sm" className="self-start" onClick={() => { setSelectedTipo(null); setResultado(null); }}>← Cambiar tipo</Button>

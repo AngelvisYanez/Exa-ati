@@ -74,27 +74,18 @@ export default function Hero() {
                 ))}
               </motion.ul>
 
-              <motion.h1
-                {...anim(0.25)}
-                className="mt-5 text-[2.25rem] leading-[1.02] font-extrabold tracking-[-0.02em] sm:text-5xl lg:text-[3.6rem] xl:text-[4rem]"
-              >
-                Factura, cobra y cumple
-                <br />
-                con el SRI,{" "}
+              <h1 className="mt-5 text-[2.25rem] leading-[1.02] font-extrabold tracking-[-0.02em] sm:text-5xl lg:text-[3.6rem] xl:text-[4rem]">
+                Asistente tributario para{" "}
                 <span className="mk-serif-accent text-brand-red-bright">
-                  sin complicarte.
+                  no obligados
                 </span>
-              </motion.h1>
+              </h1>
 
-              <motion.p
-                {...anim(0.35)}
-                className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/75 sm:text-base"
-              >
-                EXA ATI une facturación electrónica, cuentas por cobrar,
-                sincronización con el SRI, ATS y contabilidad en un solo panel.
-                Para emprendedores y contadores en Quito, Guayaquil, Cuenca y
-                todo Ecuador.
-              </motion.p>
+              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/75 sm:text-base">
+                EXA ATI ayuda a personas no obligadas a llevar contabilidad en
+                Ecuador a emitir facturas electrónicas, consultar sus comprobantes
+                del SRI y organizar sus cobros en un solo panel.
+              </p>
 
               <motion.div {...anim(0.45)} className="mt-7 flex flex-wrap items-center gap-3">
                 <Link

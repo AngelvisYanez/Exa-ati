@@ -135,7 +135,7 @@ export default function AdminAuditoriaPage() {
 
   return (
     <>
-      <title>Auditoría - Admin - OFSERCONT IA</title>
+      <title>Auditoría - Admin - EXA ATI</title>
       <Topbar title="Auditoría del Sistema" backLink={{ href: "/administracion", label: "Admin" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

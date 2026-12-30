@@ -63,7 +63,7 @@ export default function NuevoImpuestoPage() {
 
   return (
     <>
-      <title>Nuevo Impuesto - OFSERCONT IA</title>
+      <title>Nuevo Impuesto - EXA ATI</title>
       <Topbar title="Nuevo Impuesto" backLink={{ href: "/contabilidad/impuestos", label: "Impuestos" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Crear Impuesto</h1>

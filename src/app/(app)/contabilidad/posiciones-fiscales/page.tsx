@@ -114,7 +114,7 @@ export default function PosicionesFiscalesPage() {
 
   return (
     <>
-      <title>Posiciones Fiscales - OFSERCONT IA</title>
+      <title>Posiciones Fiscales - EXA ATI</title>
       <Topbar title="Posiciones Fiscales" backLink={{ href: "/contabilidad", label: "Contabilidad" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

@@ -84,7 +84,7 @@ export default function NuevaCuentaPage() {
 
   return (
     <>
-      <title>Nueva Cuenta - OFSERCONT IA</title>
+      <title>Nueva Cuenta - EXA ATI</title>
       <Topbar title="Nueva Cuenta" backLink={{ href: "/contabilidad/plan-cuentas", label: "Plan de Cuentas" }} />
       <main className="ui-page flex-1">
         <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Crear Cuenta Contable</h1>
