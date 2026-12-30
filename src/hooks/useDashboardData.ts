@@ -4,13 +4,13 @@ import { useState, useEffect, useMemo } from "react";
 import { sriClient, Comprobante } from "@/lib/sriClient";
 import { calculateTaxSummary } from '@/services/sri-api/tax-calculator';
 import {
-  getDefaultDateRange,
   getComprobantesListLimit,
   toDateRangeParams,
+  type DateRange,
 } from "@/components/DateRangeFilter";
-import type { MonthlyPoint } from "@/components/charts/MonthlyTrendChart";
+import type { WeeklyPoint } from "@/components/charts/WeeklyActivityChart";
 
-function toTaxRows(docs: Comprobante[], rucEmisor: string) {
+function toTaxRows(docs: Comprobante[]) {
   return docs.map((d) => ({
     tipo: d.tipoComprobante,
     emisor_ruc: d.emisor?.ruc,
@@ -23,29 +23,21 @@ function toTaxRows(docs: Comprobante[], rucEmisor: string) {
   }));
 }
 
-function groupByMonth(docs: Comprobante[], rucEmisor: string): MonthlyPoint[] {
-  const map = new Map<string, { ventas: number; compras: number }>();
-
-  for (const doc of docs) {
-    if (doc.tipoComprobante !== "01") continue;
-    const date = new Date(doc.fechaEmision);
-    if (Number.isNaN(date.getTime())) continue;
-    const key = date.toLocaleDateString("es-EC", { month: "short", year: "2-digit" });
-    const entry = map.get(key) || { ventas: 0, compras: 0 };
-    const amount = doc.importeTotal || 0;
-    if (doc.emisor?.ruc === rucEmisor) {
-      entry.ventas += amount;
-    } else {
-      entry.compras += amount;
-    }
-    map.set(key, entry);
-  }
-
-  return Array.from(map.entries()).map(([mes, vals]) => ({
-    mes,
-    ventas: vals.ventas,
-    compras: vals.compras,
+function groupByWeek(docs: Comprobante[], rucEmisor: string, { from, to }: DateRange): WeeklyPoint[] {
+  const lastDay = Number(to.slice(-2));
+  const weeks = Array.from({ length: Math.ceil(lastDay / 7) }, (_, index) => ({
+    periodo: `${index * 7 + 1}–${Math.min(index * 7 + 7, lastDay)}`,
+    ventas: 0,
+    compras: 0,
   }));
+  for (const doc of docs) {
+    if (doc.tipoComprobante !== "01" || typeof doc.fechaEmision !== "string") continue;
+    const date = doc.fechaEmision.slice(0, 10);
+    if (date < from || date > to) continue;
+    const week = weeks[Math.floor((Number(date.slice(-2)) - 1) / 7)];
+    if (week) week[doc.emisor?.ruc === rucEmisor ? "ventas" : "compras"] += doc.importeTotal || 0;
+  }
+  return weeks;
 }
 
 export type SyncStatus = {
@@ -64,75 +56,73 @@ export type SyncStatus = {
   };
 };
 
-export function useDashboardData(activeRuc?: string | null) {
-  const dateRange = useMemo(() => getDefaultDateRange(), []);
-  const [docs, setDocs] = useState<Comprobante[]>([]);
-  const [isConnected, setIsConnected] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [rucEmisor, setRucEmisor] = useState("");
-  const [razonSocialEmisor, setRazonSocialEmisor] = useState("");
-  const [certWarning, setCertWarning] = useState<string | null>(null);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
-  const [enProcesoCount, setEnProcesoCount] = useState(0);
-  const [pprCount, setPprCount] = useState(0);
+type DashboardResult = {
+  key: string;
+  docs: Comprobante[] | null;
+  total: number | null;
+  enProcesoCount: number | null;
+  pprCount: number | null;
+  razonSocialEmisor: string;
+  certWarning: string | null;
+  syncStatus: SyncStatus | null;
+};
+
+const noDocs: Comprobante[] = [];
+
+function getCertificateWarning(expiry?: string | null) {
+  if (!expiry) return null;
+  const date = new Date(expiry);
+  const days = Math.ceil((date.getTime() - Date.now()) / 86_400_000);
+  if (!Number.isFinite(days) || days > 30) return null;
+  if (days < 0) return `La firma electrónica venció el ${date.toLocaleDateString("es-EC")}.`;
+  if (days === 0) return "La firma electrónica vence hoy.";
+  return `La firma electrónica vence en ${days} ${days === 1 ? "día" : "días"}.`;
+}
+
+export function useDashboardData(activeRuc: string | null, dateRange: DateRange) {
+  const { from, to } = dateRange;
+  const [result, setResult] = useState<DashboardResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const key = JSON.stringify([activeRuc, from, to, attempt]);
+  const current = result?.key === key ? result : null;
+  const docs = current?.docs ?? noDocs;
+  const rucEmisor = activeRuc ?? "";
 
   useEffect(() => {
-    if (!sriClient.isAuthenticated() || !activeRuc) {
-      setLoading(false);
-      return;
-    }
-
-    const rangeParams = toDateRangeParams(dateRange);
-    setLoading(true);
-
+    if (!sriClient.isAuthenticated() || !activeRuc) return;
+    let active = true;
+    const range = { from, to };
+    const rangeParams = toDateRangeParams(range);
     Promise.all([
-      sriClient.getComprobantes({ limit: getComprobantesListLimit(dateRange), ...rangeParams }),
-      sriClient.getComprobantes({ estado: 'EN_PROCESO', limit: 1 }).catch(() => ({ meta: { total: 0 } })),
-      sriClient.getComprobantes({ estado: 'PPR', limit: 1 }).catch(() => ({ meta: { total: 0 } })),
+      sriClient.getComprobantes({ limit: getComprobantesListLimit(range), ...rangeParams }).catch(() => null),
+      sriClient.getComprobantes({ estado: 'EN_PROCESO', limit: 1 }).catch(() => null),
+      sriClient.getComprobantes({ estado: 'PPR', limit: 1 }).catch(() => null),
       sriClient.getEmisor().catch(() => null),
       sriClient.getSyncStatus().catch(() => null),
     ])
       .then(([compRes, enProcesoRes, pprRes, emisorRes, syncRes]) => {
-        if (compRes?.data) {
-          setDocs(compRes.data);
-          setIsConnected(true);
-        } else {
-          setIsConnected(false);
-        }
-
-        setEnProcesoCount((enProcesoRes as any)?.meta?.total || 0);
-        setPprCount((pprRes as any)?.meta?.total || 0);
-
-        if (emisorRes?.success && emisorRes.emisor) {
-          setRucEmisor(emisorRes.emisor.ruc);
-          setRazonSocialEmisor(emisorRes.emisor.razonSocial || "");
-          if (emisorRes.emisor.certificadoExpiracion) {
-            const expDate = new Date(emisorRes.emisor.certificadoExpiracion);
-            const diffDays = Math.ceil((expDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-            if (diffDays < 0) {
-              setCertWarning(`Firma electrónica expirada hace ${Math.abs(diffDays)} días (fecha: ${expDate.toLocaleDateString()}).`);
-            } else if (diffDays <= 30) {
-              setCertWarning(`Firma electrónica vencerá en ${diffDays} días (fecha: ${expDate.toLocaleDateString()}).`);
-            } else {
-              setCertWarning(null);
-            }
-          }
-        }
-
-        if (syncRes?.success) {
-          setSyncStatus({
+        if (!active) return;
+        const emisor = emisorRes?.success && emisorRes.emisor?.ruc === activeRuc ? emisorRes.emisor : null;
+        setResult({
+          key,
+          docs: Array.isArray(compRes?.data) ? compRes.data : null,
+          total: compRes?.meta?.total ?? null,
+          enProcesoCount: enProcesoRes?.meta?.total ?? null,
+          pprCount: pprRes?.meta?.total ?? null,
+          razonSocialEmisor: emisor?.razonSocial || "",
+          certWarning: getCertificateWarning(emisor?.certificadoExpiracion),
+          syncStatus: syncRes?.success && syncRes.counts ? {
             lastSyncAt: syncRes.lastSyncAt,
             lastSync: syncRes.lastSync,
             counts: syncRes.counts,
-          });
-        }
-      })
-      .catch(() => setIsConnected(false))
-      .finally(() => setLoading(false));
-  }, [dateRange, activeRuc]);
+          } : null,
+        });
+      });
+    return () => { active = false; };
+  }, [activeRuc, from, to, key]);
 
   const taxSummary = useMemo(
-    () => calculateTaxSummary(toTaxRows(docs, rucEmisor), rucEmisor),
+    () => calculateTaxSummary(toTaxRows(docs), rucEmisor),
     [docs, rucEmisor]
   );
 
@@ -156,20 +146,22 @@ export function useDashboardData(activeRuc?: string | null) {
     },
   ];
 
-  const monthlyTrend = useMemo(() => groupByMonth(docs, rucEmisor), [docs, rucEmisor]);
+  const weeklyTrend = useMemo(() => groupByWeek(docs, rucEmisor, { from, to }), [docs, rucEmisor, from, to]);
 
   return {
-    loading,
-    isConnected,
-    rucEmisor,
-    razonSocialEmisor,
-    certWarning,
+    loading: Boolean(activeRuc) && !current,
+    isConnected: Boolean(current?.docs),
+    loadError: current?.docs === null,
+    retry: () => setAttempt((value) => value + 1),
+    loadedCount: docs.length,
+    totalCount: current?.total ?? null,
+    razonSocialEmisor: current?.razonSocialEmisor ?? "",
+    certWarning: current?.certWarning ?? null,
     taxSummary,
     categories,
-    monthlyTrend,
+    weeklyTrend,
     totalVentas: taxSummary.totalVentasImporte,
-    totalCompras: taxSummary.totalComprasImporte,
-    ivaAPagar: taxSummary.ivaAPagarNeto,
+    totalCompras: taxSummary.compras.reduce((total, doc) => total + (Number(doc.importe_total) || 0), 0),
     ventasCount: taxSummary.ventas.length,
     comprasCount: taxSummary.compras.length,
     retencionesCount: taxSummary.retenciones.length,
@@ -177,8 +169,8 @@ export function useDashboardData(activeRuc?: string | null) {
     notasCreditoCount: docs.filter((d) => d.tipoComprobante === "04").length,
     notasDebitoCount: docs.filter((d) => d.tipoComprobante === "05").length,
     recentDocs: docs.slice(0, 6),
-    syncStatus,
-    enProcesoCount,
-    pprCount,
+    syncStatus: current?.syncStatus ?? null,
+    enProcesoCount: current?.enProcesoCount ?? null,
+    pprCount: current?.pprCount ?? null,
   };
 }

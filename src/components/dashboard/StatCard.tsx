@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { formatCount } from "@/lib/chartTheme";
 
 type StatCardProps = {
   title: string;
@@ -51,28 +52,23 @@ export function KpiCard({
   label,
   value,
   count,
-  detail,
-  loading,
 }: {
   label: string;
   value: string;
   count?: number;
-  detail?: string;
-  loading?: boolean;
 }) {
   return (
-    <Card className="shadow-sm border border-brand-gray-200 hover:shadow-md transition-shadow duration-200">
-      <CardContent className="pt-4 pb-4">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-brand-gray-400">
-          {label}
-        </p>
-        <p className="text-xl font-bold text-brand-gray-900 mt-1 tabular-nums">{loading ? "—" : value}</p>
-        {count !== undefined && (
-          <p className="text-[11px] text-brand-gray-500 mt-0.5">{count} documentos</p>
-        )}
-        {detail && (
-          <p className="text-[11px] text-brand-gray-500 mt-0.5">{detail}</p>
-        )}
+    <Card className="min-w-0 gap-0 border border-brand-gray-200 py-0 ring-0">
+      <CardContent className="@container px-3.5 py-3.5 sm:px-4 sm:py-4">
+        <dl>
+          <dt className="text-sm leading-5 font-semibold text-brand-gray-700">{label}</dt>
+          <dd className="mt-1.5 text-[clamp(1.25rem,10cqi,1.875rem)] leading-tight font-semibold tracking-[-0.035em] text-brand-gray-900 tabular-nums [overflow-wrap:anywhere]">
+            {value}
+          </dd>
+          {count !== undefined && (
+            <dd className="mt-1.5 text-[0.8125rem] leading-5 text-brand-gray-600">{formatCount(count)} {count === 1 ? "factura" : "facturas"}</dd>
+          )}
+        </dl>
       </CardContent>
     </Card>
   );
