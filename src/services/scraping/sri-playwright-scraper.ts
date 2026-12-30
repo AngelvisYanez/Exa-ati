@@ -9,6 +9,7 @@ import { getChromiumExecutablePath } from './chromium';
 import { db } from '../sri-api/db';
 import { saveAutorizadoXml } from '../sri-api/comprobante-importer';
 import { resolveComprobanteXml } from '../sri-api/comprobante-xml-resolver';
+import { fetchAutorizacionXmls } from './sri-autorizacion-xml';
 
 /** True solo si todos los comprobantes del job tienen XML en sistema/BD. */
 export function isMassDownloadFullySynced(summary: MassDownloadSummary): boolean {
@@ -139,6 +140,10 @@ export class SriPlaywrightScraper {
   /** Si está definido, solo descarga esas claves de acceso. */
   private targetClaves: Set<string> | null = null;
   private seenTargetClaves: Set<string> = new Set();
+  /** Claves cuyo XML ya consta en sistema (evita consultas repetidas al servidor). */
+  private storedClaves: Set<string> = new Set();
+  /** Se apaga si el web service de autorización no responde desde esta IP. */
+  private soapXmlDisabled = false;
 
   constructor(opts?: ScrapeOptions) {
     this.headless = opts?.headless ?? process.env.HEADLESS !== 'false';
@@ -558,6 +563,8 @@ export class SriPlaywrightScraper {
 
     this.targetClaves = null;
     this.seenTargetClaves = new Set();
+    this.storedClaves = new Set();
+    this.soapXmlDisabled = false;
     try {
       const rawOpts = job.options
         ? typeof job.options === 'string'
@@ -1097,6 +1104,13 @@ export class SriPlaywrightScraper {
 
       await log(`Página ${pageNum}: ${rowsData.length} filas con clave de acceso`);
 
+      // Vía rápida: pedir por SOAP (sin CAPTCHA ni clics) los XML que falten en esta página.
+      // Las filas que no se obtengan siguen abajo por el clic en el portal.
+      const pageClaves = rowsData
+        .map((r) => (colIdx.clave !== -1 && colIdx.clave < r.textos.length ? r.textos[colIdx.clave] : '').match(/\d{49}/)?.[0])
+        .filter((c): c is string => Boolean(c) && (!this.targetClaves || this.targetClaves.has(c!)));
+      await this._prefetchXmlsViaSoap(pageClaves, xmlDir, counters, log);
+
       for (const row of rowsData) {
         const textos = row.textos;
         const rawClave = (colIdx.clave !== -1 && colIdx.clave < textos.length) ? textos[colIdx.clave] : '';
@@ -1282,13 +1296,79 @@ export class SriPlaywrightScraper {
 
   /** XML usable en comprobante_xmls / disco del sistema (no solo tmp de descarga). */
   private async _xmlAlreadyInSystem(claveAcceso: string): Promise<boolean> {
+    if (this.storedClaves.has(claveAcceso)) return true;
     try {
-      if (this.connectorBridge) return await this.connectorBridge.hasXml(claveAcceso);
-      const xml = await resolveComprobanteXml(claveAcceso, { fetchFromSri: false });
-      return Boolean(xml && xml.trim().length > 50);
+      let stored: boolean;
+      if (this.connectorBridge) {
+        stored = await this.connectorBridge.hasXml(claveAcceso);
+      } else {
+        const xml = await resolveComprobanteXml(claveAcceso, { fetchFromSri: false });
+        stored = Boolean(xml && xml.trim().length > 50);
+      }
+      if (stored) this.storedClaves.add(claveAcceso);
+      return stored;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * SOAP solo sirve si sale por la IP del cliente: el SRI bloquea la del servidor.
+   * Activo por defecto en el conector local; en servidor solo con SRI_SOAP_XML=true.
+   */
+  private _soapXmlEnabled(): boolean {
+    if (this.soapXmlDisabled) return false;
+    const flag = (process.env.SRI_SOAP_XML || '').toLowerCase();
+    return this.connectorBridge ? flag !== 'false' : flag === 'true';
+  }
+
+  private async _prefetchXmlsViaSoap(
+    claves: string[],
+    xmlDir: string,
+    counters: ScrapeCounters,
+    log: (msg: string) => Promise<void>,
+  ): Promise<void> {
+    if (!this._soapXmlEnabled() || claves.length === 0) return;
+    const pending: string[] = [];
+    for (const clave of new Set(claves)) {
+      if (!(await this._xmlAlreadyInSystem(clave))) pending.push(clave);
+    }
+    if (pending.length === 0) return;
+
+    await log(`Web service SRI: solicitando ${pending.length} XML sin pasar por el portal...`);
+    let ok = 0;
+    const { unreachable } = await fetchAutorizacionXmls(pending, {
+      concurrency: Number(process.env.SRI_SOAP_CONCURRENCY || 4) || 4,
+      onResult: async (r) => {
+        if (!r.ok) {
+          if (r.reason !== 'red') await log(`Web service SRI sin XML para ${r.clave}: ${r.detail}`);
+          return;
+        }
+        const xmlPath = path.join(xmlDir, `${r.clave}.xml`);
+        try {
+          fs.writeFileSync(xmlPath, r.xml, 'utf-8');
+        } catch (e: any) {
+          await log(`No se pudo guardar XML local ${r.clave}: ${e.message}`);
+          return;
+        }
+        counters.xmls++;
+        const synced = this.connectorBridge
+          ? await this._uploadDownloadedXml(xmlPath, r.clave, log)
+          : await this._syncDownloadedXmlToSystem(xmlPath, r.clave, log);
+        if (synced) {
+          this.storedClaves.add(r.clave);
+          ok++;
+        }
+      },
+    });
+    if (unreachable) {
+      this.soapXmlDisabled = true;
+      await log('Web service SRI no responde desde esta conexión; se continúa descargando desde el portal.');
+    }
+    await log(
+      `Web service SRI: ${ok}/${pending.length} XML guardados` +
+        (ok < pending.length ? '; el resto se descargará desde el portal.' : '.'),
+    );
   }
 
   private async _uploadDownloadedXml(
