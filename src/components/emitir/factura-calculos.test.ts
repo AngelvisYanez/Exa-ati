@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calcularPosTotals } from "@/services/sri-api/pos";
 import {
   ID_CONSUMIDOR_FINAL,
   NOMBRE_CONSUMIDOR_FINAL,
@@ -181,6 +182,18 @@ describe("reglas de la pantalla", () => {
     expect(bloqueado.puedeEmitir).toBe(false);
     expect(bloqueado.consumidorFinalExcedido).toBe(true);
     expect(calcTotal(fuera).total).toBe(50.01);
+  });
+
+  it("el total cuadra con el IVA redondeado y con el punto de venta", () => {
+    const linea = (precioUnitario: number, iva: string, cantidad = 1): DetalleItem => ({ codigoPrincipal: "A", descripcion: "A", cantidad, precioUnitario, descuento: 0, iva });
+    expect(calcTotal([linea(12.5, "2")])).toEqual({ sinImp: 12.5, desc: 0, conIVA: 1.88, total: 14.38 });
+    for (let centavos = 1; centavos <= 3000; centavos++) {
+      const lineas = [linea(centavos / 100, "2"), linea(centavos / 70, "3", 3), linea(1.111111, "0")];
+      const { total, conIVA } = calcTotal(lineas);
+      const ticket = calcularPosTotals(lineas.map((l) => ({ codigo: "A", descripcion: "A", cantidad: l.cantidad, precioUnitario: l.precioUnitario, ivaPorcentaje: { "2": 15, "3": 5, "0": 0 }[l.iva] ?? 0 })));
+      expect(total, `${centavos}`).toBe(ticket.total);
+      expect(conIVA, `${centavos}`).toBe(ticket.totalIVA);
+    }
   });
 
   it("advierte bancarización desde el umbral en efectivo y no bloquea", () => {

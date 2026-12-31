@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/apiFetch";
 import { PLAN_UNICO, planAti, esSuscripcionAti, desglosePlanUnico, precioUsd } from "@/lib/plan-unico";
 import { getPlanPrice, type PlanPeriod } from "@/lib/plans";
+import Topbar from "@/components/layout/Topbar";
 import { useAuth } from "@/contexts/AuthContext";
 import BankAccountsForPayment from "@/components/billing/BankAccountsForPayment";
 import BendoPagoButton from "@/components/billing/BendoPagoButton";
@@ -132,7 +133,7 @@ function SuscripcionContent() {
   return (
     <main className="ui-page mx-auto max-w-3xl space-y-4">
       <div>
-        <h1 className="text-2xl font-extrabold">Suscripción</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Suscripción</h1>
         <p className="mt-1 text-sm text-brand-gray-600">{plan.nombre}</p>
         {cuenta?.estado === "pendiente" && <p role="status" className="mt-2 text-sm font-semibold">Completa el pago para activar tu plan. Tu panel se habilita en cuanto se apruebe.</p>}
         {prueba && cuenta?.vence && <p className="mt-2 text-sm font-semibold">Tu prueba gratis termina el {fechaLocal(cuenta.vence)}.</p>}
@@ -234,5 +235,10 @@ function SuscripcionContent() {
 }
 
 export default function SuscripcionPage() {
-  return <Suspense fallback={<p role="status">Cargando suscripción…</p>}><SuscripcionContent /></Suspense>;
+  return (
+    <>
+      <Topbar title="Suscripción" hideTitle />
+      <Suspense fallback={<p className="p-6" role="status">Cargando suscripción…</p>}><SuscripcionContent /></Suspense>
+    </>
+  );
 }

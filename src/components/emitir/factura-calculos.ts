@@ -1,7 +1,6 @@
 /**
  * Cálculo y armado del payload de factura.
- * Réplica exacta de la lógica que ya usaba /emitir: el importe total
- * no suma la propina; la propina viaja en su propio campo.
+ * El importe total no suma la propina; la propina viaja en su propio campo.
  */
 
 import {
@@ -119,22 +118,23 @@ export function tarifaIva(codigo: string): number {
   return COD_IVA.find((item) => item.value === codigo)?.tarifa || 0;
 }
 
+/**
+ * El total suma el IVA ya redondeado por tarifa, igual que el XML y que
+ * `calcularPosTotals`: así el importe siempre cuadra con sus impuestos.
+ */
 export function calcTotal(detalles: DetalleItem[]): { sinImp: number; desc: number; conIVA: number; total: number } {
   let sinImp = 0;
   let desc = 0;
-  let total = 0;
   for (const d of detalles) {
-    const base = d.cantidad * d.precioUnitario;
-    sinImp += base - d.descuento;
+    sinImp += d.cantidad * d.precioUnitario - d.descuento;
     desc += d.descuento;
-    const iva = tarifaIva(d.iva);
-    total += (base - d.descuento) * (1 + iva / 100);
   }
+  const iva = totalConImpuestosDe(detalles).reduce((suma, { valor }) => suma + valor, 0);
   return {
     sinImp: Number(sinImp.toFixed(2)),
     desc: Number(desc.toFixed(2)),
-    conIVA: Number((total - sinImp).toFixed(2)),
-    total: Number(total.toFixed(2)),
+    conIVA: Number(iva.toFixed(2)),
+    total: Number((sinImp + iva).toFixed(2)),
   };
 }
 

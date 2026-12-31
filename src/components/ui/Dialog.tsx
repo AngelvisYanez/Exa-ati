@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useCallback, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useCallback, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -26,6 +26,8 @@ const sizeClasses: Record<string, string> = {
   "2xl": "max-w-[calc(100vw-32px)] lg:max-w-6xl",
 };
 
+const sinSuscripcion = () => () => {};
+
 export default function Dialog({
   open,
   onClose,
@@ -38,6 +40,8 @@ export default function Dialog({
   initialFocusRef,
   panelClassName = "",
 }: DialogProps) {
+  // El servidor y la hidratación no pintan nada; así una ventana que nace abierta no descuadra.
+  const enNavegador = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -97,7 +101,7 @@ export default function Dialog({
     };
   }, [open, focusTrap]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!open || !enNavegador) return null;
 
   return createPortal(
     <div

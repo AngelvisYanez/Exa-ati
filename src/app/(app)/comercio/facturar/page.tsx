@@ -16,6 +16,7 @@ import {
   Plus, Trash2, User, Package, Search,
   Send, CheckCircle, Loader2, X, List
 } from "lucide-react";
+import { calcularTotalesTicket } from "../../punto-de-venta/_lib/pos-calc";
 
 const TIPOS_ID = [
   { value: '04', label: 'RUC' },
@@ -60,23 +61,14 @@ function createItem(): EcomItem {
   return { id: crypto.randomUUID(), codigo: '', descripcion: '', cantidad: 1, precioUnitario: 0, ivaPorcentaje: 15, descuento: 0 };
 }
 
+/** Mismo cálculo que `calcularEcommerceTotals`: el total suma el IVA redondeado por tarifa. */
 function calcTotals(items: EcomItem[]) {
-  let subtotal = 0;
-  let descTotal = 0;
-  let ivaTotal = 0;
-  for (const item of items) {
-    const base = item.cantidad * item.precioUnitario;
-    const desc = item.descuento || 0;
-    const neto = base - desc;
-    subtotal += neto;
-    descTotal += desc;
-    ivaTotal += neto * item.ivaPorcentaje / 100;
-  }
+  const totales = calcularTotalesTicket(items);
   return {
-    subtotal: Number(subtotal.toFixed(2)),
-    descuentos: Number(descTotal.toFixed(2)),
-    iva: Number(ivaTotal.toFixed(2)),
-    total: Number((subtotal + ivaTotal).toFixed(2)),
+    subtotal: totales.subtotalSinImpuesto,
+    descuentos: totales.totalDescuento,
+    iva: totales.totalIVA,
+    total: totales.total,
   };
 }
 
