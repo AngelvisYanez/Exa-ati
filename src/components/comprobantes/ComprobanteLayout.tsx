@@ -38,13 +38,13 @@ export default function ComprobanteLayout({
               Emisión
             </button>
             <ChevronRight className="size-3.5" aria-hidden />
-            <Link href="/comprobantes" className={cn("rounded-sm hover:text-brand-gray-800", foco)}>
-              Comprobantes
+            <Link href="/documentos" className={cn("rounded-sm hover:text-brand-gray-800", foco)}>
+              Documentos
             </Link>
             <ChevronRight className="size-3.5" aria-hidden />
             <span className="text-brand-gray-800">{miga}</span>
           </nav>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-brand-gray-900">{titulo}</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-brand-gray-900">{titulo}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={onCambiarTipo} className={cn(boton.secundario, "px-3")}>

@@ -21,7 +21,7 @@ export default function Stepper({ pasos, ariaLabel }: StepperProps) {
       {steps.map((paso, index) => {
         const esActual = paso.n === actual;
         return (
-          <li key={paso.n} className="flex min-w-0 items-center gap-2">
+          <li key={paso.n} className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => irAlPaso(paso.n)}
@@ -31,14 +31,14 @@ export default function Stepper({ pasos, ariaLabel }: StepperProps) {
               <span
                 className={cn(
                   "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                  paso.estado === "completo" && "bg-success text-white",
+                  paso.estado === "completo" && "bg-exito-solido text-white",
                   paso.estado === "actual" && "bg-brand-red text-white ring-4 ring-brand-red/15",
-                  paso.estado === "pendiente" && "bg-brand-gray-200 text-brand-gray-500",
+                  paso.estado === "pendiente" && "bg-brand-gray-200 text-brand-gray-600",
                 )}
               >
                 {paso.estado === "completo" ? <Check className="size-3.5" aria-hidden /> : paso.n}
               </span>
-              <span className={cn("text-[13px] whitespace-nowrap", esActual ? "font-semibold text-brand-gray-900" : "text-brand-gray-500")}>
+              <span className={cn("text-[13px] whitespace-nowrap", esActual ? "font-semibold text-brand-gray-900" : "text-brand-gray-500 max-sm:sr-only")}>
                 {paso.label}
               </span>
             </button>

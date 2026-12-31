@@ -175,11 +175,11 @@ function EditarPlanContent() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Card className="p-5 flex flex-col gap-4">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-brand-gray-400">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-brand-gray-500">
                 Código
               </p>
               <p className="font-mono text-sm font-semibold text-brand-gray-800">{codigo}</p>
-              <p className="text-[11px] text-brand-gray-400 mt-1">
+              <p className="text-[11px] text-brand-gray-500 mt-1">
                 {esSistema ? "Plan de sistema" : "Plan personalizado"} · {tenantsCount} tenant(s)
               </p>
             </div>
@@ -267,7 +267,7 @@ function EditarPlanContent() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-brand-gray-800">Módulos del plan</h2>
-                <p className="text-[11px] text-brand-gray-400">
+                <p className="text-[11px] text-brand-gray-500">
                   Qué puede ver un usuario suscrito (después de cruzar con su rol). Seleccionados:{" "}
                   {selected.size}
                 </p>
@@ -280,12 +280,12 @@ function EditarPlanContent() {
                 return (
                   <div key={grupo} className="border border-brand-gray-100 rounded-lg p-3">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-brand-gray-400">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-brand-gray-500">
                         {grupo}
                       </span>
                       <button
                         type="button"
-                        className="text-[11px] font-semibold text-brand-red cursor-pointer"
+                        className="text-[11px] font-semibold text-acento cursor-pointer"
                         onClick={() => toggleGroup(mods, !allOn)}
                       >
                         {allOn ? "Quitar grupo" : "Marcar grupo"}
@@ -305,7 +305,7 @@ function EditarPlanContent() {
                           />
                           <span>
                             {m.nombre}{" "}
-                            <span className="font-mono text-[10px] text-brand-gray-400">
+                            <span className="font-mono text-[10px] text-brand-gray-500">
                               {m.codigo}
                             </span>
                           </span>

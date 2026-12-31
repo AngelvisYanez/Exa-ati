@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { ArrowLeft, ChevronRight, Plus, X } from "lucide-react";
 import Topbar from "@/components/layout/Topbar";
 import { sriClient } from "@/lib/sriClient";
 import { apiFetch } from "@/lib/apiFetch";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import FacturaEmitirForm from "@/components/emitir/FacturaEmitirForm";
 import type { ProductoInventario as ProductoCatalogo } from "@/components/comprobantes/types";
@@ -18,29 +20,23 @@ import type { CotizacionDetalle } from "@/services/sri-api/cotizaciones";
 import PuntoEmisionSelect from "@/components/comprobantes/PuntoEmisionSelect";
 import { COD_IVA, FORMA_PAGO, LINEA_VACIA, buildFacturaDatos, calcTotal, conFilaSiguiente, detallesAdicionalesDe, lineaEnBlanco, type DetalleItem } from "@/components/emitir/factura-calculos";
 
-const TIPOS: ({ cod: string; label: string; desc: string; color: string; icon: React.ReactNode })[] = [
-  { cod: '01', label: 'Factura', desc: 'Comprobante de venta', color: 'emerald',
+const TIPOS: ({ cod: string; label: string; desc: string; icon: React.ReactNode })[] = [
+  { cod: '01', label: 'Factura', desc: 'Comprobante de venta',
     icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg> },
-  { cod: '03', label: 'Liquidación de Compra', desc: 'Adquisición a personas no obligadas', color: 'sky',
+  { cod: '03', label: 'Liquidación de Compra', desc: 'Adquisición a personas no obligadas',
     icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87" /><path d="M16 3.13a4 4 0 010 7.75" /></svg> },
-  { cod: '04', label: 'Nota de Crédito', desc: 'Anulación o descuento', color: 'amber',
+  { cod: '04', label: 'Nota de Crédito', desc: 'Anulación o descuento',
     icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5" /><path d="M18 2l4 4-9 9-4-1 1-4 9-9z" /></svg> },
-  { cod: '05', label: 'Nota de Débito', desc: 'Incremento del valor', color: 'red',
+  { cod: '05', label: 'Nota de Débito', desc: 'Incremento del valor',
     icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg> },
-  { cod: '06', label: 'Guía de Remisión', desc: 'Transporte de mercadería', color: 'blue',
+  { cod: '06', label: 'Guía de Remisión', desc: 'Transporte de mercadería',
     icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path d="M22 12h-4l-3 9H9l-3-9H2" /><path d="M9 3l3 9 3-9" /></svg> },
-  { cod: '07', label: 'Comprobante de Retención', desc: 'Retención en la fuente', color: 'violet',
+  { cod: '07', label: 'Comprobante de Retención', desc: 'Retención en la fuente',
     icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg> },
 ];
 
-const COLOR_MAP: Record<string, string> = {
-  emerald: 'border-success-light/40 bg-success-pale text-success hover:bg-success-pale',
-  sky: 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100',
-  amber: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100',
-  red: 'border-brand-red-pale bg-brand-red-subtle text-brand-red hover:bg-red-100',
-  blue: 'border-sky-200 bg-sky-50 text-brand-sky hover:bg-sky-100',
-  violet: 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100',
-};
+const selectCampo = "h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60";
+const tituloSeccion = "text-base font-semibold text-brand-gray-900";
 
 const TIPOS_ID = [
   { value: '04', label: 'RUC' },
@@ -111,7 +107,7 @@ export default function EmitirPage() {
       fallback={
         <>
           <Topbar title="Emitir" />
-          <main className="ui-page flex-1 flex items-center justify-center text-sm text-brand-gray-400">
+          <main className="ui-page flex-1 flex items-center justify-center text-sm text-brand-gray-500">
             Cargando…
           </main>
         </>
@@ -538,7 +534,36 @@ function EmitirPageContent() {
   };
 
   if (!hasSriLinked) return (<><title>Emitir - EXA ATI</title><Topbar title="Emitir Comprobantes" /><main className="ui-page flex-1 w-full"><EmptyState title="Vincula tu RUC del SRI en Configuración para emitir comprobantes." /></main></>);
-  if (!selectedTipo) return (<><title>Emitir - EXA ATI</title><Topbar title="Emitir Comprobantes Electrónicos" /><main className="ui-page flex-1"><p className="text-sm text-brand-gray-500">Selecciona el tipo de comprobante a emitir:</p><div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{TIPOS.map(t => (<button key={t.cod} onClick={() => setSelectedTipo(t)} className={`border rounded-xl p-5 flex flex-col gap-3 text-left transition-all cursor-pointer hover:shadow-md ${COLOR_MAP[t.color]}`}><div className="w-10 h-10 rounded-lg border flex items-center justify-center">{t.icon}</div><div><p className="text-sm font-bold">{t.label}</p><p className="text-xs text-brand-gray-500 mt-0.5">{t.desc}</p></div><div className="text-[10px] font-bold flex items-center gap-1 mt-auto">Emitir →</div></button>))}</div></main></>);
+  if (!selectedTipo) return (
+    <>
+      <title>Emitir - EXA ATI</title>
+      <Topbar title="Emitir" hideTitle />
+      <main className="ui-page flex-1">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-brand-gray-900 md:text-[28px]">Emitir</h1>
+          <p className="mt-1 text-sm text-brand-gray-600">Elige el comprobante que vas a enviar al SRI.</p>
+        </div>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {TIPOS.map((tipo) => (
+            <li key={tipo.cod}>
+              <button
+                type="button"
+                onClick={() => setSelectedTipo(tipo)}
+                className="flex h-full min-h-20 w-full cursor-pointer items-center gap-3.5 rounded-xl border border-brand-gray-200 bg-card p-4 text-left transition-colors hover:border-brand-gray-400 hover:bg-brand-gray-50 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-activo text-acento">{tipo.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-brand-gray-900">{tipo.label}</span>
+                  <span className="mt-0.5 block text-sm text-brand-gray-600">{tipo.desc}</span>
+                </span>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-brand-gray-500" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </>
+  );
 
   const t = selectedTipo.cod;
   const totales = t === '01' || t === '03' || t === '04' ? calcTotal(detalles) : null;
@@ -617,20 +642,20 @@ function EmitirPageContent() {
       <title>Emitir {selectedTipo.label} - EXA ATI</title>
       <Topbar title={`Emitir ${selectedTipo.label}`} />
       <main className="ui-page flex-1">
-        <Button variant="outline" size="sm" className="self-start" onClick={() => { setSelectedTipo(null); setResultado(null); }}>← Cambiar tipo</Button>
-        <Card className="p-5 flex flex-col gap-5">
+        <Button variant="outline" size="sm" className="self-start" onClick={() => { setSelectedTipo(null); setResultado(null); }}><ArrowLeft aria-hidden className="size-4" /> Cambiar tipo</Button>
+        <Card className="flex flex-col gap-6 p-4 md:p-5">
 
           {/* === COMMON SECTION === */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="flex flex-col gap-1.5"><Label>RUC Emisor *</Label>
               {loadingEmisores ? (
-                <Input value="Cargando..." disabled className="text-brand-gray-400" />
+                <Input value="Cargando..." disabled className="text-brand-gray-500" />
               ) : (
                 <select value={emisorRuc} onChange={e => {
                   const sel = emisores.find(em => em.ruc === e.target.value);
                   setEmisorRuc(e.target.value);
                   if (sel?.ambiente) setAmbiente(sel.ambiente);
-                }} className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm">
+                }} className={selectCampo}>
                   <option value="">Seleccionar RUC...</option>
                   {emisores.map(em => (
                     <option key={em.ruc} value={em.ruc}>
@@ -642,7 +667,7 @@ function EmitirPageContent() {
             </div>
             <div className="flex flex-col gap-1.5"><Label>Fecha Emisión *</Label><Input type="date" value={fechaEmision} onChange={e => setFechaEmision(e.target.value)} /></div>
             <div className="flex flex-col gap-1.5"><Label>Número de esta emisión (opcional)</Label><Input value={secuencial} onChange={e => setSecuencial(e.target.value.replace(/\D/g, "").slice(0, 9))} placeholder="Vacío = el siguiente de la serie" /></div>
-            <div className="flex flex-col gap-1.5"><Label>Moneda</Label><Input value="USD" disabled className="text-brand-gray-400" /></div>
+            <div className="flex flex-col gap-1.5"><Label>Moneda</Label><Input value="USD" disabled className="text-brand-gray-500" /></div>
           </div>
 
           <PuntoEmisionSelect
@@ -656,8 +681,8 @@ function EmitirPageContent() {
 
           {/* === AMBIENTE === */}
           <div className="flex items-center gap-4 p-3 bg-brand-gray-50 rounded-lg border">
-            <span className="text-xs font-bold uppercase text-brand-gray-500">Ambiente</span>
-            <span className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs rounded-md border font-semibold ${ambiente === '2' ? 'bg-success-pale border-success-light text-success' : 'bg-amber-100 border-amber-400 text-amber-800'}`}>
+            <span className={tituloSeccion}>Ambiente</span>
+            <span className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs rounded-md border font-semibold ${ambiente === '2' ? 'bg-success-pale border-success-light text-success' : 'bg-aviso-pale border-brand-amber/40 text-aviso'}`}>
               {ambiente === '2' ? 'Producción' : 'Pruebas'}
             </span>
             <span className="text-xs text-brand-gray-500">Configurado en el establecimiento elegido (Autorizaciones).</span>
@@ -667,7 +692,7 @@ function EmitirPageContent() {
           <div>
             <div className="flex flex-col gap-1.5">
               <Label>{tipoContacto === 'proveedor' ? 'Proveedor registrado' : 'Cliente registrado'}</Label>
-              <select value={contactos.some(c => c.identificacion === identificacion) ? identificacion : ''} onChange={e => seleccionarContacto(e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm">
+              <select value={contactos.some(c => c.identificacion === identificacion) ? identificacion : ''} onChange={e => seleccionarContacto(e.target.value)} className={selectCampo}>
                 <option value="">— Nuevo: ingresar datos manualmente —</option>
                 {contactos.map(c => (
                   <option key={c.id} value={c.identificacion}>
@@ -678,7 +703,7 @@ function EmitirPageContent() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mt-3">
             <div className="flex flex-col gap-1.5"><Label>Tipo ID</Label>
-              <select value={tipoId} onChange={e => setTipoId(e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm">{TIPOS_ID.map(ti => <option key={ti.value} value={ti.value}>{ti.label}</option>)}</select>
+              <select value={tipoId} onChange={e => setTipoId(e.target.value)} className={selectCampo}>{TIPOS_ID.map(ti => <option key={ti.value} value={ti.value}>{ti.label}</option>)}</select>
             </div>
             <div className="flex flex-col gap-1.5"><Label>Identificación *</Label><Input value={identificacion} onChange={e => setIdentificacion(e.target.value)} placeholder="Número" /></div>
             <div className="flex flex-col gap-1.5 col-span-2"><Label>Razón Social *</Label><Input value={razonSocial} onChange={e => setRazonSocial(e.target.value)} placeholder="Nombre" /></div>
@@ -689,13 +714,13 @@ function EmitirPageContent() {
           {/* === FACTURA / LC / NC: DETALLES === */}
           {(t === '01' || t === '03' || t === '04') && (
             <div>
-              <div className="flex items-center justify-between mb-3"><h4 className="text-xs font-bold uppercase text-brand-gray-500">Detalles</h4><Button variant="outline" size="xs" onClick={agregarDetalle}>+ Agregar</Button></div>
+              <div className="flex items-center justify-between mb-3"><h2 className={tituloSeccion}>Detalles</h2><Button type="button" variant="outline" size="sm" onClick={agregarDetalle}><Plus aria-hidden className="size-4" /> Agregar</Button></div>
               {detalles.map((d, i) => {
                 const sel = productos.find(p => p.codigo === d.codigoPrincipal);
                 return (
                 <div key={i} className="border border-brand-gray-200 rounded-lg p-3 grid grid-cols-2 md:grid-cols-8 gap-2 mb-2">
-                  <div className="col-span-4"><Label className="text-[10px]">Producto / Servicio (inventario)</Label>
-                    <select value={d.codigoPrincipal} onChange={e => seleccionarProducto(i, e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2 text-xs w-full">
+                  <div className="col-span-4"><Label className="mb-1.5">Producto / Servicio (inventario)</Label>
+                    <select value={d.codigoPrincipal} onChange={e => seleccionarProducto(i, e.target.value)} className={selectCampo}>
                       <option value="">Seleccionar del inventario...</option>
                       {productos.map(p => (
                         <option key={p.id} value={p.codigo}>
@@ -704,13 +729,13 @@ function EmitirPageContent() {
                       ))}
                     </select>
                   </div>
-                  <div><Label className="text-[10px]">Cant.</Label><Input type="number" size={1} value={d.cantidad} onChange={e => { const n = [...detalles]; n[i].cantidad = parseFloat(e.target.value) || 0; setDetalles(n); }} /></div>
-                  <div><Label className="text-[10px]">P. Unit.</Label><Input type="number" size={1} value={d.precioUnitario} disabled={!!sel} title={sel ? 'Precio definido en inventario' : ''} onChange={e => { const n = [...detalles]; n[i].precioUnitario = parseFloat(e.target.value) || 0; setDetalles(n); }} /></div>
-                  <div><Label className="text-[10px]">Desc.</Label><Input type="number" size={1} value={d.descuento} onChange={e => { const n = [...detalles]; n[i].descuento = parseFloat(e.target.value) || 0; setDetalles(n); }} /></div>
-                  <div><Label className="text-[10px]">IVA</Label>
-                    <select value={d.iva} disabled={!!sel} title={sel ? 'IVA definido en inventario' : ''} onChange={e => { const n = [...detalles]; n[i].iva = e.target.value; setDetalles(n); }} className="h-8 rounded-lg border border-input bg-transparent px-1 text-xs w-full">{COD_IVA.map(iv => <option key={iv.value} value={iv.value}>{iv.label}</option>)}</select>
+                  <div><Label className="mb-1.5">Cant.</Label><Input type="number" size={1} value={d.cantidad} onChange={e => { const n = [...detalles]; n[i].cantidad = parseFloat(e.target.value) || 0; setDetalles(n); }} /></div>
+                  <div><Label className="mb-1.5">P. Unit.</Label><Input type="number" size={1} value={d.precioUnitario} disabled={!!sel} title={sel ? 'Precio definido en inventario' : ''} onChange={e => { const n = [...detalles]; n[i].precioUnitario = parseFloat(e.target.value) || 0; setDetalles(n); }} /></div>
+                  <div><Label className="mb-1.5">Desc.</Label><Input type="number" size={1} value={d.descuento} onChange={e => { const n = [...detalles]; n[i].descuento = parseFloat(e.target.value) || 0; setDetalles(n); }} /></div>
+                  <div><Label className="mb-1.5">IVA</Label>
+                    <select value={d.iva} disabled={!!sel} title={sel ? 'IVA definido en inventario' : ''} onChange={e => { const n = [...detalles]; n[i].iva = e.target.value; setDetalles(n); }} className={selectCampo}>{COD_IVA.map(iv => <option key={iv.value} value={iv.value}>{iv.label}</option>)}</select>
                   </div>
-                  <div className="flex items-end"><Button variant="destructive" size="xs" onClick={() => eliminarDetalle(i)} disabled={detalles.length <= 1}>×</Button></div>
+                  <div className="flex items-end"><Button type="button" variant="ghost" size="icon" aria-label="Quitar" title="Quitar" onClick={() => eliminarDetalle(i)} disabled={detalles.length <= 1}><X aria-hidden className="size-4" /></Button></div>
                 </div>
                 );
               })}
@@ -729,7 +754,7 @@ function EmitirPageContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="flex flex-col gap-1.5"><Label>Propina</Label><Input type="number" value={propina} onChange={e => setPropina(parseFloat(e.target.value) || 0)} /></div>
               <div className="flex flex-col gap-1.5"><Label>Forma de Pago</Label>
-                <select value={formaPago} onChange={e => setFormaPago(e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm">{FORMA_PAGO.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}</select>
+                <select value={formaPago} onChange={e => setFormaPago(e.target.value)} className={selectCampo}>{FORMA_PAGO.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}</select>
               </div>
               <div className="flex flex-col gap-1.5"><Label>Plazo (días crédito)</Label><Input type="number" min={0} value={plazo} onChange={e => setPlazo(parseInt(e.target.value) || 0)} placeholder="0 = contado" /></div>
             </div>
@@ -738,10 +763,10 @@ function EmitirPageContent() {
           {/* === NC/ND: DOCUMENTO MODIFICADO === */}
           {(t === '04' || t === '05') && (
             <div>
-              <h4 className="text-xs font-bold uppercase text-brand-gray-500 mb-3">Documento Modificado</h4>
+              <h2 className={`${tituloSeccion} mb-3`}>Documento Modificado</h2>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="flex flex-col gap-1.5"><Label>Tipo</Label>
-                  <select value={docModTipo} onChange={e => setDocModTipo(e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm">
+                  <select value={docModTipo} onChange={e => setDocModTipo(e.target.value)} className={selectCampo}>
                     <option value="01">Factura</option><option value="04">Nota de Crédito</option><option value="05">Nota de Débito</option>
                   </select>
                 </div>
@@ -751,19 +776,19 @@ function EmitirPageContent() {
               {t === '04' && (
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5"><Label>Motivo</Label>
-                    <select value={codMotivoNC} onChange={e => setCodMotivoNC(e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm">{COD_MOTIVO_NC.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
+                    <select value={codMotivoNC} onChange={e => setCodMotivoNC(e.target.value)} className={selectCampo}>{COD_MOTIVO_NC.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
                   </div>
                   <div className="flex flex-col gap-1.5"><Label>Descripción del motivo</Label><Input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Detalle" /></div>
                 </div>
               )}
               {t === '05' && (
                 <div className="mt-4">
-                  <div className="flex items-center justify-between mb-2"><h4 className="text-xs font-bold uppercase text-brand-gray-500">Motivos de Débito</h4><Button variant="outline" size="xs" onClick={agregarMotivoND}>+ Motivo</Button></div>
+                  <div className="flex items-center justify-between mb-2"><h2 className={tituloSeccion}>Motivos de Débito</h2><Button type="button" variant="outline" size="sm" onClick={agregarMotivoND}><Plus aria-hidden className="size-4" /> Motivo</Button></div>
                   {motivosND.map((m, i) => (
                     <div key={i} className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-2">
-                      <div className="flex flex-col gap-1.5"><Label className="text-[10px]">Razón</Label><Input value={m.razon} onChange={e => { const n = [...motivosND]; n[i].razon = e.target.value; setMotivosND(n); }} placeholder="Interés por mora" /></div>
-                      <div className="flex flex-col gap-1.5"><Label className="text-[10px]">Valor</Label><Input type="number" value={m.valor} onChange={e => { const n = [...motivosND]; n[i].valor = parseFloat(e.target.value) || 0; setMotivosND(n); }} /></div>
-                      {motivosND.length > 1 && <div className="flex items-end"><Button variant="destructive" size="xs" onClick={() => setMotivosND(motivosND.filter((_, idx) => idx !== i))}>×</Button></div>}
+                      <div className="flex flex-col gap-1.5"><Label>Razón</Label><Input value={m.razon} onChange={e => { const n = [...motivosND]; n[i].razon = e.target.value; setMotivosND(n); }} placeholder="Interés por mora" /></div>
+                      <div className="flex flex-col gap-1.5"><Label>Valor</Label><Input type="number" value={m.valor} onChange={e => { const n = [...motivosND]; n[i].valor = parseFloat(e.target.value) || 0; setMotivosND(n); }} /></div>
+                      {motivosND.length > 1 && <div className="flex items-end"><Button type="button" variant="ghost" size="icon" aria-label="Quitar" title="Quitar" onClick={() => setMotivosND(motivosND.filter((_, idx) => idx !== i))}><X aria-hidden className="size-4" /></Button></div>}
                     </div>
                   ))}
                 </div>
@@ -777,28 +802,28 @@ function EmitirPageContent() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div className="flex flex-col gap-1.5"><Label>Período Fiscal</Label><Input type="month" value={periodoFiscal} onChange={e => setPeriodoFiscal(e.target.value)} /></div>
               </div>
-              <div className="flex items-center justify-between mb-3"><h4 className="text-xs font-bold uppercase text-brand-gray-500">Retenciones</h4><Button variant="outline" size="xs" onClick={agregarRetencion}>+ Retención</Button></div>
+              <div className="flex items-center justify-between mb-3"><h2 className={tituloSeccion}>Retenciones</h2><Button type="button" variant="outline" size="sm" onClick={agregarRetencion}><Plus aria-hidden className="size-4" /> Retención</Button></div>
               {retenciones.map((r, i) => {
                 const tipoRet = COD_RETENCION.find(rt => rt.codigo === r.codigo);
                 return (
                   <div key={i} className="border border-brand-gray-200 rounded-lg p-3 grid grid-cols-2 md:grid-cols-5 gap-3 mb-2">
-                    <div className="flex flex-col gap-1"><Label className="text-[10px]">Tipo</Label>
-                      <select value={r.codigo} onChange={e => handleRetencionChange(i, 'codigo', e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2 text-xs">{COD_RETENCION.map(rt => <option key={rt.codigo} value={rt.codigo}>{rt.label}</option>)}</select>
+                    <div className="flex flex-col gap-1"><Label>Tipo</Label>
+                      <select value={r.codigo} onChange={e => handleRetencionChange(i, 'codigo', e.target.value)} className={selectCampo}>{COD_RETENCION.map(rt => <option key={rt.codigo} value={rt.codigo}>{rt.label}</option>)}</select>
                     </div>
-                    <div className="flex flex-col gap-1 col-span-2"><Label className="text-[10px]">Concepto</Label>
-                      <select value={r.codigoRetencion} onChange={e => handleRetencionChange(i, 'codigoRetencion', e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2 text-xs">
+                    <div className="flex flex-col gap-1 col-span-2"><Label>Concepto</Label>
+                      <select value={r.codigoRetencion} onChange={e => handleRetencionChange(i, 'codigoRetencion', e.target.value)} className={selectCampo}>
                         {(tipoRet?.retenciones || []).map((re: any) => <option key={re.codigoRetencion} value={re.codigoRetencion}>{re.label} ({re.porcentaje}%)</option>)}
                       </select>
                     </div>
-                    <div className="flex flex-col gap-1"><Label className="text-[10px]">Base Imponible</Label><Input type="number" size={1} value={r.baseImponible} onChange={e => handleRetencionChange(i, 'baseImponible', parseFloat(e.target.value) || 0)} /></div>
-                    <div className="flex flex-col gap-1"><Label className="text-[10px]">Valor Ret.</Label><Input type="number" size={1} value={r.valorRetenido} disabled className="text-xs" /></div>
-                    {retenciones.length > 1 && <div className="flex items-end"><Button variant="destructive" size="xs" onClick={() => eliminarRetencion(i)}>×</Button></div>}
+                    <div className="flex flex-col gap-1"><Label>Base Imponible</Label><Input type="number" size={1} value={r.baseImponible} onChange={e => handleRetencionChange(i, 'baseImponible', parseFloat(e.target.value) || 0)} /></div>
+                    <div className="flex flex-col gap-1"><Label>Valor Ret.</Label><Input type="number" size={1} value={r.valorRetenido} disabled className="text-xs" /></div>
+                    {retenciones.length > 1 && <div className="flex items-end"><Button type="button" variant="ghost" size="icon" aria-label="Quitar" title="Quitar" onClick={() => eliminarRetencion(i)}><X aria-hidden className="size-4" /></Button></div>}
                   </div>
                 );
               })}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                 <div className="flex flex-col gap-1.5"><Label>Doc. Sustento (código)</Label>
-                  <select value={retenciones[0]?.codDocSustento} onChange={e => handleRetencionChange(0, 'codDocSustento', e.target.value)} className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm">
+                  <select value={retenciones[0]?.codDocSustento} onChange={e => handleRetencionChange(0, 'codDocSustento', e.target.value)} className={selectCampo}>
                     <option value="01">Factura</option><option value="04">Nota de Crédito</option>
                   </select>
                 </div>
@@ -811,10 +836,10 @@ function EmitirPageContent() {
           {/* === GUÍA DE REMISIÓN === */}
           {t === '06' && (
             <div>
-              <h4 className="text-xs font-bold uppercase text-brand-gray-500 mb-3">Transportista</h4>
+              <h2 className={`${tituloSeccion} mb-3`}>Transportista</h2>
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
                 <div className="col-span-2"><Label>Tipo ID</Label>
-                  <select value={transportista.tipoIdentificacion} onChange={e => setTransportista({ ...transportista, tipoIdentificacion: e.target.value })} className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm">{TIPOS_ID.map(ti => <option key={ti.value} value={ti.value}>{ti.label}</option>)}</select>
+                  <select value={transportista.tipoIdentificacion} onChange={e => setTransportista({ ...transportista, tipoIdentificacion: e.target.value })} className={selectCampo}>{TIPOS_ID.map(ti => <option key={ti.value} value={ti.value}>{ti.label}</option>)}</select>
                 </div>
                 <div className="col-span-2"><Label>RUC/ID Transportista</Label><Input value={transportista.identificacion} onChange={e => setTransportista({ ...transportista, identificacion: e.target.value })} placeholder="Número" /></div>
                 <div><Label>Razón Social</Label><Input value={transportista.razonSocial} onChange={e => setTransportista({ ...transportista, razonSocial: e.target.value })} placeholder="Nombre" /></div>
@@ -824,29 +849,45 @@ function EmitirPageContent() {
                 <div><Label>Fecha inicio transporte</Label><Input type="date" value={fechaIniTransporte} onChange={e => setFechaIniTransporte(e.target.value)} /></div>
                 <div><Label>Fecha fin transporte</Label><Input type="date" value={fechaFinTransporte} onChange={e => setFechaFinTransporte(e.target.value)} /></div>
               </div>
-              <h4 className="text-xs font-bold uppercase text-brand-gray-500 mb-3">Destinatarios</h4>
-              <Button variant="outline" size="xs" onClick={agregarDestinatario} className="mb-2">+ Destinatario</Button>
+              <h2 className={`${tituloSeccion} mb-3`}>Destinatarios</h2>
+              <Button type="button" variant="outline" size="sm" onClick={agregarDestinatario} className="mb-2"><Plus aria-hidden className="size-4" /> Destinatario</Button>
               {destinatarios.map((d, i) => (
                 <div key={i} className="border border-brand-gray-200 rounded-lg p-3 mb-2">
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-2">
-                    <div><Label className="text-[10px]">ID Destinatario</Label><Input size={1} value={d.identificacion} onChange={e => { const n = [...destinatarios]; n[i].identificacion = e.target.value; setDestinatarios(n); }} /></div>
-                    <div><Label className="text-[10px]">Razón Social</Label><Input size={1} value={d.razonSocial} onChange={e => { const n = [...destinatarios]; n[i].razonSocial = e.target.value; setDestinatarios(n); }} /></div>
-                    <div><Label className="text-[10px]">Dir. Destino</Label><Input size={1} value={d.dirDestino} onChange={e => { const n = [...destinatarios]; n[i].dirDestino = e.target.value; setDestinatarios(n); }} /></div>
-                    <div><Label className="text-[10px]">Motivo</Label><Input size={1} value={d.motivoTraslado} onChange={e => { const n = [...destinatarios]; n[i].motivoTraslado = e.target.value; setDestinatarios(n); }} placeholder="Venta" /></div>
-                    <div><Label className="text-[10px]">Doc. Sustento</Label><Input size={1} value={d.numDocSustento} onChange={e => { const n = [...destinatarios]; n[i].numDocSustento = e.target.value; setDestinatarios(n); }} /></div>
+                    <div><Label className="mb-1.5">ID Destinatario</Label><Input size={1} value={d.identificacion} onChange={e => { const n = [...destinatarios]; n[i].identificacion = e.target.value; setDestinatarios(n); }} /></div>
+                    <div><Label className="mb-1.5">Razón Social</Label><Input size={1} value={d.razonSocial} onChange={e => { const n = [...destinatarios]; n[i].razonSocial = e.target.value; setDestinatarios(n); }} /></div>
+                    <div><Label className="mb-1.5">Dir. Destino</Label><Input size={1} value={d.dirDestino} onChange={e => { const n = [...destinatarios]; n[i].dirDestino = e.target.value; setDestinatarios(n); }} /></div>
+                    <div><Label className="mb-1.5">Motivo</Label><Input size={1} value={d.motivoTraslado} onChange={e => { const n = [...destinatarios]; n[i].motivoTraslado = e.target.value; setDestinatarios(n); }} placeholder="Venta" /></div>
+                    <div><Label className="mb-1.5">Doc. Sustento</Label><Input size={1} value={d.numDocSustento} onChange={e => { const n = [...destinatarios]; n[i].numDocSustento = e.target.value; setDestinatarios(n); }} /></div>
                   </div>
-                  {destinatarios.length > 1 && <Button variant="destructive" size="xs" onClick={() => setDestinatarios(destinatarios.filter((_, idx) => idx !== i))}>Eliminar destinatario</Button>}
+                  {destinatarios.length > 1 && <Button type="button" variant="destructive" size="sm" onClick={() => setDestinatarios(destinatarios.filter((_, idx) => idx !== i))}>Eliminar destinatario</Button>}
                 </div>
               ))}
             </div>
           )}
 
-          <Button onClick={handleEmitir} disabled={emitiendo || !emisorRuc || !identificacion || !razonSocial} className="bg-brand-red hover:bg-brand-red-bright text-white self-start px-8">
+          <Button onClick={handleEmitir} disabled={emitiendo || !emisorRuc || !identificacion || !razonSocial} className="h-11 w-full px-6 text-[15px] font-semibold sm:w-auto sm:self-start">
             {emitiendo ? 'Emitiendo...' : `Emitir ${selectedTipo.label}`}
           </Button>
         </Card>
 
-        {resultado && <Card className="p-4"><h4 className="text-xs font-bold text-brand-gray-700 mb-2">Resultado:</h4><pre className="text-xs text-brand-gray-600 whitespace-pre-wrap font-mono">{JSON.stringify(resultado, null, 2)}</pre></Card>}
+        {resultado && (
+          <Card className="gap-3 p-4 md:p-5" role="status">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className={tituloSeccion}>Respuesta del SRI</h2>
+              {resultado.estado && <StatusBadge estado={resultado.estado} />}
+            </div>
+            <dl className="grid gap-2 text-sm">
+              {resultado.claveAcceso && <div><dt className="text-brand-gray-600">Clave de acceso</dt><dd className="font-mono text-brand-gray-900 [overflow-wrap:anywhere]">{resultado.claveAcceso}</dd></div>}
+              {resultado.numeroAutorizacion && <div><dt className="text-brand-gray-600">Número de autorización</dt><dd className="font-mono text-brand-gray-900 [overflow-wrap:anywhere]">{resultado.numeroAutorizacion}</dd></div>}
+              {resultado.error?.mensaje && <div><dt className="text-brand-gray-600">Motivo</dt><dd className="text-brand-gray-900">{resultado.error.mensaje}</dd></div>}
+            </dl>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-brand-gray-600">Ver respuesta completa</summary>
+              <pre className="mt-2 overflow-x-auto font-mono text-xs whitespace-pre-wrap text-brand-gray-600">{JSON.stringify(resultado, null, 2)}</pre>
+            </details>
+          </Card>
+        )}
       </main>
     </>
   );

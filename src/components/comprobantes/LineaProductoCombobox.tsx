@@ -206,7 +206,7 @@ export default function LineaProductoCombobox({
           role="listbox"
           aria-label="Productos y servicios"
           style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
-          className="fixed z-50 overflow-y-auto rounded-xl border border-brand-gray-200 bg-white py-1 shadow-lg shadow-brand-gray-900/10"
+          className="fixed z-50 overflow-y-auto rounded-xl border border-brand-gray-200 bg-card py-1 shadow-lg shadow-brand-gray-900/10"
         >
           {coincidencias.map((producto, indice) => {
             const estaActivo = indice === activo;
@@ -249,7 +249,7 @@ export default function LineaProductoCombobox({
               className={cn(
                 "flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium",
                 coincidencias.length > 0 && "mt-1 border-t border-brand-gray-100",
-                activo === indiceRegistrar ? "bg-brand-red-subtle text-brand-red" : "text-brand-red hover:bg-brand-red-subtle/70",
+                activo === indiceRegistrar ? "bg-brand-red-subtle text-acento" : "text-acento hover:bg-brand-red-subtle/70",
                 foco,
               )}
               onMouseDown={(event) => event.preventDefault()}

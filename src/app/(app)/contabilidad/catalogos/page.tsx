@@ -85,7 +85,7 @@ export default function CatalogosPage() {
           </div>
           <button
             onClick={handleRefresh}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-red hover:text-brand-red-bright border border-brand-gray-200 hover:bg-brand-gray-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-acento hover:text-acento border border-brand-gray-200 hover:bg-brand-gray-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Actualizar
           </button>
@@ -102,7 +102,7 @@ export default function CatalogosPage() {
         <Card className="border-brand-gray-200">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg border flex items-center justify-center bg-sky-50 text-brand-sky border-sky-200">
+              <div className="w-8 h-8 rounded-lg border flex items-center justify-center bg-info-pale text-info border-brand-sky/25">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
@@ -135,7 +135,7 @@ export default function CatalogosPage() {
               <div className="overflow-x-auto">
                 <Table className="w-full text-left border-collapse text-[13px]">
                   <TableHeader>
-                    <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                    <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                       <TableHead className="py-2.5 px-4 font-semibold">Código</TableHead>
                       <TableHead className="py-2.5 px-4 font-semibold">Descripción</TableHead>
                       <TableHead className="py-2.5 px-4 font-semibold">Estado</TableHead>
@@ -144,7 +144,7 @@ export default function CatalogosPage() {
                   <TableBody className="divide-y divide-brand-gray-50">
                     {docs.map((t) => (
                       <TableRow key={t.id} className="hover:bg-brand-gray-50/40 transition-colors">
-                        <TableCell className="py-2.5 px-4 font-mono text-xs font-bold text-brand-red">{t.codigo}</TableCell>
+                        <TableCell className="py-2.5 px-4 font-mono text-xs font-bold text-acento">{t.codigo}</TableCell>
                         <TableCell className="py-2.5 px-4 text-brand-gray-700">{t.descripcion}</TableCell>
                         <TableCell className="py-2.5 px-4">
                           {t.activo ? (
@@ -198,7 +198,7 @@ export default function CatalogosPage() {
               <div className="overflow-x-auto">
                 <Table className="w-full text-left border-collapse text-[13px]">
                   <TableHeader>
-                    <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                    <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                       <TableHead className="py-2.5 px-4 font-semibold">Código</TableHead>
                       <TableHead className="py-2.5 px-4 font-semibold">Descripción</TableHead>
                       <TableHead className="py-2.5 px-4 font-semibold">Estado</TableHead>
@@ -207,7 +207,7 @@ export default function CatalogosPage() {
                   <TableBody className="divide-y divide-brand-gray-50">
                     {sustentos.map((t) => (
                       <TableRow key={t.id} className="hover:bg-brand-gray-50/40 transition-colors">
-                        <TableCell className="py-2.5 px-4 font-mono text-xs font-bold text-brand-red">{t.codigo}</TableCell>
+                        <TableCell className="py-2.5 px-4 font-mono text-xs font-bold text-acento">{t.codigo}</TableCell>
                         <TableCell className="py-2.5 px-4 text-brand-gray-700">{t.descripcion}</TableCell>
                         <TableCell className="py-2.5 px-4">
                           {t.activo ? (

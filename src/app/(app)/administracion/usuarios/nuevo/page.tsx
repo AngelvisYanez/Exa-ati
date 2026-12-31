@@ -150,7 +150,7 @@ export default function NuevoUsuarioPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-gray-400 hover:text-brand-gray-600 cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-gray-500 hover:text-brand-gray-600 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -197,7 +197,7 @@ export default function NuevoUsuarioPage() {
             </div>
 
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30" />
+              <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30" />
               <span className="text-xs font-medium text-brand-gray-700">Usuario activo</span>
             </label>
 

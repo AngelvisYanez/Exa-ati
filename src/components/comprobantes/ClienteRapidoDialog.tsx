@@ -151,7 +151,7 @@ export default function ClienteRapidoDialog({
           label="Identificación"
           requerido
           hint={idEstado.advertencia ?? idEstado.ayuda}
-          hintClass={identificacion ? (idEstado.advertencia ? advertenciaCampo.texto : idEstado.valido ? "text-success" : "text-brand-red") : undefined}
+          hintClass={identificacion ? (idEstado.advertencia ? advertenciaCampo.texto : idEstado.valido ? "text-success" : "text-acento") : undefined}
         >
           <Input
             ref={identificacionRef}
@@ -197,7 +197,7 @@ export default function ClienteRapidoDialog({
             className={control}
           />
         </Campo>
-        {error ? <p role="alert" className="text-[13px] text-brand-red">{error}</p> : null}
+        {error ? <p role="alert" className="text-[13px] text-acento">{error}</p> : null}
         <div className="mt-1 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCerrar} className={boton.secundario}>
             Cancelar

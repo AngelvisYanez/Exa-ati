@@ -68,7 +68,7 @@ function DemoAttendees({ session }: { session: DemoSesion }) {
               {result.asistentes.map((asistente) => (
                 <tr key={asistente.codigo} className="border-b border-border">
                   <td className="p-2 font-semibold">{asistente.nombre}</td>
-                  <td className="p-2"><a className="text-brand-red underline" href={`mailto:${encodeURIComponent(asistente.email)}`}>{asistente.email}</a></td>
+                  <td className="p-2"><a className="text-acento underline" href={`mailto:${encodeURIComponent(asistente.email)}`}>{asistente.email}</a></td>
                   <td className="p-2 whitespace-nowrap">{asistente.telefono}</td>
                   <td className="p-2">{mailLabels[asistente.correoEstado]}</td>
                   <td className="p-2 font-mono text-xs">{asistente.codigo}</td>
@@ -200,8 +200,8 @@ function DemosAdmin() {
       <Topbar title="Demos" backLink={{ href: "/administracion", label: "Administración" }} />
       <main className="ui-page mx-auto w-full max-w-6xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex items-center gap-2 text-xl font-bold"><CalendarDays className="size-5 text-brand-red" aria-hidden /> Agenda de demos</h1>
-          <Link href="/agendar-demo" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-red underline underline-offset-4">
+          <h1 className="flex items-center gap-2 text-xl font-bold"><CalendarDays className="size-5 text-acento" aria-hidden /> Agenda de demos</h1>
+          <Link href="/agendar-demo" className="inline-flex items-center gap-1 text-sm font-semibold text-acento underline underline-offset-4">
             Ver agenda pública <ArrowUpRight className="size-4" aria-hidden />
           </Link>
         </header>

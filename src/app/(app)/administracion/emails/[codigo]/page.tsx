@@ -105,7 +105,7 @@ function EditarEmailContent() {
       <>
         <Topbar title="Email" backLink={{ href: "/administracion/emails", label: "Emails" }} />
         <main className="ui-page flex-1 flex justify-center py-16">
-          <Loader2 className="w-6 h-6 animate-spin text-brand-gray-400" />
+          <Loader2 className="w-6 h-6 animate-spin text-brand-gray-500" />
         </main>
       </>
     );
@@ -205,23 +205,23 @@ function EditarEmailContent() {
             </div>
           </div>
 
-          <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden flex flex-col min-h-[420px]">
+          <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden flex flex-col min-h-[420px]">
             <div className="px-4 py-3 border-b border-brand-gray-100 bg-brand-gray-50">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-brand-gray-400">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-brand-gray-500">
                 Vista previa
               </p>
               <p className="text-sm font-bold text-brand-gray-800 mt-1 truncate">
                 {preview?.subject || "—"}
               </p>
             </div>
-            <div className="flex-1 p-4 overflow-auto bg-white">
+            <div className="flex-1 p-4 overflow-auto bg-card">
               {preview?.html ? (
                 <div
                   className="prose prose-sm max-w-none"
                   dangerouslySetInnerHTML={{ __html: preview.html }}
                 />
               ) : (
-                <p className="text-xs text-brand-gray-400 text-center py-12">
+                <p className="text-xs text-brand-gray-500 text-center py-12">
                   Pulsa Previsualizar para ver el email con datos de ejemplo.
                 </p>
               )}

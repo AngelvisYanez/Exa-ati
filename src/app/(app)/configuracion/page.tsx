@@ -564,7 +564,7 @@ function ConfiguracionContent() {
         content="Configuración de seguridad, contribuyente, notificaciones e integraciones."
       />
 
-      <Topbar title="Configuración" period="" />
+      <Topbar title="Configuración" period="" hideTitle />
 
       <main className="ui-page flex-1">
         <PageHeader
@@ -573,8 +573,8 @@ function ConfiguracionContent() {
             ? "Ajustes de la empresa activa, accesos del equipo e integraciones."
             : "Consulta el perfil tributario y ajusta los canales de aviso de tu empresa."}
           actions={perfil && !loading && (
-            <div className="flex min-w-0 max-w-full items-center gap-2.5 rounded-xl border border-brand-gray-200 bg-white px-3 py-2 sm:max-w-64">
-              <Building2 aria-hidden className="size-4 shrink-0 text-brand-red" />
+            <div className="flex min-w-0 max-w-full items-center gap-2.5 rounded-xl border border-brand-gray-200 bg-card px-3 py-2 sm:max-w-64">
+              <Building2 aria-hidden className="size-4 shrink-0 text-acento" />
               <div className="min-w-0">
                 <p className="text-xs text-brand-gray-600">Emisor activo</p>
                 <p className="truncate text-sm font-semibold text-brand-gray-900" title={perfil.razonSocial}>{perfil.razonSocial}</p>
@@ -600,13 +600,13 @@ function ConfiguracionContent() {
             </div>
 
         {needsIssuer && loading ? (
-          <div role="status" className="flex min-h-36 items-center justify-center gap-2 rounded-xl border border-brand-gray-200 bg-white px-4 text-sm text-brand-gray-600">
-            <Loader2 aria-hidden className="size-5 animate-spin text-brand-red motion-reduce:animate-none" />
+          <div role="status" className="flex min-h-36 items-center justify-center gap-2 rounded-xl border border-brand-gray-200 bg-card px-4 text-sm text-brand-gray-600">
+            <Loader2 aria-hidden className="size-5 animate-spin text-acento motion-reduce:animate-none" />
             <span>Cargando configuración…</span>
           </div>
         ) : needsIssuer && error ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <p role="alert" className="flex min-w-0 items-center gap-2 text-sm text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-amber/40 bg-aviso-pale p-4">
+            <p role="alert" className="flex min-w-0 items-center gap-2 text-sm text-aviso">
               <AlertCircle aria-hidden className="size-4 shrink-0" /> {error}
             </p>
             <Button type="button" variant="outline" size="sm" onClick={() => void loadConfig()}>Reintentar</Button>
@@ -619,11 +619,11 @@ function ConfiguracionContent() {
                 {perfil ? (
                   <>
                 {/* Perfil del Contribuyente */}
-                <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
+                <section className="bg-card border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                   <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between flex-wrap gap-2">
                     <div>
                       <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-brand-red" />
+                        <Building2 className="w-4 h-4 text-acento" />
                         Perfil del Contribuyente
                       </h2>
                       <p className="text-[11px] text-brand-gray-500 mt-0.5">
@@ -641,10 +641,10 @@ function ConfiguracionContent() {
                         <img
                           src={logoPreview}
                           alt="Logo de la empresa"
-                          className="w-14 h-14 rounded-2xl object-contain bg-white border border-brand-gray-200 shrink-0"
+                          className="w-14 h-14 rounded-2xl object-contain bg-card border border-brand-gray-200 shrink-0"
                         />
                       ) : (
-                        <div aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-brand-red-subtle text-lg font-bold text-brand-red">
+                        <div aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-brand-red-subtle text-lg font-bold text-acento">
                           {initials}
                         </div>
                       )}
@@ -655,7 +655,7 @@ function ConfiguracionContent() {
                         <p className="text-xs text-brand-gray-500 font-medium">
                           {perfil.regimen} · Ambiente {perfil.ambiente}
                         </p>
-                        <p className="text-xs font-mono text-brand-gray-400 font-semibold mt-0.5">
+                        <p className="text-xs font-mono text-brand-gray-500 font-semibold mt-0.5">
                           RUC: {perfil.ruc}
                         </p>
                       </div>
@@ -756,11 +756,11 @@ function ConfiguracionContent() {
                 </section>
 
                 {/* FIRMA DIGITAL / CERTIFICADO .P12 */}
-                <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
+                <section className="bg-card border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                   <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between">
                     <div>
                       <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
-                        <FileCheck2 className="w-4 h-4 text-brand-red" />
+                        <FileCheck2 className="w-4 h-4 text-acento" />
                         Firma Electrónica (.p12)
                       </h2>
                       <p className="text-[11px] text-brand-gray-500 mt-0.5">
@@ -790,7 +790,7 @@ function ConfiguracionContent() {
                             setCertPassword("");
                             setCertResult(null);
                           }}
-                          className="text-xs text-brand-red font-semibold hover:underline self-start px-0"
+                          className="text-xs text-acento font-semibold hover:underline self-start px-0"
                         >
                           Subir otro certificado .p12
                         </Button>
@@ -798,7 +798,7 @@ function ConfiguracionContent() {
                     ) : perfil?.firmaDigital && !perfil.firmaDigital.includes("No registrada") ? (
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-brand-gray-50 border border-brand-gray-200 rounded-xl p-4">
                         <div className="flex items-center gap-3">
-                          <ShieldCheck aria-hidden className={`size-5 shrink-0 ${perfil.firmaDigital.startsWith("Válida") ? "text-success" : "text-amber-700"}`} />
+                          <ShieldCheck aria-hidden className={`size-5 shrink-0 ${perfil.firmaDigital.startsWith("Válida") ? "text-success" : "text-aviso"}`} />
                           <div>
                             <p className="text-xs font-bold text-brand-gray-800">{perfil.firmaDigital}</p>
                             <p className="text-[11px] text-brand-gray-500 font-medium">
@@ -843,7 +843,7 @@ function ConfiguracionContent() {
                               setCertRuc("");
                               setCertResult(null);
                             }}
-                            className="text-brand-gray-400 hover:text-brand-gray-700"
+                            className="text-brand-gray-500 hover:text-brand-gray-700"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -858,7 +858,7 @@ function ConfiguracionContent() {
                               id="config-cert-ruc"
                               value={certRuc || activeRuc || perfil?.ruc || ""}
                               onChange={(e) => setCertRuc(e.target.value)}
-                              className="w-full bg-white border border-brand-gray-200 rounded-xl p-2.5 text-xs text-brand-gray-800 focus:border-brand-red outline-none cursor-pointer font-medium"
+                              className="w-full bg-card border border-brand-gray-200 rounded-xl p-2.5 text-xs text-brand-gray-800 focus:border-brand-red outline-none cursor-pointer font-medium"
                             >
                               <option value="" disabled>
                                 Seleccionar RUC...
@@ -881,7 +881,7 @@ function ConfiguracionContent() {
                               placeholder="Clave del certificado"
                               value={certPassword}
                               onChange={(e) => setCertPassword(e.target.value)}
-                              className="bg-white text-xs"
+                              className="bg-card text-xs"
                             />
                           </div>
                         </div>
@@ -895,7 +895,7 @@ function ConfiguracionContent() {
                             type="file"
                             accept=".p12"
                             onChange={(e) => setCertFile(e.target.files?.[0] || null)}
-                            className="bg-white text-xs file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-1 file:text-xs file:font-semibold file:bg-brand-red file:text-white hover:file:bg-brand-red-bright cursor-pointer"
+                            className="bg-card text-xs file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-1 file:text-xs file:font-semibold file:bg-brand-red file:text-white hover:file:bg-brand-red-bright cursor-pointer"
                           />
                         </div>
 
@@ -967,9 +967,9 @@ function ConfiguracionContent() {
                       variant="outline"
                       onClick={handleTestSriConnection}
                       disabled={testingConnection}
-                      className="bg-white hover:bg-brand-gray-50 text-brand-gray-800 text-xs font-semibold py-3 h-auto rounded-2xl border border-brand-gray-200 flex items-center justify-center gap-2 shadow-2xs"
+                      className="bg-card hover:bg-brand-gray-50 text-brand-gray-800 text-xs font-semibold py-3 h-auto rounded-2xl border border-brand-gray-200 flex items-center justify-center gap-2 shadow-2xs"
                     >
-                      <Zap className="w-4 h-4 text-amber-500 shrink-0" />
+                      <Zap className="w-4 h-4 text-aviso shrink-0" />
                       {testingConnection ? "Probando..." : "Probar Conexión SRI"}
                     </Button>
                     <Link
@@ -977,10 +977,10 @@ function ConfiguracionContent() {
                       className={buttonVariants({
                         variant: "outline",
                         className:
-                          "bg-white hover:bg-brand-gray-50 text-brand-gray-800 text-xs font-semibold py-3 h-auto rounded-2xl border border-brand-gray-200 flex items-center justify-center gap-2 shadow-2xs",
+                          "bg-card hover:bg-brand-gray-50 text-brand-gray-800 text-xs font-semibold py-3 h-auto rounded-2xl border border-brand-gray-200 flex items-center justify-center gap-2 shadow-2xs",
                       })}
                     >
-                      <RefreshCw className="w-4 h-4 text-brand-sky shrink-0" />
+                      <RefreshCw className="w-4 h-4 text-info shrink-0" />
                       Documentos / Descarga SRI
                     </Link>
                   </div>
@@ -988,7 +988,7 @@ function ConfiguracionContent() {
                   </>
                 ) : !canManageUsers && (
                   <EmptyState
-                    className="rounded-xl border border-brand-gray-200 bg-white"
+                    className="rounded-xl border border-brand-gray-200 bg-card"
                     icon={<Building2 aria-hidden className="size-5" />}
                     title="No tienes un emisor activo"
                     description="Pide a un administrador que te asigne un RUC para consultar el perfil del contribuyente."
@@ -997,11 +997,11 @@ function ConfiguracionContent() {
 
                 {/* EMPRESAS / RUCS VINCULADOS */}
                 {canManageUsers && (
-                  <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
+                  <section className="bg-card border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                     <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between flex-wrap gap-2">
                       <div>
                         <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
-                          <Building2 className="w-4 h-4 text-brand-red" />
+                          <Building2 className="w-4 h-4 text-acento" />
                           RUC vinculados
                         </h2>
                         <p className="text-[11px] text-brand-gray-500 mt-0.5">
@@ -1032,7 +1032,7 @@ function ConfiguracionContent() {
                               type="button"
                               aria-label="Cerrar formulario de vinculación"
                               onClick={() => setVincularOpen(false)}
-                              className="text-brand-gray-400 hover:text-brand-gray-700"
+                              className="text-brand-gray-500 hover:text-brand-gray-700"
                             >
                               <X className="w-4 h-4" />
                             </button>
@@ -1063,7 +1063,7 @@ function ConfiguracionContent() {
                               className={`flex flex-wrap items-center justify-between gap-3 p-4 border rounded-2xl transition-colors ${
                                 e.ruc === activeRuc
                                   ? "border-brand-red bg-brand-red-subtle/40 shadow-2xs"
-                                  : "border-brand-gray-200 bg-white hover:border-brand-gray-300"
+                                  : "border-brand-gray-200 bg-card hover:border-brand-gray-300"
                               }`}
                             >
                               <div className="flex items-center gap-3.5 min-w-0">
@@ -1120,11 +1120,11 @@ function ConfiguracionContent() {
             {/* TAB CLIENTES / USUARIOS */}
             {activeTab === "clientes" && (
               <div className="flex flex-col gap-6">
-                <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
+                <section className="bg-card border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                   <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between flex-wrap gap-2">
                     <div>
                       <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
-                        <Users className="w-4 h-4 text-brand-red" />
+                        <Users className="w-4 h-4 text-acento" />
                         Cuentas de acceso
                       </h2>
                     </div>
@@ -1156,7 +1156,7 @@ function ConfiguracionContent() {
                     {loadingClientes ? (
                       <TableSkeleton rows={5} columns={6} />
                     ) : errorClientes ? (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-amber/40 bg-aviso-pale p-3 text-sm text-aviso">
                         <p role="alert">No se pudo cargar la lista de usuarios.</p>
                         <Button type="button" variant="outline" size="sm" onClick={() => void loadClientes()}>Reintentar</Button>
                       </div>
@@ -1167,7 +1167,7 @@ function ConfiguracionContent() {
                         compact
                       />
                     ) : clientesVisibles.length === 0 ? (
-                      <p className="text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</p>
+                      <p className="text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</p>
                     ) : userView === "lista" ? (
                       <div className="overflow-x-auto">
                         <Table>
@@ -1199,7 +1199,7 @@ function ConfiguracionContent() {
                                   <Badge
                                     className={`font-semibold text-[10px] px-2 py-0.5 ${
                                       c.rol === "ADMIN"
-                                        ? "bg-sky-100 text-brand-sky"
+                                        ? "bg-info-pale text-info"
                                         : "bg-brand-gray-100 text-brand-gray-700"
                                     }`}
                                   >
@@ -1208,7 +1208,7 @@ function ConfiguracionContent() {
                                 </TableCell>
                                 <TableCell className="py-3.5">
                                   {c.rol === "ADMIN" ? (
-                                    <span className="text-brand-gray-400 text-xs italic">
+                                    <span className="text-brand-gray-500 text-xs italic">
                                       Acceso Global
                                     </span>
                                   ) : (
@@ -1230,7 +1230,7 @@ function ConfiguracionContent() {
                                   <button
                                     onClick={() => handleToggleClientStatus(c.id, c.activo)}
                                     className={`relative w-9 h-5 rounded-full transition-colors shrink-0 cursor-pointer ${
-                                      c.activo ? "bg-success" : "bg-brand-gray-200"
+                                      c.activo ? "bg-exito-solido" : "bg-brand-gray-200"
                                     }`}
                                   >
                                     <div
@@ -1247,7 +1247,7 @@ function ConfiguracionContent() {
                                       variant="outline"
                                       size="sm"
                                       onClick={() => handleOpenEditModal(c)}
-                                      className="text-xs font-semibold rounded-lg text-brand-red hover:text-brand-red-bright hover:bg-brand-red-subtle"
+                                      className="text-xs font-semibold rounded-lg text-acento hover:text-acento hover:bg-brand-red-subtle"
                                     >
                                       <Edit className="w-3.5 h-3.5" />
                                       Editar
@@ -1257,7 +1257,7 @@ function ConfiguracionContent() {
                                       variant="outline"
                                       size="sm"
                                       onClick={() => handleDeleteClient(c.id, c.nombre)}
-                                      className="text-xs font-semibold rounded-lg text-brand-red hover:bg-brand-red-subtle border-brand-red-pale"
+                                      className="text-xs font-semibold rounded-lg text-acento hover:bg-brand-red-subtle border-brand-red-pale"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                       Eliminar
@@ -1307,7 +1307,7 @@ function ConfiguracionContent() {
                                 <button
                                   onClick={() => handleToggleClientStatus(c.id, c.activo)}
                                   className={`relative w-9 h-5 rounded-full transition-colors shrink-0 cursor-pointer ${
-                                    c.activo ? "bg-success" : "bg-brand-gray-200"
+                                    c.activo ? "bg-exito-solido" : "bg-brand-gray-200"
                                   }`}
                                   aria-label={c.activo ? "Desactivar usuario" : "Activar usuario"}
                                 >
@@ -1322,7 +1322,7 @@ function ConfiguracionContent() {
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleOpenEditModal(c)}
-                                  className="text-xs font-semibold rounded-lg text-brand-red hover:text-brand-red-bright hover:bg-brand-red-subtle"
+                                  className="text-xs font-semibold rounded-lg text-acento hover:text-acento hover:bg-brand-red-subtle"
                                 >
                                   <Edit className="w-3.5 h-3.5" />
                                   Editar
@@ -1332,7 +1332,7 @@ function ConfiguracionContent() {
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleDeleteClient(c.id, c.nombre)}
-                                  className="text-xs font-semibold rounded-lg text-brand-red hover:bg-brand-red-subtle border-brand-red-pale"
+                                  className="text-xs font-semibold rounded-lg text-acento hover:bg-brand-red-subtle border-brand-red-pale"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   Eliminar
@@ -1351,7 +1351,7 @@ function ConfiguracionContent() {
             {/* TAB NOTIFICACIONES */}
             {activeTab === "notificaciones" && !perfil && (
               <EmptyState
-                className="rounded-xl border border-brand-gray-200 bg-white"
+                className="rounded-xl border border-brand-gray-200 bg-card"
                 icon={<Bell aria-hidden className="size-5" />}
                 title="Las notificaciones requieren un emisor"
                 description={canManageUsers ? "Vincula un RUC antes de activar los avisos." : "Pide a un administrador que te asigne un RUC para configurar los avisos."}
@@ -1359,10 +1359,10 @@ function ConfiguracionContent() {
               />
             )}
             {activeTab === "notificaciones" && perfil && (
-              <section className="bg-white border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
+              <section className="bg-card border border-brand-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="px-5 py-4 border-b border-brand-gray-100">
                   <h2 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-brand-red" />
+                    <Bell className="w-4 h-4 text-acento" />
                     Canales de Notificación
                   </h2>
                   <p className="text-[11px] text-brand-gray-500 mt-0.5 font-medium">
@@ -1375,7 +1375,7 @@ function ConfiguracionContent() {
                     {
                       label: "Notificaciones en App",
                       desc: "Alertas y notificaciones internas del sistema",
-                      icon: <Smartphone className="w-5 h-5 text-brand-red shrink-0" />,
+                      icon: <Smartphone className="w-5 h-5 text-acento shrink-0" />,
                       state: appNotif,
                       toggle: (v: boolean) => {
                         setAppNotif(v);
@@ -1387,7 +1387,7 @@ function ConfiguracionContent() {
                       desc: emailDisponible
                         ? "Avisos al correo del administrador de la cuenta"
                         : "Este canal aún no está disponible",
-                      icon: <Mail className={`w-5 h-5 shrink-0 ${emailDisponible ? "text-brand-sky" : "text-brand-gray-400"}`} />,
+                      icon: <Mail className={`w-5 h-5 shrink-0 ${emailDisponible ? "text-info" : "text-brand-gray-500"}`} />,
                       state: emailNotif,
                       toggle: (v: boolean) => {
                         setEmailNotif(v);
@@ -1428,7 +1428,7 @@ function ConfiguracionContent() {
                         aria-label={item.label}
                         className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
                           item.disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
-                        } ${item.state ? "bg-success" : "bg-brand-gray-200"}`}
+                        } ${item.state ? "bg-exito-solido" : "bg-brand-gray-200"}`}
                       >
                         <div
                           className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${
@@ -1449,14 +1449,14 @@ function ConfiguracionContent() {
 
             {/* TAB IA */}
             {activeTab === "ia" && (
-              <section className="bg-white border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
+              <section className="bg-card border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
                 <IaConfigPanel key={user?.tenantId} />
               </section>
             )}
 
             {/* TAB DESARROLLO */}
             {activeTab === "desarrollo" && (
-              <section className="bg-white border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
+              <section className="bg-card border border-brand-gray-200 rounded-2xl p-5 shadow-2xs">
                 <ProxyConfigPanel gestionarPool={user?.rol === "SUPERADMIN"} />
               </section>
             )}
@@ -1468,15 +1468,15 @@ function ConfiguracionContent() {
 
       {/* Modal de Creación de Cliente */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-brand-gray-200 shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-card rounded-2xl border border-brand-gray-200 shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="px-5 py-4 border-b border-brand-gray-100 flex justify-between items-center">
               <h3 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider">
                 Agregar Usuario Cliente
               </h3>
               <button
                 onClick={() => setIsCreateModalOpen(false)}
-                className="text-brand-gray-400 hover:text-brand-gray-700"
+                className="text-brand-gray-500 hover:text-brand-gray-700"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1580,15 +1580,15 @@ function ConfiguracionContent() {
 
       {/* Modal de Edición de Usuario */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-brand-gray-200 shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-card rounded-2xl border border-brand-gray-200 shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="px-5 py-4 border-b border-brand-gray-100 flex justify-between items-center">
               <h3 className="text-xs font-bold text-brand-gray-800 uppercase tracking-wider">
                 Editar Usuario
               </h3>
               <button
                 onClick={() => setIsEditModalOpen(false)}
-                className="text-brand-gray-400 hover:text-brand-gray-700"
+                className="text-brand-gray-500 hover:text-brand-gray-700"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1725,7 +1725,7 @@ export default function ConfiguracionPage() {
     <Suspense
       fallback={
         <div className="p-12 text-center text-xs text-brand-gray-500 flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-brand-red" />
+          <Loader2 className="w-4 h-4 animate-spin text-acento" />
           <span>Cargando configuración…</span>
         </div>
       }

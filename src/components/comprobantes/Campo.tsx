@@ -18,7 +18,7 @@ export default function Campo({ id, label, requerido, hint, hintClass, className
     <div className={cn("flex flex-col gap-1", className)}>
       <Label htmlFor={id} className="text-[13px] text-brand-gray-700">
         {label}
-        {requerido && <span className="text-brand-red"> *</span>}
+        {requerido && <span className="text-acento"> *</span>}
       </Label>
       {children}
       {hint && <p id={`${id}-hint`} className={cn("text-[11px] leading-snug text-brand-gray-500", hintClass)}>{hint}</p>}

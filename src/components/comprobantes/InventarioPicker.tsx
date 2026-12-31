@@ -107,7 +107,7 @@ export default function InventarioPicker({
       </div>
       <div className="px-3 pt-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-400" aria-hidden />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-500" aria-hidden />
           <Input
             ref={searchRef}
             value={filtroTexto}

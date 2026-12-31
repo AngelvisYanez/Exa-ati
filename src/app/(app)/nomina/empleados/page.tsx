@@ -109,9 +109,9 @@ export default function EmpleadosPage() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden shadow-sm">
           {loading ? (
-            <div className="p-8 text-center text-sm text-brand-gray-400">Cargando nómina de empleados...</div>
+            <div className="p-8 text-center text-sm text-brand-gray-500">Cargando nómina de empleados...</div>
           ) : visibles.length === 0 ? (
             <Card>
               <CardContent className="p-0">
@@ -141,7 +141,7 @@ export default function EmpleadosPage() {
                       <TableCell className="py-3 px-4 font-mono text-xs font-semibold text-brand-gray-700">{emp.cedula}</TableCell>
                       <TableCell className="py-3 px-4 font-semibold text-brand-gray-900">{emp.nombre_completo}</TableCell>
                       <TableCell className="py-3 px-4 text-right font-bold text-brand-gray-900">${s.toFixed(2)}</TableCell>
-                      <TableCell className="py-3 px-4 text-right font-medium text-amber-700">${(s * 0.0945).toFixed(2)}</TableCell>
+                      <TableCell className="py-3 px-4 text-right font-medium text-aviso">${(s * 0.0945).toFixed(2)}</TableCell>
                       <TableCell className="py-3 px-4 text-right font-medium text-success">${(s * 0.1115).toFixed(2)}</TableCell>
                     </TableRow>
                   );

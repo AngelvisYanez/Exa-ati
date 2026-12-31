@@ -56,9 +56,9 @@ export default function ListToolbar({
     <div className={cn("flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3", className)}>
       {!hideSearch && (
         <div className="relative min-w-0 flex-1 lg:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-gray-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-gray-500" />
           <Input
-            className="h-9 bg-white pl-9"
+            className="h-9 bg-card pl-9"
             placeholder={placeholder}
             value={search}
             onChange={(e) => onSearchChange?.(e.target.value)}

@@ -38,6 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
+      suppressHydrationWarning
       lang="es-EC"
       className={`${dmSans.variable} ${dmMono.variable} h-full antialiased`}
     >

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { createContext, use, useState, type ReactNode } from "react";
+import { useMenuEncogido } from "@/lib/preferencias-ui";
 
 interface SidebarContextValue {
   collapsed: boolean;
@@ -12,7 +13,7 @@ interface SidebarContextValue {
 const SidebarContext = createContext<SidebarContextValue | null>(null);
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useMenuEncogido();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (

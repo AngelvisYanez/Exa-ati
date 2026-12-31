@@ -107,7 +107,7 @@ export default function ContactosPage() {
   return (
     <>
       <title>Contactos - EXA ATI</title>
-      <Topbar title="Contactos" />
+      <Topbar title="Contactos" hideTitle />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
@@ -134,7 +134,7 @@ export default function ContactosPage() {
                 key={t.key}
                 onClick={() => setTab(t.key)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  tab === t.key ? "bg-white text-brand-red shadow-sm" : "text-brand-gray-500 hover:text-brand-gray-700"
+                  tab === t.key ? "bg-card text-acento shadow-sm" : "text-brand-gray-500 hover:text-brand-gray-700"
                 }`}
               >
                 {t.label}
@@ -143,7 +143,7 @@ export default function ContactosPage() {
           </div>
         </ListToolbar>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : contactos.length === 0 ? (
@@ -156,7 +156,7 @@ export default function ContactosPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Identificación</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Razón Social</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Tipo ID</TableHead>
@@ -174,8 +174,8 @@ export default function ContactosPage() {
                       <TableCell className="py-3 px-4 text-xs text-brand-gray-500">{TIPO_ID_LABEL[c.tipoIdentificacion] || c.tipoIdentificacion}</TableCell>
                       <TableCell className="py-3 px-4">
                         <div className="flex gap-1">
-                          {c.esCliente && <Badge variant="outline" className="text-[9px] bg-sky-50 text-brand-sky border-sky-200">Cliente</Badge>}
-                          {c.esProveedor && <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">Proveedor</Badge>}
+                          {c.esCliente && <Badge variant="outline" className="text-[9px] bg-info-pale text-info border-brand-sky/25">Cliente</Badge>}
+                          {c.esProveedor && <Badge variant="outline" className="text-[9px] bg-aviso-pale text-aviso border-brand-amber/40">Proveedor</Badge>}
                         </div>
                       </TableCell>
                       <TableCell className="py-3 px-4 text-xs text-brand-gray-500">{c.email || "—"}</TableCell>
@@ -183,20 +183,20 @@ export default function ContactosPage() {
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           onClick={() => handleValidarSri(c)}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer"
                           title={c.tipoIdentificacion === "04" ? "Consultar en el SRI" : "Revisar el número"}
                         >
                           <UserCheck className="w-3 h-3" /> SRI
                         </button>
                         <Link
                           href={`/contactos/${c.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         <button
                           onClick={() => handleDelete(c.id, c.razonSocial)}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
@@ -220,8 +220,8 @@ export default function ContactosPage() {
                         label: "Tipo",
                         value: (
                           <div className="flex gap-1">
-                            {c.esCliente && <Badge variant="outline" className="text-[9px] bg-sky-50 text-brand-sky border-sky-200">Cliente</Badge>}
-                            {c.esProveedor && <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">Proveedor</Badge>}
+                            {c.esCliente && <Badge variant="outline" className="text-[9px] bg-info-pale text-info border-brand-sky/25">Cliente</Badge>}
+                            {c.esProveedor && <Badge variant="outline" className="text-[9px] bg-aviso-pale text-aviso border-brand-amber/40">Proveedor</Badge>}
                           </div>
                         ),
                       },
@@ -232,20 +232,20 @@ export default function ContactosPage() {
                       <>
                         <button
                           onClick={() => handleValidarSri(c)}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer"
                           title={c.tipoIdentificacion === "04" ? "Consultar en el SRI" : "Revisar el número"}
                         >
                           <UserCheck className="w-3 h-3" /> SRI
                         </button>
                         <Link
                           href={`/contactos/${c.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         <button
                           onClick={() => handleDelete(c.id, c.razonSocial)}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>

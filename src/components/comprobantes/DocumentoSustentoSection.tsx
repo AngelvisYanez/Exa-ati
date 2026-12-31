@@ -86,7 +86,7 @@ export default function DocumentoSustentoSection({
       )}
       <Campo id={`${baseId}-buscar`} label={textos.buscar} hint={ruc ? undefined : "Elige primero el RUC emisor."}>
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-400" aria-hidden />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-500" aria-hidden />
           <Input
             id={`${baseId}-buscar`}
             value={busqueda}
@@ -100,7 +100,7 @@ export default function DocumentoSustentoSection({
         </div>
       </Campo>
       {necesita && (
-        <ul className="mt-2 overflow-hidden rounded-[10px] border border-brand-gray-200 bg-white" aria-label="Comprobantes encontrados" aria-busy={cargando}>
+        <ul className="mt-2 overflow-hidden rounded-[10px] border border-brand-gray-200 bg-card" aria-label="Comprobantes encontrados" aria-busy={cargando}>
           {cargando ? (
             <li className="px-3 py-2 text-sm text-brand-gray-500">Buscando…</li>
           ) : filas === null ? (
@@ -117,7 +117,7 @@ export default function DocumentoSustentoSection({
                   setBusqueda(item.numero);
                 }}
               >
-                <FileSearch className="size-4 shrink-0 text-brand-gray-400" aria-hidden />
+                <FileSearch className="size-4 shrink-0 text-brand-gray-500" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono font-medium text-brand-gray-900 tabular-nums">{item.numero}</span>
                   <span className="block truncate text-xs text-brand-gray-500">{item.fecha} · {item.contraparte}</span>
@@ -129,7 +129,7 @@ export default function DocumentoSustentoSection({
         </ul>
       )}
 
-      <div className="my-3 flex items-center gap-3 text-[11px] font-semibold tracking-wide text-brand-gray-400 uppercase">
+      <div className="my-3 flex items-center gap-3 text-[11px] font-semibold tracking-wide text-brand-gray-500 uppercase">
         <span className="h-px flex-1 bg-brand-gray-200" aria-hidden />
         o ingresa los datos
         <span className="h-px flex-1 bg-brand-gray-200" aria-hidden />
@@ -141,7 +141,7 @@ export default function DocumentoSustentoSection({
           label="Número del comprobante"
           requerido
           hint={valor.numero && !numeroValido ? "Formato 001-001-000000123." : "Establecimiento, punto y secuencial."}
-          hintClass={valor.numero ? (numeroValido ? "text-success" : "text-brand-red") : undefined}
+          hintClass={valor.numero ? (numeroValido ? "text-success" : "text-acento") : undefined}
         >
           <Input
             id={`${baseId}-numero`}
@@ -163,7 +163,7 @@ export default function DocumentoSustentoSection({
           label="N.º de autorización"
           requerido
           hint={valor.autorizacion && !autorizacionValida ? "10, 37 o 49 dígitos." : "Está en el RIDE del comprobante."}
-          hintClass={valor.autorizacion && !autorizacionValida ? "text-brand-red" : undefined}
+          hintClass={valor.autorizacion && !autorizacionValida ? "text-acento" : undefined}
         >
           <Input
             id={`${baseId}-aut`}

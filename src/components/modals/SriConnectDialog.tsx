@@ -118,7 +118,7 @@ export default function SriConnectDialog() {
       <div className="flex flex-col items-center text-center pb-4 pt-2">
         <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-red to-brand-red-bright flex items-center justify-center text-white mb-4 shadow-lg shadow-brand-red/20 relative">
           <Building2 className="w-8 h-8" />
-          <div className="absolute -bottom-2 -right-2 bg-success rounded-full p-1.5 border-2 border-white shadow-sm">
+          <div className="absolute -bottom-2 -right-2 bg-exito-solido rounded-full p-1.5 border-2 border-card shadow-sm">
             <ShieldCheck className="w-4 h-4 text-white" />
           </div>
         </div>
@@ -131,7 +131,7 @@ export default function SriConnectDialog() {
       </div>
 
       {error && (
-        <div className="bg-brand-red-subtle/80 border border-brand-red-pale rounded-xl p-3 text-[12.5px] text-brand-red font-bold mb-4 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+        <div className="bg-brand-red-subtle/80 border border-brand-red-pale rounded-xl p-3 text-[12.5px] text-acento font-bold mb-4 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
           <div className="w-1.5 h-1.5 rounded-full bg-brand-red shrink-0" />
           {error}
         </div>
@@ -140,7 +140,7 @@ export default function SriConnectDialog() {
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label className="text-[11px] font-extrabold text-brand-gray-500 uppercase tracking-wider flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-brand-gray-400" />
+            <Building2 className="w-3.5 h-3.5 text-brand-gray-500" />
             RUC / Cédula
           </label>
           <div className="relative">
@@ -153,14 +153,14 @@ export default function SriConnectDialog() {
               maxLength={13}
               inputMode="numeric"
               disabled={isLoadingState}
-              className="font-mono tracking-[0.1em] text-sm h-11 pl-4 rounded-xl border-brand-gray-200 bg-brand-gray-50/50 focus:bg-white transition-all shadow-sm"
+              className="font-mono tracking-[0.1em] text-sm h-11 pl-4 rounded-xl border-brand-gray-200 bg-brand-gray-50/50 focus:bg-card transition-all shadow-sm"
             />
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <label className="text-[11px] font-extrabold text-brand-gray-500 uppercase tracking-wider flex items-center gap-1.5">
-            <KeyRound className="w-3.5 h-3.5 text-brand-gray-400" />
+            <KeyRound className="w-3.5 h-3.5 text-brand-gray-500" />
             Contraseña SRI en línea
           </label>
           <div className="relative">
@@ -171,13 +171,13 @@ export default function SriConnectDialog() {
               onChange={(e) => setSriPassword(e.target.value)}
               placeholder="Contraseña del SRI"
               disabled={isLoadingState}
-              className="text-sm h-11 pl-4 rounded-xl border-brand-gray-200 bg-brand-gray-50/50 focus:bg-white transition-all shadow-sm"
+              className="text-sm h-11 pl-4 rounded-xl border-brand-gray-200 bg-brand-gray-50/50 focus:bg-card transition-all shadow-sm"
             />
           </div>
         </div>
 
         <div className="bg-brand-gray-50 border border-brand-gray-100 rounded-xl p-3 flex gap-2 items-start mt-2">
-          <Lock className="w-4 h-4 text-brand-gray-400 shrink-0 mt-0.5" />
+          <Lock className="w-4 h-4 text-brand-gray-500 shrink-0 mt-0.5" />
           <p className="text-[10.5px] text-brand-gray-500 font-medium leading-relaxed">
             Tus credenciales están protegidas y cifradas de extremo a extremo con el estándar militar <strong className="text-brand-gray-700">AES-256</strong>. No se almacenan en texto plano.
           </p>

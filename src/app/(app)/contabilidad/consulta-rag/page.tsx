@@ -67,7 +67,7 @@ const tipoConfig: Record<
   plan_cuenta: {
     label: "Plan de Cuenta",
     icon: BookOpen,
-    color: "bg-sky-50 text-brand-sky border-sky-200",
+    color: "bg-info-pale text-info border-brand-sky/25",
   },
   impuesto: {
     label: "Impuesto",
@@ -82,12 +82,12 @@ const tipoConfig: Record<
   tipo_documento: {
     label: "Tipo Documento",
     icon: FileText,
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    color: "bg-aviso-pale text-aviso border-brand-amber/40",
   },
   tipo_sustento: {
     label: "Tipo Sustento",
     icon: Library,
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    color: "bg-aviso-pale text-aviso border-brand-amber/40",
   },
   comprobante: {
     label: "Comprobante",
@@ -102,7 +102,7 @@ const tipoConfig: Record<
   contacto: {
     label: "Contacto",
     icon: Users,
-    color: "bg-sky-50 text-sky-700 border-sky-200",
+    color: "bg-info-pale text-info border-brand-sky/25",
   },
   producto: {
     label: "Producto",
@@ -136,16 +136,16 @@ function getTipoConfig(tipo: string) {
     tipoConfig[tipo] || {
       label: tipo,
       icon: FileText,
-      color: "bg-gray-50 text-gray-700 border-gray-200",
+      color: "bg-muted text-foreground border-border",
     }
   );
 }
 
 function scoreColor(score: number): string {
-  if (score >= 0.8) return "bg-green-100 text-green-800";
-  if (score >= 0.65) return "bg-sky-100 text-brand-sky";
-  if (score >= 0.5) return "bg-amber-100 text-amber-800";
-  return "bg-gray-100 text-gray-600";
+  if (score >= 0.8) return "bg-success-pale text-exito";
+  if (score >= 0.65) return "bg-info-pale text-info";
+  if (score >= 0.5) return "bg-aviso-pale text-aviso";
+  return "bg-muted text-muted-foreground";
 }
 
 function SourceCard({ result }: { result: Resultado }) {
@@ -156,7 +156,7 @@ function SourceCard({ result }: { result: Resultado }) {
   const long = result.contenido.length > 220;
 
   return (
-    <div className="rounded-lg border border-brand-gray-200 bg-white p-3.5">
+    <div className="rounded-lg border border-brand-gray-200 bg-card p-3.5">
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
           <div
@@ -191,7 +191,7 @@ function SourceCard({ result }: { result: Resultado }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1.5 text-xs font-semibold text-brand-sky hover:underline"
+          className="mt-1.5 text-xs font-semibold text-info hover:underline"
         >
           {expanded ? "Ver menos" : "Ver más"}
         </button>
@@ -293,7 +293,7 @@ export default function ConsultaRAGPage() {
   return (
     <>
       <title>Consulta RAG - EXA ATI</title>
-      <Topbar title="Consulta Inteligente RAG" />
+      <Topbar title="Consulta Inteligente RAG" hideTitle />
       <main className="ui-page flex-1">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <PageHeader
@@ -305,10 +305,10 @@ export default function ConsultaRAGPage() {
               <div
                 className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-full border ${
                   status.available
-                    ? "bg-green-50 text-green-800 border-green-200"
+                    ? "bg-success-pale text-exito border-success-light/40"
                     : status.enabled
-                      ? "bg-brand-red-subtle text-brand-red border-brand-red-pale"
-                      : "bg-amber-50 text-amber-800 border-amber-200"
+                      ? "bg-brand-red-subtle text-acento border-brand-red-pale"
+                      : "bg-aviso-pale text-aviso border-brand-amber/40"
                 }`}
               >
                 {status.available ? (
@@ -348,20 +348,20 @@ export default function ConsultaRAGPage() {
         {!checkingStatus && status && !status.available && status.enabled && (
           <div
             role="alert"
-            className="bg-brand-red-subtle border border-brand-red-pale rounded-lg px-4 py-3 text-sm text-brand-red flex items-start gap-2"
+            className="bg-brand-red-subtle border border-brand-red-pale rounded-lg px-4 py-3 text-sm text-acento flex items-start gap-2"
           >
             <XCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
             <div className="flex-1 min-w-0">
               <p className="font-semibold">Servicio de búsqueda no disponible</p>
-              <p className="mt-1 text-brand-red/90">
+              <p className="mt-1 text-acento">
                 No hay conexión con <strong>{status.url}</strong>. Inicia Ollama (
-                <code className="bg-red-100 px-1 rounded font-mono text-xs">ollama serve</code>
+                <code className="bg-error-pale px-1 rounded font-mono text-xs">ollama serve</code>
                 ) y vuelve a intentar.
               </p>
               <Button
                 variant="outline"
                 size="sm"
-                className="mt-3 gap-1.5 border-brand-red-pale text-brand-red hover:bg-white"
+                className="mt-3 gap-1.5 border-brand-red-pale text-acento hover:bg-card"
                 onClick={() => void loadStatus()}
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden />
@@ -374,14 +374,14 @@ export default function ConsultaRAGPage() {
         {!checkingStatus && status && !status.enabled && (
           <div
             role="status"
-            className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-900 flex items-start gap-2"
+            className="bg-aviso-pale border border-brand-amber/40 rounded-lg px-4 py-3 text-sm text-aviso flex items-start gap-2"
           >
             <HelpCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
             <div>
               <p className="font-semibold">Módulo RAG no configurado</p>
               <p className="mt-1">
                 Activa{" "}
-                <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono text-xs">
+                <code className="bg-aviso-pale px-1.5 py-0.5 rounded font-mono text-xs">
                   OLLAMA_ENABLED=true
                 </code>{" "}
                 en <code className="font-mono text-xs">.env</code> y reinicia el servidor.
@@ -395,8 +395,8 @@ export default function ConsultaRAGPage() {
             role="status"
             className={`rounded-lg px-4 py-3 text-sm flex items-start gap-2 ${
               reindexResult.startsWith("Error")
-                ? "bg-brand-red-subtle border border-brand-red-pale text-brand-red"
-                : "bg-sky-50 border border-sky-200 text-brand-sky"
+                ? "bg-brand-red-subtle border border-brand-red-pale text-acento"
+                : "bg-info-pale border border-brand-sky/25 text-info"
             }`}
           >
             {reindexResult.startsWith("Error") ? (
@@ -416,7 +416,7 @@ export default function ConsultaRAGPage() {
           </div>
         )}
 
-        <section aria-labelledby={queryId} className="rounded-xl border border-brand-gray-200 bg-white p-4 sm:p-5">
+        <section aria-labelledby={queryId} className="rounded-xl border border-brand-gray-200 bg-card p-4 sm:p-5">
           <h2
             id={queryId}
             className="text-sm font-bold text-brand-gray-800 flex items-center gap-2 mb-3"
@@ -501,7 +501,7 @@ export default function ConsultaRAGPage() {
         {error && (
           <div
             role="alert"
-            className="bg-brand-red-subtle border border-brand-red-pale rounded-lg px-4 py-3 text-sm text-brand-red flex items-start gap-2"
+            className="bg-brand-red-subtle border border-brand-red-pale rounded-lg px-4 py-3 text-sm text-acento flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
             <span>{error}</span>
@@ -510,7 +510,7 @@ export default function ConsultaRAGPage() {
 
         {loading && (
           <div className="flex flex-col gap-3" aria-busy="true" aria-live="polite">
-            <div className="rounded-xl border border-brand-gray-200 bg-white p-4">
+            <div className="rounded-xl border border-brand-gray-200 bg-card p-4">
               <div className="h-4 w-28 bg-brand-gray-200 rounded mb-3 animate-pulse" />
               <div className="h-4 w-full bg-brand-gray-200 rounded mb-2 animate-pulse" />
               <div className="h-4 w-5/6 bg-brand-gray-200 rounded mb-2 animate-pulse" />
@@ -522,10 +522,10 @@ export default function ConsultaRAGPage() {
         {answer && !loading && (
           <section
             aria-label="Respuesta"
-            className="rounded-xl border border-brand-gray-200 bg-white p-4 sm:p-5 animate-in fade-in duration-200"
+            className="rounded-xl border border-brand-gray-200 bg-card p-4 sm:p-5 animate-in fade-in duration-200"
           >
             <h2 className="text-sm font-bold text-brand-gray-800 flex items-center gap-2 mb-3">
-              <Sparkles className="w-4 h-4 text-brand-red" aria-hidden />
+              <Sparkles className="w-4 h-4 text-acento" aria-hidden />
               Respuesta
             </h2>
             <div
@@ -535,7 +535,7 @@ export default function ConsultaRAGPage() {
                 prose-strong:font-semibold prose-strong:text-brand-gray-950
                 prose-ul:my-2 prose-ul:list-disc prose-ul:pl-5
                 prose-ol:my-2 prose-ol:list-decimal prose-ol:pl-5
-                prose-li:my-1 prose-li:leading-relaxed prose-li:marker:text-brand-gray-400
+                prose-li:my-1 prose-li:leading-relaxed prose-li:marker:text-brand-gray-500
                 prose-code:rounded prose-code:bg-brand-gray-100 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[11px] prose-code:font-mono prose-code:text-brand-gray-900 prose-code:before:content-none prose-code:after:content-none"
             >
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
@@ -554,7 +554,7 @@ export default function ConsultaRAGPage() {
               />
             ) : (
               <details
-                className="rounded-xl border border-brand-gray-200 bg-brand-gray-50/60 open:bg-white"
+                className="rounded-xl border border-brand-gray-200 bg-brand-gray-50/60 open:bg-card"
                 open={sourcesOpen}
                 onToggle={(e) => setSourcesOpen((e.target as HTMLDetailsElement).open)}
               >

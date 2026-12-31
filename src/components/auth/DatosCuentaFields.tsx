@@ -6,7 +6,7 @@ import { Building2, Eye, EyeOff, Lock, Mail, MapPin, Phone, User } from "lucide-
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import type { RegisterInput } from "@/lib/schemas/auth";
 
-const INPUT_CLASS = "h-11 w-full rounded-lg border border-brand-gray-200 bg-white text-base sm:text-sm text-brand-gray-900 focus:outline-2 focus:outline-offset-1 focus:outline-brand-red";
+const INPUT_CLASS = "h-11 w-full rounded-lg border border-brand-gray-200 bg-card text-base sm:text-sm text-brand-gray-900 focus:outline-2 focus:outline-offset-1 focus:outline-brand-red";
 
 /** Datos de la cuenta y la empresa, compartidos por la prueba gratis y la compra de un plan. */
 export default function DatosCuentaFields({
@@ -24,7 +24,7 @@ export default function DatosCuentaFields({
           <FieldLabel htmlFor="register-nombre">Nombre completo</FieldLabel>
           <div className="relative group">
             <User
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400 group-focus-within:text-brand-red transition-colors"
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500 group-focus-within:text-acento transition-colors"
               aria-hidden
             />
             <input
@@ -43,7 +43,7 @@ export default function DatosCuentaFields({
           <FieldLabel htmlFor="register-email">Correo electrónico</FieldLabel>
           <div className="relative group">
             <Mail
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400 group-focus-within:text-brand-red transition-colors"
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500 group-focus-within:text-acento transition-colors"
               aria-hidden
             />
             <input
@@ -64,7 +64,7 @@ export default function DatosCuentaFields({
         <FieldLabel htmlFor="register-empresa">Razón social / empresa</FieldLabel>
         <div className="relative group">
           <Building2
-            className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400 group-focus-within:text-brand-red transition-colors"
+            className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500 group-focus-within:text-acento transition-colors"
             aria-hidden
           />
           <input
@@ -97,7 +97,7 @@ export default function DatosCuentaFields({
           <FieldLabel htmlFor="register-tel">Teléfono</FieldLabel>
           <div className="relative">
             <Phone
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500"
               aria-hidden
             />
             <input
@@ -119,7 +119,7 @@ export default function DatosCuentaFields({
           <FieldLabel htmlFor="register-ciudad">Ciudad</FieldLabel>
           <div className="relative">
             <MapPin
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500"
               aria-hidden
             />
             <input
@@ -140,7 +140,7 @@ export default function DatosCuentaFields({
           <FieldLabel htmlFor="register-password">Contraseña</FieldLabel>
           <div className="relative group">
             <Lock
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400 group-focus-within:text-brand-red transition-colors"
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500 group-focus-within:text-acento transition-colors"
               aria-hidden
             />
             <input
@@ -154,7 +154,7 @@ export default function DatosCuentaFields({
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 size-9 flex items-center justify-center text-brand-gray-400 hover:text-brand-gray-600 cursor-pointer rounded-md"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 size-9 flex items-center justify-center text-brand-gray-500 hover:text-brand-gray-600 cursor-pointer rounded-md"
               aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -166,7 +166,7 @@ export default function DatosCuentaFields({
           <FieldLabel htmlFor="register-confirm">Confirmar contraseña</FieldLabel>
           <div className="relative group">
             <Lock
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-400 group-focus-within:text-brand-red transition-colors"
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-brand-gray-500 group-focus-within:text-acento transition-colors"
               aria-hidden
             />
             <input

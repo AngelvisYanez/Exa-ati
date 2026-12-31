@@ -161,7 +161,7 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
   }
 
   const mensajeError = error && (
-    <p ref={errorRef} tabIndex={-1} role="alert" className="mb-3 rounded-[10px] bg-pos-brand-soft px-3 py-2 text-sm text-pos-brand focus:outline-none">{error}</p>
+    <p ref={errorRef} tabIndex={-1} role="alert" className="mb-3 rounded-[10px] bg-pos-brand-soft px-3 py-2 text-sm text-acento focus:outline-none">{error}</p>
   );
 
   if (conFoto) {
@@ -262,7 +262,7 @@ export default function ComprasDrawer({ foto, categorias, onClose, onRegistrada 
                         }}
                       />
                     ) : !a.destino && (
-                      <button type="button" onClick={() => setCreando(l.linea)} className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-pos-brand hover:underline">
+                      <button type="button" onClick={() => setCreando(l.linea)} className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-acento hover:underline">
                         <Plus className="size-4" aria-hidden /> Crear producto
                       </button>
                     )}
@@ -391,7 +391,7 @@ export function CrearProducto({ linea, categorias, onCancelar, onCreado }: { lin
           {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
         </select>
       </div>
-      {error && <p role="alert" className="text-sm text-pos-brand sm:col-span-2">{error}</p>}
+      {error && <p role="alert" className="text-sm text-acento sm:col-span-2">{error}</p>}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <button type="button" onClick={onCancelar} className={botonSecundario}>Cancelar</button>
         <button type="button" onClick={crear} disabled={guardando} className={botonPrimario}>{guardando ? "Creando…" : "Crear producto"}</button>

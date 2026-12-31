@@ -1,24 +1,27 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { esSuscripcionAti } from "@/lib/plan-unico";
 import { useAuth } from "@/contexts/AuthContext";
-import { useSidebar } from "@/contexts/SidebarContext";
+import { useAssistant } from "@/components/assistant/AssistantProvider";
+import { useTemaOscuro } from "@/lib/preferencias-ui";
 import { sriClient } from "@/lib/sriClient";
-import { Menu, ChevronLeft, ChevronDown, Check, Bell, LogOut, Settings, Building2, Plus, Loader2, X, KeyRound, Download } from "lucide-react";
+import { ChevronLeft, ChevronDown, Check, Bell, LogOut, Settings, Building2, Plus, Loader2, X, KeyRound, Download, MessageSquare, Moon, Sun } from "lucide-react";
 import { toast } from "sonner";
 
 interface TopbarProps {
   title: string;
+  /** Para pantallas que ya muestran su propio H1. */
+  hideTitle?: boolean;
   period?: string;
   backLink?: {
     href: string;
     label: string;
   };
-  lastSyncLabel?: string | null;
+  lastSyncAt?: string | null;
   syncPendientes?: number;
-  isConnected?: boolean;
   enProcesoCount?: number;
   pprCount?: number;
 }
@@ -37,14 +40,32 @@ type NotificationItem = {
 };
 
 const typeStyles: Record<string, { color: string; bg: string; dot: string }> = {
-  vencimiento: { color: "text-amber-700", bg: "bg-brand-amber-pale", dot: "bg-brand-amber" },
-  presentacion: { color: "text-success", bg: "bg-success-pale", dot: "bg-success" },
-  alerta: { color: "text-brand-red", bg: "bg-brand-red-subtle", dot: "bg-brand-red" },
-  recordatorio: { color: "text-brand-sky", bg: "bg-sky-50", dot: "bg-brand-sky" },
-  sri: { color: "text-brand-sky", bg: "bg-sky-50", dot: "bg-brand-sky" },
+  vencimiento: { color: "text-aviso", bg: "bg-brand-amber-pale", dot: "bg-brand-amber" },
+  presentacion: { color: "text-success", bg: "bg-success-pale", dot: "bg-exito-solido" },
+  alerta: { color: "text-acento", bg: "bg-brand-red-subtle", dot: "bg-brand-red" },
+  recordatorio: { color: "text-info", bg: "bg-info-pale", dot: "bg-info-solido" },
+  sri: { color: "text-info", bg: "bg-info-pale", dot: "bg-info-solido" },
 };
 
-export default function Topbar({ title, period = "Período actual", backLink, lastSyncLabel, syncPendientes, isConnected, enProcesoCount, pprCount }: TopbarProps) {
+const control =
+  "inline-flex h-10 cursor-pointer items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento";
+
+/** "hoy, 08:10", "ayer, 17:42" o "28 dic, 09:05". */
+function etiquetaSincronizacion(iso?: string | null) {
+  const fecha = iso ? new Date(iso) : null;
+  if (!fecha || Number.isNaN(fecha.getTime())) return null;
+  const hora = fecha.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const ayer = new Date();
+  ayer.setDate(ayer.getDate() - 1);
+  const dia = fecha.toDateString() === new Date().toDateString()
+    ? "hoy"
+    : fecha.toDateString() === ayer.toDateString()
+      ? "ayer"
+      : fecha.toLocaleDateString("es-EC", { day: "numeric", month: "short" });
+  return `${dia}, ${hora}`;
+}
+
+export default function Topbar({ title, hideTitle = false, period, backLink, lastSyncAt, syncPendientes, enProcesoCount, pprCount }: TopbarProps) {
   const {
     user,
     hasSriLinked,
@@ -54,8 +75,13 @@ export default function Topbar({ title, period = "Período actual", backLink, la
     createEmpresa,
     isLoading: authLoading,
     logout,
+    hasModule,
   } = useAuth();
-  const { setMobileOpen } = useSidebar();
+  const pathname = usePathname();
+  const { setOpen: abrirAsistente } = useAssistant();
+  const [oscuro, cambiarTema] = useTemaOscuro();
+  const [sriOpen, setSriOpen] = useState(false);
+  const sriRef = useRef<HTMLDivElement>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [vincularOpen, setVincularOpen] = useState(false);
@@ -67,7 +93,6 @@ export default function Topbar({ title, period = "Período actual", backLink, la
   const [vinculando, setVinculando] = useState(false);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [sriConnected, setSriConnected] = useState(false);
   const [connectorStatus, setConnectorStatus] = useState<"online" | "offline" | "unconfigured" | "unknown">("unknown");
   const [userName, setUserName] = useState("");
   const [userInitials, setUserInitials] = useState("—");
@@ -114,11 +139,9 @@ export default function Topbar({ title, period = "Período actual", backLink, la
     const load = async () => {
       if (authLoading) return;
       if (!sriClient.isAuthenticated() || !hasSriLinked) {
-        setSriConnected(false);
         return;
       }
       try {
-        setSriConnected(true);
         const res = await sriClient.getNotificaciones();
         if (res.success && res.notifications) {
           setNotifications(
@@ -136,7 +159,6 @@ export default function Topbar({ title, period = "Período actual", backLink, la
         }
       } catch {
         // Vínculo SRI ya confirmado; no degradar a "Sin SRI" por fallo de notificaciones
-        setSriConnected(true);
       }
     };
     load();
@@ -185,9 +207,22 @@ export default function Topbar({ title, period = "Período actual", backLink, la
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserDropdownOpen(false);
       }
+      if (sriRef.current && !sriRef.current.contains(e.target as Node)) {
+        setSriOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setNotifOpen(false);
+      setUserDropdownOpen(false);
+      setSriOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, []);
 
   const markAllRead = async () => {
@@ -259,239 +294,44 @@ export default function Topbar({ title, period = "Período actual", backLink, la
     }
   };
 
+  const enEspera = Math.max(syncPendientes ?? 0, (pprCount ?? 0) + (enProcesoCount ?? 0));
+  const sincronizado = etiquetaSincronizacion(lastSyncAt);
+  const conectorApagado = connectorStatus === "offline";
+  const sinVincular = !authLoading && !hasSriLinked;
+  const estadoSri = sinVincular
+    ? "SRI sin vincular"
+    : conectorApagado
+    ? "Conector apagado"
+    : sincronizado
+      ? `SRI sincronizado ${sincronizado}`
+      : connectorStatus === "online"
+        ? "Conector encendido"
+        : "Conector SRI";
+
   return (
-    <header className="bg-white/95 backdrop-blur-md border-b border-brand-gray-200 px-4 md:px-6 h-14 flex items-center justify-between sticky top-0 z-40 select-none shadow-2xs shrink-0">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="md:hidden w-8 h-8 text-brand-gray-600 hover:text-brand-gray-900 hover:bg-brand-gray-100 rounded-lg cursor-pointer flex items-center justify-center transition-colors active:scale-95"
-          aria-label="Abrir Menú"
-        >
-          <Menu className="w-[18px] h-[18px]" strokeWidth={2} />
-        </button>
-
-        <div className="flex items-center gap-2">
-          {backLink ? (
-            <>
-              <Link
-                href={backLink.href}
-                className="text-brand-gray-500 hover:text-brand-gray-900 flex items-center gap-1 text-[13px] font-medium transition-colors"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.5} />
-                {backLink.label}
-              </Link>
-              <span className="text-brand-gray-300">/</span>
-            </>
-          ) : null}
-          <span className="text-[15px] font-bold text-brand-gray-900 tracking-tight">{title}</span>
-          
-          {period ? (
-            <span className="bg-brand-gray-100 border border-brand-gray-200/80 text-brand-gray-600 text-[11px] font-bold rounded-md px-2.5 py-0.5">
-              {period}
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2">
-        {/* Sync Status + Connection */}
-        <div className="hidden lg:flex items-center gap-2 mr-1">
-          {lastSyncLabel && (
-            <Link
-              href="/documentos"
-              className="flex items-center gap-1.5 bg-brand-gray-50 border border-brand-gray-200 rounded-md px-2.5 py-1 text-[10.5px] font-medium text-brand-gray-700 hover:bg-brand-gray-100 transition-colors shadow-2xs"
-              title="Ir a documentos"
-            >
-              <span className="font-bold text-brand-gray-900">Sync:</span>
-              {lastSyncLabel}
-              {(syncPendientes ?? 0) > 0 && (
-                <span className="text-amber-700 font-bold">·{syncPendientes}</span>
-              )}
-            </Link>
-          )}
-          {isConnected && (
-            <div className="flex items-center gap-1.5 bg-success-pale/90 border border-success-light/40 rounded-md px-2.5 py-1 text-[10.5px] font-bold text-success whitespace-nowrap">
-              <span className="w-1.5 h-1.5 bg-success rounded-full animate-pulse-soft shrink-0" />
-              API Conectado
-            </div>
-          )}
-          {(pprCount ?? 0) + (enProcesoCount ?? 0) > 0 && (
-            <Link
-              href="/documentos?estado=EN_PROCESO"
-              className="flex items-center gap-1.5 bg-brand-amber-pale/90 border border-brand-amber/30 rounded-md px-2.5 py-1 text-[10.5px] font-bold text-amber-800 hover:bg-brand-amber-pale transition-colors"
-            >
-              <span className="w-1.5 h-1.5 bg-brand-amber rounded-full animate-pulse-soft shrink-0" />
-              {(pprCount ?? 0) + (enProcesoCount ?? 0)} en proc.
-            </Link>
-          )}
-        </div>
-
-        <div
-          className={[
-            "inline-flex h-8 items-stretch overflow-hidden rounded-lg border shadow-2xs",
-            connectorStatus === "online"
-              ? "border-success-light/50 bg-success-pale/90"
-              : connectorStatus === "offline"
-                ? "border-amber-300/70 bg-amber-50"
-                : "border-brand-gray-200 bg-white",
-          ].join(" ")}
-          title={
-            connectorStatus === "online"
-              ? "Conector SRI conectado y escuchando trabajos"
-              : connectorStatus === "offline"
-                ? "Conector registrado pero apagado. Ábrelo en el PC."
-                : "Descargar e instalar el conector SRI para Windows"
-          }
-        >
-          <span
-            className={[
-              "inline-flex items-center gap-1.5 px-2 text-[10.5px] font-bold whitespace-nowrap",
-              connectorStatus === "online"
-                ? "text-success"
-                : connectorStatus === "offline"
-                  ? "text-amber-800"
-                  : "text-brand-gray-600",
-            ].join(" ")}
-            aria-live="polite"
-          >
-            <span
-              className={[
-                "h-1.5 w-1.5 shrink-0 rounded-full",
-                connectorStatus === "online"
-                  ? "bg-success animate-pulse-soft"
-                  : connectorStatus === "offline"
-                    ? "bg-amber-500"
-                    : "bg-brand-gray-300",
-              ].join(" ")}
-              aria-hidden="true"
-            />
-            <span className="hidden sm:inline">
-              {connectorStatus === "online"
-                ? "Conector: conectado"
-                : connectorStatus === "offline"
-                  ? "Conector: apagado"
-                  : "Conector SRI"}
-            </span>
-            <span className="sm:hidden">
-              {connectorStatus === "online" ? "On" : connectorStatus === "offline" ? "Off" : "SRI"}
-            </span>
-          </span>
-          <a
-            href="/api/sri/local-connector/download"
-            download="Conector-SRI.exe"
-            className={[
-              "inline-flex items-center justify-center gap-1 border-l px-2 text-[10.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red",
-              connectorStatus === "online"
-                ? "border-success-light/40 text-success hover:bg-white/50"
-                : connectorStatus === "offline"
-                  ? "border-amber-300/60 text-amber-800 hover:bg-white/60"
-                  : "border-brand-gray-200 text-brand-gray-700 hover:border-brand-red/40 hover:bg-brand-red-subtle hover:text-brand-red",
-            ].join(" ")}
-            aria-label="Descargar conector SRI para Windows"
-          >
-            <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span className="hidden xl:inline">Descargar</span>
-          </a>
-        </div>
-
-        {/* Notificaciones (antes de Opciones del Usuario) */}
-        <div ref={notifRef} className="relative">
-          <button
-            id="notif-bell-btn"
-            onClick={() => setNotifOpen((o) => !o)}
-            className="w-8 h-8 rounded-lg border border-brand-gray-200 bg-white hover:bg-brand-gray-100 flex items-center justify-center text-brand-gray-600 hover:text-brand-gray-900 cursor-pointer relative transition-all active:scale-95 shadow-2xs"
-            aria-label="Notificaciones"
-          >
-            <Bell className="w-[15px] h-[15px]" strokeWidth={2} />
-            {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-brand-red rounded-full text-[9px] font-bold text-white flex items-center justify-center border border-white">
-                {unreadCount}
-              </span>
-            )}
-          </button>
-
-          {notifOpen && (
-            <div className="absolute right-0 top-10 w-80 bg-white border border-brand-gray-200 rounded-xl shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
-              <div className="flex items-center justify-between px-4 py-3 border-b border-brand-gray-100 bg-brand-gray-50/50">
-                <span className="text-[13px] font-bold text-brand-gray-900">Notificaciones</span>
-                {unreadCount > 0 && (
-                  <button
-                    onClick={markAllRead}
-                    className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright cursor-pointer transition-colors"
-                  >
-                    Marcar todas como leídas
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-col divide-y divide-brand-gray-100 max-h-72 overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <div className="px-4 py-6 text-center text-[12px] text-brand-gray-400">
-                    {sriClient.isAuthenticated()
-                      ? "No hay notificaciones pendientes"
-                      : "Inicia sesión para ver notificaciones reales"}
-                  </div>
-                ) : (
-                  notifications.map((n) => (
-                    <Link
-                      key={n.id}
-                      href={n.actionHref || "/notificaciones"}
-                      onClick={() => {
-                        setNotifications((prev) =>
-                          prev.map((x) => (x.id === n.id ? { ...x, unread: false } : x))
-                        );
-                        setNotifOpen(false);
-                        if (n.unread) {
-                          void sriClient.markNotificacionesRead({ ids: [n.id] }).catch(() => {});
-                        }
-                      }}
-                      className={`flex items-start gap-3 px-4 py-3 ${n.unread ? "bg-brand-red-pale/20" : "bg-white"} hover:bg-brand-gray-50 transition-colors`}
-                    >
-                      <div className={`mt-1 w-2 h-2 rounded-full shrink-0 ${n.unread ? n.dot : "bg-brand-gray-300"}`} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-bold text-brand-gray-900 truncate">{n.title}</p>
-                        <p className="text-[11px] text-brand-gray-500 truncate">{n.body}</p>
-                      </div>
-                      <span className="text-[10px] text-brand-gray-400 shrink-0 whitespace-nowrap">{n.time}</span>
-                    </Link>
-                  ))
-                )}
-              </div>
-
-              <div className="border-t border-brand-gray-100 px-4 py-2.5 bg-brand-gray-50/30">
-                <Link
-                  href="/notificaciones"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-[12px] font-bold text-brand-red hover:text-brand-red-bright transition-colors"
-                >
-                  Ver todas las notificaciones →
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Menú de usuario combinado (opciones del usuario) */}
-        <div ref={userMenuRef} className="relative hidden sm:block">
+    <header data-topbar className="sticky top-0 z-40 flex min-h-[60px] shrink-0 items-center justify-between gap-3 border-b border-brand-gray-200 bg-card px-3 select-none md:px-5 lg:px-7">
+      <div className="flex min-w-0 items-center gap-2">
+        {/* Empresa activa y cuenta */}
+        <div ref={userMenuRef} className="relative min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-            className="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-lg border border-transparent hover:border-brand-gray-200 hover:bg-brand-gray-100/80 transition-all duration-150 cursor-pointer active:scale-[0.98]"
+            aria-expanded={userDropdownOpen}
+            aria-label={`Empresa activa: ${userName || user?.email || "Usuario"}. Cambiar de empresa o abrir la cuenta`}
+            className={`${control} max-w-full gap-2.5 px-2 text-left hover:bg-brand-gray-100`}
           >
-            <div className="w-7 h-7 bg-brand-red rounded-lg flex items-center justify-center font-bold text-[11px] text-white shrink-0 shadow-2xs">
+            <span aria-hidden className={`size-8 shrink-0 items-center justify-center rounded-lg bg-activo text-xs font-semibold text-acento ${hideTitle ? "hidden" : "flex 2xl:hidden"}`}>
               {userInitials}
-            </div>
-            <div className="text-right leading-tight hidden md:block">
-              <div className="text-[12px] font-bold text-brand-gray-900 truncate max-w-[130px]">{userName || user?.email || "Usuario"}</div>
-              <div className="text-[9.5px] font-medium text-brand-gray-500 truncate max-w-[130px]">
-                {authLoading ? "Comprobando SRI…" : sriConnected || hasSriLinked ? "Conectado SRI" : "Sin SRI"}
-              </div>
-            </div>
-            <ChevronDown className={`w-3.5 h-3.5 text-brand-gray-400 transition-transform duration-200 ${userDropdownOpen ? "rotate-180" : ""}`} strokeWidth={2} />
+            </span>
+            <span className={`min-w-0 items-baseline gap-2.5 ${hideTitle ? "flex" : "hidden 2xl:flex"}`}>
+              <span className="max-w-[38vw] truncate text-sm font-medium text-brand-gray-900 md:max-w-[220px] xl:max-w-[320px]">{userName || user?.email || "Usuario"}</span>
+              {activeRuc && <span className="hidden font-mono text-[13px] text-brand-gray-900 xl:inline">{activeRuc}</span>}
+            </span>
+            <ChevronDown aria-hidden className={`size-4 shrink-0 text-brand-gray-600 transition-transform duration-200 ${userDropdownOpen ? "rotate-180" : ""}`} />
           </button>
 
           {userDropdownOpen && (
-            <div className="absolute right-0 mt-1.5 w-72 bg-white border border-brand-gray-200 rounded-xl shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+            <div className="absolute left-0 mt-1.5 max-h-[calc(100dvh-5rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto bg-card border border-brand-gray-200 rounded-xl shadow-lg z-50 animate-in fade-in slide-in-from-top-1 duration-150">
               {/* Info del usuario */}
               <div className="px-4 py-3 border-b border-brand-gray-100 bg-brand-gray-50/50">
                 <div className="flex items-center gap-3">
@@ -500,9 +340,9 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                   </div>
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold text-brand-gray-900 truncate">{userName || user?.email || "Usuario"}</p>
-                    <p className="text-[10.5px] text-brand-gray-500 truncate">{user?.email || ""}</p>
+                    <p className="text-xs text-brand-gray-600 truncate">{user?.email || ""}</p>
                     {user?.planNombre ? (
-                      <p className="text-[10px] font-semibold text-brand-red mt-0.5">
+                      <p className="text-xs font-semibold text-acento mt-0.5">
                         Plan {user.planNombre}
                         {!planUnico && typeof user.maxEmpresas === "number"
                           ? ` · hasta ${user.maxEmpresas} empresa${user.maxEmpresas === 1 ? "" : "s"}`
@@ -516,9 +356,9 @@ export default function Topbar({ title, period = "Período actual", backLink, la
               {/* Lista de empresas (tenants) */}
               <div className="py-1">
                 <div className="flex items-center justify-between px-4 py-1.5">
-                  <span className="text-[9px] font-bold text-brand-gray-400 uppercase tracking-widest">
+                  <span className="text-xs font-bold text-brand-gray-600 ">
                     Mis empresas
-                    <span className="font-normal text-brand-gray-400">
+                    <span className="font-normal text-brand-gray-600">
                       {" "}
                       ({planUnico ? empresas.length : `${empresas.length}/${maxEmpresas}`})
                     </span>
@@ -545,7 +385,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                       setCrearOpen(true);
                       setVincularOpen(false);
                     }}
-                    className="flex items-center gap-1 text-[10px] font-bold text-brand-red hover:text-brand-red-bright transition-colors cursor-pointer active:scale-95"
+                    className="flex items-center gap-1 text-xs font-bold text-acento hover:underline transition-colors cursor-pointer active:scale-95"
                   >
                     <Plus className="w-3 h-3" strokeWidth={2.5} />
                     Añadir
@@ -569,7 +409,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                         className={`p-1 rounded-md ${
                           isActive
                             ? "bg-brand-red text-white"
-                            : "bg-brand-gray-100 text-brand-gray-500"
+                            : "bg-brand-gray-100 text-brand-gray-600"
                         }`}
                       >
                         {switchingId === item.id ? (
@@ -586,13 +426,13 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                         >
                           {item.nombre}
                         </p>
-                        <p className="text-[9.5px] text-brand-gray-400 font-mono">
+                        <p className="text-xs text-brand-gray-600 font-mono">
                           {item.ruc || "Sin RUC — vincular SRI"}
                         </p>
                       </div>
                       {isActive && (
                         <Check
-                          className="w-3.5 h-3.5 text-brand-red shrink-0"
+                          className="w-3.5 h-3.5 text-acento shrink-0"
                           strokeWidth={2.5}
                         />
                       )}
@@ -600,7 +440,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                   );
                 })}
                 {empresas.length === 0 && (
-                  <div className="px-4 py-3 text-[11px] text-brand-gray-400 text-center">
+                  <div className="px-4 py-3 text-xs text-brand-gray-600 text-center">
                     No hay empresas en tu cuenta
                   </div>
                 )}
@@ -611,7 +451,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                       setVincularOpen(true);
                       setCrearOpen(false);
                     }}
-                    className="w-full px-4 py-2 text-left text-[11px] font-semibold text-brand-red hover:bg-brand-red-subtle transition-colors cursor-pointer"
+                    className="w-full px-4 py-2 text-left text-xs font-semibold text-acento hover:bg-brand-red-subtle transition-colors cursor-pointer"
                   >
                     Vincular RUC SRI a esta empresa…
                   </button>
@@ -622,7 +462,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
               {crearOpen && (
                 <div className="border-t border-brand-gray-100 px-4 py-3 bg-brand-gray-50/40">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold text-brand-gray-900">
+                    <span className="text-xs font-bold text-brand-gray-900">
                       Nueva empresa
                     </span>
                     <button
@@ -631,7 +471,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                         setCrearOpen(false);
                         setNuevaEmpresaNombre("");
                       }}
-                      className="text-brand-gray-400 hover:text-brand-gray-700 transition-colors cursor-pointer"
+                      className="text-brand-gray-600 hover:text-brand-gray-700 transition-colors cursor-pointer"
                       aria-label="Cerrar"
                     >
                       <X className="w-3.5 h-3.5" strokeWidth={2} />
@@ -644,7 +484,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                       aria-label="Nombre de la empresa"
                       value={nuevaEmpresaNombre}
                       onChange={(e) => setNuevaEmpresaNombre(e.target.value)}
-                      className="w-full h-8 px-2.5 text-xs rounded-lg border border-brand-gray-200 bg-white text-brand-gray-900 placeholder:text-brand-gray-400 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-all"
+                      className="w-full h-10 px-2.5 text-sm rounded-lg border border-brand-gray-200 bg-card text-brand-gray-900 placeholder:text-brand-gray-600 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-all"
                       required
                       minLength={2}
                       maxLength={255}
@@ -652,7 +492,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                     <button
                       type="submit"
                       disabled={creando}
-                      className="w-full h-8 rounded-lg bg-brand-red text-white text-[11px] font-bold hover:bg-brand-red-bright disabled:opacity-50 transition-all duration-150 cursor-pointer flex items-center justify-center active:scale-[0.98] shadow-2xs"
+                      className="w-full h-10 rounded-lg bg-brand-red text-white text-xs font-bold hover:bg-brand-red-bright disabled:opacity-50 transition-all duration-150 cursor-pointer flex items-center justify-center active:scale-[0.98] shadow-2xs"
                     >
                       {creando ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -668,7 +508,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
               {vincularOpen && (
                 <div className="border-t border-brand-gray-100 px-4 py-3 bg-brand-gray-50/40">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold text-brand-gray-900">
+                    <span className="text-xs font-bold text-brand-gray-900">
                       Vincular RUC SRI
                     </span>
                     <button
@@ -678,7 +518,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                         setVincularRuc("");
                         setVincularPassword("");
                       }}
-                      className="text-brand-gray-400 hover:text-brand-gray-700 transition-colors cursor-pointer"
+                      className="text-brand-gray-600 hover:text-brand-gray-700 transition-colors cursor-pointer"
                       aria-label="Cerrar vinculación"
                     >
                       <X className="w-3.5 h-3.5" strokeWidth={2} />
@@ -693,7 +533,7 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                       onChange={(e) =>
                         setVincularRuc(e.target.value.replace(/\D/g, "").slice(0, 13))
                       }
-                      className="w-full h-8 px-2.5 text-xs rounded-lg border border-brand-gray-200 bg-white text-brand-gray-900 placeholder:text-brand-gray-400 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-all"
+                      className="w-full h-10 px-2.5 text-sm rounded-lg border border-brand-gray-200 bg-card text-brand-gray-900 placeholder:text-brand-gray-600 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-all"
                       required
                     />
                     <div className="relative">
@@ -703,18 +543,18 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                         aria-label="Contraseña del portal SRI"
                         value={vincularPassword}
                         onChange={(e) => setVincularPassword(e.target.value)}
-                        className="w-full h-8 px-2.5 pr-8 text-xs rounded-lg border border-brand-gray-200 bg-white text-brand-gray-900 placeholder:text-brand-gray-400 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-all"
+                        className="w-full h-10 px-2.5 pr-8 text-sm rounded-lg border border-brand-gray-200 bg-card text-brand-gray-900 placeholder:text-brand-gray-600 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-all"
                         required
                       />
                       <KeyRound
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gray-400 pointer-events-none"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gray-600 pointer-events-none"
                         strokeWidth={1.5}
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={vinculando}
-                      className="w-full h-8 rounded-lg bg-brand-red text-white text-[11px] font-bold hover:bg-brand-red-bright disabled:opacity-50 transition-all duration-150 cursor-pointer flex items-center justify-center active:scale-[0.98] shadow-2xs"
+                      className="w-full h-10 rounded-lg bg-brand-red text-white text-xs font-bold hover:bg-brand-red-bright disabled:opacity-50 transition-all duration-150 cursor-pointer flex items-center justify-center active:scale-[0.98] shadow-2xs"
                     >
                       {vinculando ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -742,11 +582,175 @@ export default function Topbar({ title, period = "Período actual", backLink, la
                     setUserDropdownOpen(false);
                     logout();
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-2 text-xs font-medium text-brand-gray-700 hover:bg-brand-red-subtle hover:text-brand-red transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-3 px-4 py-2 text-xs font-medium text-brand-gray-700 hover:bg-brand-red-subtle hover:text-acento transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" strokeWidth={1.8} />
                   Cerrar sesión
                 </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!hideTitle && (
+          <div className="flex min-w-0 items-center gap-2 border-l border-brand-gray-200 pl-3">
+            {backLink ? (
+              <>
+                <Link
+                  href={backLink.href}
+                  className="flex min-h-10 shrink-0 items-center gap-1 text-sm font-medium text-brand-gray-600 transition-colors hover:text-brand-gray-900"
+                >
+                  <ChevronLeft aria-hidden className="size-4" />
+                  <span className="max-sm:sr-only">{backLink.label}</span>
+                </Link>
+                <span aria-hidden className="text-brand-gray-300 max-sm:hidden">/</span>
+              </>
+            ) : null}
+            <span className="truncate text-[15px] font-semibold text-brand-gray-900">{title}</span>
+            {period ? <span className="hidden shrink-0 text-sm text-brand-gray-600 lg:inline">{period}</span> : null}
+          </div>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        {/* Estado del SRI y del conector */}
+        <div ref={sriRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setSriOpen((o) => !o)}
+            aria-expanded={sriOpen}
+            aria-label={`Estado del SRI: ${estadoSri}`}
+            className={`${control} gap-2 px-2.5 text-[13px] hover:bg-brand-gray-100 ${conectorApagado || sinVincular ? "font-semibold text-aviso" : "text-brand-gray-600"}`}
+          >
+            <span aria-hidden className={`size-2 shrink-0 rounded-full ${conectorApagado || sinVincular ? "bg-brand-amber" : sincronizado || connectorStatus === "online" ? "bg-exito-solido" : "bg-brand-gray-400"}`} />
+            <span className={`whitespace-nowrap ${hideTitle ? "max-md:hidden" : "max-xl:hidden"}`} aria-live="polite">{estadoSri}</span>
+            <span aria-hidden className={hideTitle ? "md:hidden" : "xl:hidden"}>SRI</span>
+          </button>
+          {sriOpen && (
+            <div className="absolute right-0 top-12 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-brand-gray-200 bg-card p-4 text-sm text-brand-gray-900 shadow-lg max-sm:-right-12">
+              <p className="font-semibold">
+                {connectorStatus === "online" ? "Conector encendido" : conectorApagado ? "Conector apagado" : "Conector del SRI"}
+              </p>
+              <p className="mt-1 text-brand-gray-600">
+                {connectorStatus === "online"
+                  ? "Está listo para descargar comprobantes del SRI."
+                  : conectorApagado
+                    ? "Ábrelo en el computador donde lo instalaste para volver a sincronizar."
+                    : "Instálalo en un computador con Windows para descargar comprobantes del SRI."}
+              </p>
+              {sincronizado && <p className="mt-3 text-brand-gray-600">Última sincronización: {sincronizado}</p>}
+              {enEspera > 0 && (
+                <Link href="/documentos?estado=EN_PROCESO" onClick={() => setSriOpen(false)} className="mt-1 flex min-h-10 items-center font-semibold text-acento hover:underline">
+                  Ver {enEspera} en espera del SRI
+                </Link>
+              )}
+              <a
+                href="/api/sri/local-connector/download"
+                download="Conector-SRI.exe"
+                className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg border border-brand-gray-200 px-3 font-semibold hover:bg-brand-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+              >
+                <Download aria-hidden className="size-4" /> Descargar conector
+              </a>
+            </div>
+          )}
+        </div>
+
+        {pathname !== "/asistente" && (
+          <button
+            type="button"
+            onClick={() => abrirAsistente(true)}
+            aria-haspopup="dialog"
+            aria-label="Preguntar a la IA"
+            className={`${control} justify-center gap-2 border border-brand-gray-200 text-sm font-semibold text-brand-gray-900 hover:bg-brand-gray-100 w-10 lg:w-auto lg:px-3.5 ${hasModule("chat") ? "max-md:hidden" : ""}`}
+          >
+            <MessageSquare aria-hidden className="size-[18px]" strokeWidth={1.8} />
+            <span className="hidden lg:inline">Preguntar a la IA</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => cambiarTema(!oscuro)}
+          aria-label={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+          title={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+          className={`${control} w-10 justify-center border border-brand-gray-200 text-brand-gray-900 hover:bg-brand-gray-100`}
+        >
+          {oscuro ? <Sun aria-hidden className="size-[18px]" strokeWidth={1.8} /> : <Moon aria-hidden className="size-[18px]" strokeWidth={1.8} />}
+        </button>
+
+        <div ref={notifRef} className="relative">
+          <button
+            id="notif-bell-btn"
+            type="button"
+            onClick={() => setNotifOpen((o) => !o)}
+            aria-expanded={notifOpen}
+            className={`${control} relative w-10 justify-center border border-brand-gray-200 text-brand-gray-900 hover:bg-brand-gray-100`}
+            aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"}
+          >
+            <Bell aria-hidden className="size-[18px]" strokeWidth={1.8} />
+            {unreadCount > 0 && (
+              <span aria-hidden className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-red px-1 text-[11px] font-semibold text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          {notifOpen && (
+            <div className="absolute right-0 top-12 w-80 max-w-[calc(100vw-2rem)] bg-card border border-brand-gray-200 rounded-xl shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-brand-gray-100 bg-brand-gray-50/50">
+                <span className="text-[13px] font-bold text-brand-gray-900">Notificaciones</span>
+                {unreadCount > 0 && (
+                  <button
+                    onClick={markAllRead}
+                    className="text-xs font-bold text-acento hover:underline cursor-pointer transition-colors"
+                  >
+                    Marcar todas como leídas
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-col divide-y divide-brand-gray-100 max-h-72 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-[13px] text-brand-gray-600">
+                    {sriClient.isAuthenticated()
+                      ? "No hay notificaciones pendientes"
+                      : "Inicia sesión para ver notificaciones reales"}
+                  </div>
+                ) : (
+                  notifications.map((n) => (
+                    <Link
+                      key={n.id}
+                      href={n.actionHref || "/notificaciones"}
+                      onClick={() => {
+                        setNotifications((prev) =>
+                          prev.map((x) => (x.id === n.id ? { ...x, unread: false } : x))
+                        );
+                        setNotifOpen(false);
+                        if (n.unread) {
+                          void sriClient.markNotificacionesRead({ ids: [n.id] }).catch(() => {});
+                        }
+                      }}
+                      className={`flex items-start gap-3 px-4 py-3 ${n.unread ? "bg-activo/40" : "bg-card"} hover:bg-brand-gray-50 transition-colors`}
+                    >
+                      <div className={`mt-1 w-2 h-2 rounded-full shrink-0 ${n.unread ? n.dot : "bg-brand-gray-300"}`} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-bold text-brand-gray-900 truncate">{n.title}</p>
+                        <p className="text-xs text-brand-gray-600 truncate">{n.body}</p>
+                      </div>
+                      <span className="text-xs text-brand-gray-600 shrink-0 whitespace-nowrap">{n.time}</span>
+                    </Link>
+                  ))
+                )}
+              </div>
+
+              <div className="border-t border-brand-gray-100 px-4 py-2.5 bg-brand-gray-50/30">
+                <Link
+                  href="/notificaciones"
+                  onClick={() => setNotifOpen(false)}
+                  className="text-[13px] font-bold text-acento hover:underline transition-colors"
+                >
+                  Ver todas las notificaciones →
+                </Link>
               </div>
             </div>
           )}

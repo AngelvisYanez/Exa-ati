@@ -65,7 +65,7 @@ const Linea = memo(function Linea({ linea: l, onCantidad, onDescuento, onQuitar 
             className="rounded text-left text-xs text-pos-muted tabular-nums underline-offset-2 @max-[400px]:min-w-0 @max-[400px]:flex-1 hover:text-pos-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/25"
           >
             {formatoUSD(l.precioUnitario)} c/u · IVA {l.ivaPorcentaje}%
-            {l.descuento > 0 && <span className="text-pos-brand"> · −{formatoUSD(l.descuento)}</span>}
+            {l.descuento > 0 && <span className="text-acento"> · −{formatoUSD(l.descuento)}</span>}
           </button>
         </div>
 

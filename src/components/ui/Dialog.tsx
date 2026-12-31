@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 
 interface DialogProps {
   open: boolean;
@@ -101,7 +102,7 @@ export default function Dialog({
   return createPortal(
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-brand-red/55 backdrop-blur-md flex items-center justify-center z-[100] p-4 animate-fade-in"
+      className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] overflow-y-auto p-4 animate-fade-in motion-reduce:animate-none"
       onClick={(e) => {
         if (closeOnOverlay && e.target === overlayRef.current && onClose) onClose();
       }}
@@ -112,7 +113,7 @@ export default function Dialog({
     >
       <div
         ref={dialogRef}
-        className={`bg-card border border-border rounded-2xl shadow-2xl w-full ${sizeClasses[size]} flex flex-col gap-4 text-left animate-scale-in ${panelClassName}`}
+        className={`bg-card border border-border rounded-xl shadow-lg w-full my-auto ${sizeClasses[size]} flex flex-col gap-4 text-left animate-scale-in motion-reduce:animate-none ${panelClassName}`}
         onClick={(e) => e.stopPropagation()}
       >
         {!title && !showClose && (
@@ -124,7 +125,7 @@ export default function Dialog({
           <div className="flex items-start justify-between gap-3 p-6 pb-0">
             <div>
               {title ? (
-                <h3 id="dialog-title" className="text-base font-extrabold text-foreground leading-none">
+                <h3 id="dialog-title" className="text-lg font-semibold text-foreground leading-snug">
                   {title}
                 </h3>
               ) : (
@@ -133,7 +134,7 @@ export default function Dialog({
                 </h3>
               )}
               {description && (
-                <p id={descId} className="text-[11px] text-muted-foreground mt-2">
+                <p id={descId} className="text-sm text-muted-foreground mt-1">
                   {description}
                 </p>
               )}
@@ -142,10 +143,10 @@ export default function Dialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="shrink-0 size-7 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                className="shrink-0 size-9 -mt-1.5 -mr-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
                 aria-label="Cerrar diálogo"
               >
-                <span aria-hidden>✕</span>
+                <X aria-hidden className="size-4" />
               </button>
             )}
           </div>

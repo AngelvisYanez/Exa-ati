@@ -1,42 +1,42 @@
 /**
  * Tokens visuales de los formularios de emisión.
- * Los colores salen de la paleta de `globals.css` (brand-*, success-*) y, para
- * los avisos, de la paleta de Tailwind; ningún componente debe repetir estas clases.
+ * Los colores salen de los tokens de `globals.css`, que cubren claro y oscuro;
+ * ningún componente debe repetir estas clases.
  */
 
 export const control =
-  "h-9 w-full rounded-lg border border-brand-gray-200 bg-white px-2.5 text-sm text-brand-gray-900 shadow-none placeholder:text-brand-gray-400 focus-visible:border-brand-red focus-visible:ring-3 focus-visible:ring-brand-red/15";
+  "h-9 w-full rounded-lg border border-brand-gray-200 bg-card px-2.5 text-sm text-brand-gray-900 shadow-none placeholder:text-brand-gray-500 focus-visible:border-brand-red focus-visible:ring-3 focus-visible:ring-brand-red/15";
 
 export const alturaControl = "h-9";
 export const radioControl = "rounded-lg";
 export const foco = "focus-visible:outline-2 focus-visible:outline-brand-red";
 
-export const tarjeta = "rounded-2xl border border-brand-gray-200 bg-white shadow-sm";
+export const tarjeta = "rounded-2xl border border-brand-gray-200 bg-card shadow-sm";
 
 export const tono = {
   exito: "border-success/20 bg-success-pale text-success",
-  aviso: "border-orange-200 bg-orange-50 text-orange-900",
-  avisoFuerte: "border-orange-200 bg-orange-50 text-orange-950",
-  info: "border-blue-200 bg-blue-50 text-blue-900",
+  aviso: "border-brand-amber/40 bg-aviso-pale text-aviso",
+  avisoFuerte: "border-brand-amber/40 bg-aviso-pale text-aviso",
+  info: "border-brand-sky/25 bg-info-pale text-info",
 } as const;
 
 /** Texto y borde de un campo válido pero con advertencia (no bloquea). */
-export const advertenciaCampo = { texto: "text-orange-700", borde: "border-orange-300 focus-visible:border-orange-400" } as const;
+export const advertenciaCampo = { texto: "text-aviso", borde: "border-brand-amber/60 focus-visible:border-brand-amber" } as const;
 
 export const ambienteTono = {
-  punto: { produccion: "bg-success", pruebas: "bg-amber-500" },
-  pill: { produccion: "bg-success text-white", pruebas: "bg-amber-400 text-orange-950" },
+  punto: { produccion: "bg-exito-solido", pruebas: "bg-brand-amber" },
+  pill: { produccion: "bg-exito-solido text-white", pruebas: "bg-aviso-pale text-aviso" },
 } as const;
 
 export const chip = {
   base: "h-8 rounded-full border px-3 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-brand-red",
   activo: "border-brand-red bg-brand-red text-white",
-  inactivo: "border-brand-gray-200 bg-white text-brand-gray-700",
+  inactivo: "border-brand-gray-200 bg-card text-brand-gray-700",
 } as const;
 
 export const boton = {
   primario: "h-10 w-full rounded-lg bg-brand-red text-white hover:brightness-90",
-  secundario: "h-9 rounded-lg border-brand-gray-200 bg-white",
+  secundario: "h-9 rounded-lg border-brand-gray-200 bg-card",
 } as const;
 
 export function money(value: number): string {

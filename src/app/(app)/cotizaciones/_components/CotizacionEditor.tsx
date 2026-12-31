@@ -96,7 +96,7 @@ export default function CotizacionEditor({ cotizacion, onClose, onGuardada }: { 
       </div>
 
       <h3 className="mt-6 mb-2 font-semibold">Productos y servicios</h3>
-      {errorProductos && <p role="alert" className="mb-2 text-sm text-pos-brand">{errorProductos}</p>}
+      {errorProductos && <p role="alert" className="mb-2 text-sm text-acento">{errorProductos}</p>}
       {productos?.length === 0 && <p className="mb-2 text-sm text-pos-muted">Primero crea tus productos o servicios en Inventario.</p>}
       <ol className="flex flex-col gap-3">
         {lineas.map((l, i) => {
@@ -113,7 +113,7 @@ export default function CotizacionEditor({ cotizacion, onClose, onGuardada }: { 
                   </select>
                 </Campo>
                 {lineas.length > 1 && (
-                  <button type="button" onClick={() => setLineas((previas) => previas.filter(({ clave }) => clave !== l.clave))} aria-label={`Quitar producto ${i + 1}`} className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-pos-muted hover:bg-pos-bg hover:text-pos-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40">
+                  <button type="button" onClick={() => setLineas((previas) => previas.filter(({ clave }) => clave !== l.clave))} aria-label={`Quitar producto ${i + 1}`} className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-pos-muted hover:bg-pos-bg hover:text-acento focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40">
                     <Trash2 className="size-4" aria-hidden />
                   </button>
                 )}

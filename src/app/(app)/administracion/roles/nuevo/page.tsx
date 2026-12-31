@@ -69,7 +69,7 @@ function NuevoRolContent() {
                 maxLength={50}
                 className="font-mono uppercase"
               />
-              <p className="text-[10px] text-brand-gray-400">
+              <p className="text-[10px] text-brand-gray-500">
                 Solo letras, números y guion bajo. No se puede cambiar después.
               </p>
             </div>

@@ -32,7 +32,7 @@ Effective access = role modules ∩ plan modules. See `docs/PLAN_SUBSCRIPTION_UX
 ## Design constraints
 
 - Operate mode: users are in a task. Familiarity and consistency matter more than surprise.
-- Light theme only (Ecuadorian offices are brightly lit; dark mode is not the primary use scene).
+- Light theme by default (Ecuadorian offices are brightly lit). Dark mode is an explicit user choice, never taken from the OS with the topbar switch. Public pages are always light.
 - Data density is a feature for Contador/Despacho; Emprendedor surfaces stay simpler (fewer nav groups, business KPIs first).
 - Motion at 150–250ms, state-driven only (no orchestrated page-load sequences).
 - Typography: one sans family (DM Sans), fixed rem scale, tight ratio (1.125). Mono for RUC/claves: DM Mono.

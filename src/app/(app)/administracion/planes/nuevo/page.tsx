@@ -157,7 +157,7 @@ function NuevoPlanContent() {
             <h2 className="text-sm font-bold">Módulos iniciales</h2>
             {grouped.map(([grupo, mods]) => (
               <div key={grupo} className="border border-brand-gray-100 rounded-lg p-3">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-brand-gray-400">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-brand-gray-500">
                   {grupo}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">

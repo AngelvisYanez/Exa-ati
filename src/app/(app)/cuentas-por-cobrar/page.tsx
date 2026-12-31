@@ -8,7 +8,7 @@ export default function CuentasPorCobrarPage() {
   return (
     <>
       <title>Cuentas por Cobrar - EXA ATI</title>
-      <Topbar title="Cuentas por Cobrar" />
+      <Topbar title="Cuentas por Cobrar" hideTitle />
       <main className="ui-page flex-1">
         <PageHeader
           title="Cuentas por Cobrar"

@@ -77,11 +77,11 @@ function PagosEnRevision() {
       ) : !pagos ? (
         <div role="status" aria-label="Cargando pagos" className="space-y-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div>
       ) : !pagos.length ? (
-        <div className="rounded-xl border border-brand-gray-200 bg-white">
+        <div className="rounded-xl border border-brand-gray-200 bg-card">
           <EmptyState icon={<CircleCheck className="size-5" />} title="No hay pagos en revisión" description="Si BENDO cobra un importe distinto al del plan, el pago aparecerá aquí." />
         </div>
       ) : (
-        <ul className="divide-y divide-brand-gray-200 rounded-xl border border-brand-gray-200 bg-white">
+        <ul className="divide-y divide-brand-gray-200 rounded-xl border border-brand-gray-200 bg-card">
           {pagos.map((p) => (
             <li key={p.id} className="space-y-3 p-4">
               <div>
@@ -94,7 +94,7 @@ function PagosEnRevision() {
                 <div className="min-w-0"><dt className="text-brand-gray-600">Transacción en BENDO</dt><dd className="break-all font-mono text-xs leading-5">{p.transaccion || "Sin número"}</dd></div>
               </dl>
               {p.otroPago && (
-                <p className="rounded-lg bg-brand-amber-pale px-3 py-2 text-sm text-amber-800">
+                <p className="rounded-lg bg-brand-amber-pale px-3 py-2 text-sm text-aviso">
                   Después de este pago se aprobó otro por el mismo concepto. Si lo activas, se sumará un periodo más.
                 </p>
               )}

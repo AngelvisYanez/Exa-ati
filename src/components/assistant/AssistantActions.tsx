@@ -42,13 +42,13 @@ export function AssistantActions({ capabilities, currentModule, busy, error, onR
               <ul className="-mx-3">{filtered.filter((capability) => capability.module === module).map((capability) => {
                 const Icon = kindIcon[capability.kind];
                 return <li key={`${capability.name}:${capability.label}`}><button type="button" disabled={busy} onClick={() => setSelected(capability)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50">
-                  <Icon aria-hidden="true" className="size-4 shrink-0 text-brand-red" />
+                  <Icon aria-hidden="true" className="size-4 shrink-0 text-acento" />
                   <span className="min-w-0 flex-1">{capability.label}</span>
                   <span className="shrink-0 text-xs text-muted-foreground max-sm:sr-only">{kindLabel[capability.kind]}</span>
                   <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 </button></li>;
               })}</ul>
-            </section>)}</div> : <div className="py-3 text-sm"><p className="text-muted-foreground">No encontré acciones con «{term.trim()}».</p><button type="button" className={`${minorButton} mt-1 text-brand-red`} onClick={() => setTerm('')}>Borrar búsqueda</button></div>}
+            </section>)}</div> : <div className="py-3 text-sm"><p className="text-muted-foreground">No encontré acciones con «{term.trim()}».</p><button type="button" className={`${minorButton} mt-1 text-acento`} onClick={() => setTerm('')}>Borrar búsqueda</button></div>}
           </div>
         </>}
       </div>
@@ -67,7 +67,7 @@ function ActionForm({ capability, busy, error, onRun }: { capability: AssistantC
       {capability.kind === 'write' && <p className="mt-1 text-sm text-muted-foreground">Podrás revisar los datos de la operación antes de confirmarla.</p>}
     </div>
     {fields.map(([key, schema]) => <InputField key={key} label={resultLabel(key)} schema={schema} required={!!capability.schema.required?.includes(key)} value={values[key]} onChange={(value) => setValues((current) => update(current, key, value))} />)}
-    {error && <p role="alert" className="text-sm text-brand-red">{error}</p>}
+    {error && <p role="alert" className="text-sm text-acento">{error}</p>}
     {busy && <p role="status" className="text-sm text-muted-foreground">Procesando la acción…</p>}
     <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-red px-4 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2 disabled:opacity-50">{kindLabel[capability.kind]}<ArrowRight className="size-4" aria-hidden="true" /></button>
   </form>;
@@ -95,7 +95,7 @@ function InputField({ label, schema, required, value, onChange }: { label: strin
       {entries.map((entry, index) => <div key={index} className="flex items-start gap-2"><div className="min-w-0 flex-1"><InputField label={`${label} ${index + 1}`} schema={item} required value={entry} onChange={(next) => onChange(entries.map((old, position) => position === index ? next : old))} /></div>
         <button type="button" className={minorButton} onClick={() => onChange(entries.filter((_, position) => position !== index))} aria-label={`Quitar ${label} ${index + 1}`}><Trash2 aria-hidden="true" className="size-4" /></button>
       </div>)}
-      <button type="button" disabled={entries.length >= (schema.maxItems ?? 30)} className={`${minorButton} text-brand-red`} onClick={() => onChange([...entries, item.type === 'object' ? {} : ''])}><Plus aria-hidden="true" className="size-4" />Añadir {label.toLowerCase()}</button>
+      <button type="button" disabled={entries.length >= (schema.maxItems ?? 30)} className={`${minorButton} text-acento`} onClick={() => onChange([...entries, item.type === 'object' ? {} : ''])}><Plus aria-hidden="true" className="size-4" />Añadir {label.toLowerCase()}</button>
       {required && !entries.length && <p className="text-xs text-muted-foreground">Agrega al menos un elemento.</p>}
     </fieldset>;
   }

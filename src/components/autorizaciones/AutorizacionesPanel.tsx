@@ -52,12 +52,12 @@ interface AutorizacionesApi {
 type CampoEstablecimiento = "codigo" | "direccion" | "ciudad" | "telefonos" | "ambiente";
 
 const AMBIENTES = [
-  { value: "2", label: "Producción", ayuda: "Los comprobantes tienen validez tributaria.", punto: "bg-success" },
-  { value: "1", label: "Pruebas", ayuda: "Los comprobantes no tienen validez tributaria.", punto: "bg-amber-500" },
+  { value: "2", label: "Producción", ayuda: "Los comprobantes tienen validez tributaria.", punto: "bg-exito-solido" },
+  { value: "1", label: "Pruebas", ayuda: "Los comprobantes no tienen validez tributaria.", punto: "bg-brand-amber" },
 ];
 
 const controlClass =
-  "h-11 w-full rounded-[10px] border border-brand-gray-200 bg-white px-3 text-sm text-brand-gray-900 shadow-none placeholder:text-brand-gray-400 focus-visible:border-brand-red focus-visible:ring-3 focus-visible:ring-brand-red/15";
+  "h-11 w-full rounded-[10px] border border-brand-gray-200 bg-card px-3 text-sm text-brand-gray-900 shadow-none placeholder:text-brand-gray-500 focus-visible:border-brand-red focus-visible:ring-3 focus-visible:ring-brand-red/15";
 
 function nuevaKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -282,7 +282,7 @@ export default function AutorizacionesPanel() {
         Registra cada establecimiento de la empresa con su dirección y su ambiente (Producción o Pruebas). Dentro de cada uno, los comprobantes pueden tener varios puntos de emisión, y cada punto lleva su propio último número.
       </p>
 
-      <section className="rounded-2xl border border-brand-gray-200 bg-white p-4 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-brand-gray-200 bg-card p-4 shadow-sm sm:p-6">
         <div className="flex flex-col gap-1.5 sm:max-w-md">
           <Label htmlFor="autorizacion-ruc">RUC emisor</Label>
           <select
@@ -315,11 +315,11 @@ export default function AutorizacionesPanel() {
                   className={cn(
                     "inline-flex h-11 items-center gap-2 rounded-[10px] border px-3 text-sm transition-colors",
                     seleccionado
-                      ? "border-brand-red bg-brand-red-subtle font-semibold text-brand-red"
-                      : "border-brand-gray-200 bg-white text-brand-gray-700 hover:bg-brand-gray-50",
+                      ? "border-brand-red bg-brand-red-subtle font-semibold text-acento"
+                      : "border-brand-gray-200 bg-card text-brand-gray-700 hover:bg-brand-gray-50",
                   )}
                 >
-                  <span className={cn("size-2 rounded-full", item.ambiente === "2" ? "bg-success" : "bg-amber-500")} aria-hidden />
+                  <span className={cn("size-2 rounded-full", item.ambiente === "2" ? "bg-exito-solido" : "bg-brand-amber")} aria-hidden />
                   <span className="sr-only">{item.ambiente === "2" ? "Producción" : "Pruebas"}</span>
                   <span className="font-mono tabular-nums">{codigoVisible(item.codigo)}</span>
                   {lugar && <span className="max-w-40 truncate font-normal">{lugar}</span>}
@@ -333,7 +333,7 @@ export default function AutorizacionesPanel() {
             </Button>
           </div>
 
-          <section className="rounded-2xl border border-brand-gray-200 bg-white p-4 shadow-sm sm:p-6" role="tabpanel">
+          <section className="rounded-2xl border border-brand-gray-200 bg-card p-4 shadow-sm sm:p-6" role="tabpanel">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-brand-gray-900">Establecimiento {estabVista}</h2>
@@ -348,7 +348,7 @@ export default function AutorizacionesPanel() {
                   type="button"
                   variant="outline"
                   onClick={quitarEstablecimiento}
-                  className="h-11 shrink-0 rounded-[10px] text-brand-gray-600 hover:text-brand-red"
+                  className="h-11 shrink-0 rounded-[10px] text-brand-gray-600 hover:text-acento"
                 >
                   <Trash2 className="size-4" aria-hidden />
                   Quitar
@@ -446,7 +446,7 @@ export default function AutorizacionesPanel() {
           </section>
 
           {estab.tipos.map((tipo) => (
-            <section key={`${estab.key}-${tipo.tipo}`} className="rounded-2xl border border-brand-gray-200 bg-white p-4 shadow-sm sm:p-6">
+            <section key={`${estab.key}-${tipo.tipo}`} className="rounded-2xl border border-brand-gray-200 bg-card p-4 shadow-sm sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-semibold text-brand-gray-900">{tipo.nombre}</h3>
@@ -506,7 +506,7 @@ export default function AutorizacionesPanel() {
                                 type="button"
                                 aria-label={`Quitar punto ${punto.puntoEmision || "nuevo"} de ${tipo.nombre}`}
                                 onClick={() => quitarPunto(tipo.tipo, punto.key)}
-                                className="inline-flex size-11 items-center justify-center rounded-[10px] text-brand-gray-400 hover:bg-brand-red-subtle hover:text-brand-red"
+                                className="inline-flex size-11 items-center justify-center rounded-[10px] text-brand-gray-500 hover:bg-brand-red-subtle hover:text-acento"
                               >
                                 <Trash2 className="size-4" aria-hidden />
                               </button>
@@ -524,7 +524,7 @@ export default function AutorizacionesPanel() {
       )}
 
       {cargando && <p className="text-sm text-brand-gray-500">Cargando autorizaciones…</p>}
-      {error && <p className="text-sm text-orange-900" role="alert">{error}</p>}
+      {error && <p className="text-sm text-aviso" role="alert">{error}</p>}
 
       <div>
         <Button

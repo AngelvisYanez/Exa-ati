@@ -186,11 +186,11 @@ export default function EditarContactoPage() {
             </div>
             <div className="flex gap-6">
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={esCliente} onChange={(e) => setEsCliente(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30" />
+                <input type="checkbox" checked={esCliente} onChange={(e) => setEsCliente(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30" />
                 <span className="text-xs font-medium text-brand-gray-700">Es Cliente</span>
               </label>
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={esProveedor} onChange={(e) => setEsProveedor(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30" />
+                <input type="checkbox" checked={esProveedor} onChange={(e) => setEsProveedor(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30" />
                 <span className="text-xs font-medium text-brand-gray-700">Es Proveedor</span>
               </label>
             </div>

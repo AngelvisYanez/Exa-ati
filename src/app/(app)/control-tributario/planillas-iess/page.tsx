@@ -382,7 +382,7 @@ export default function PlanillasIESSPage() {
         )}
 
         {loading ? (
-          <p className="text-sm text-brand-gray-400">Cargando...</p>
+          <p className="text-sm text-brand-gray-500">Cargando...</p>
         ) : items.length === 0 ? (
           <Card>
             <CardContent className="p-0">
@@ -394,7 +394,7 @@ export default function PlanillasIESSPage() {
             </CardContent>
           </Card>
         ) : visibles.length === 0 ? (
-          <p className="text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</p>
+          <p className="text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</p>
         ) : view === "lista" ? (
           <div className="overflow-x-auto">
             <Table className="w-full text-sm">
@@ -412,7 +412,7 @@ export default function PlanillasIESSPage() {
               </TableHeader>
               <TableBody>
                 {visibles.map((p) => (
-                  <TableRow key={p.id} className="border-b hover:bg-gray-50">
+                  <TableRow key={p.id} className="border-b hover:bg-muted">
                     <TableCell className="py-2 pr-2 font-mono text-xs">{p.cedula}</TableCell>
                     <TableCell className="py-2 pr-2 font-medium">{p.nombreCompleto}</TableCell>
                     <TableCell className="py-2 pr-2 text-right">${Number(p.sueldo).toFixed(2)}</TableCell>
@@ -432,7 +432,7 @@ export default function PlanillasIESSPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="w-7 h-7 text-red-500"
+                        className="w-7 h-7 text-acento"
                         onClick={() => handleDelete(p.cedula, p.nombreCompleto)}
                         aria-label={`Eliminar ${p.nombreCompleto}`}
                       >
@@ -462,7 +462,7 @@ export default function PlanillasIESSPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="w-7 h-7 text-red-500"
+                    className="w-7 h-7 text-acento"
                     onClick={() => handleDelete(p.cedula, p.nombreCompleto)}
                     aria-label={`Eliminar ${p.nombreCompleto}`}
                   >

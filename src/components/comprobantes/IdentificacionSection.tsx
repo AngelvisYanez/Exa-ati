@@ -215,7 +215,7 @@ export default function IdentificacionSection({
     <SeccionCard n={n} titulo={titulo} ayuda={ayuda} completa={completa}>
       {clienteElegido ? (
         <div className="flex items-center gap-3 rounded-xl border border-brand-gray-200 bg-brand-gray-50 px-3 py-2">
-          <UserRound className="size-4 shrink-0 text-brand-gray-400" aria-hidden />
+          <UserRound className="size-4 shrink-0 text-brand-gray-500" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-brand-gray-900">{razonSocial}</p>
             <p className="font-mono text-[11px] text-brand-gray-500">{identificacion}{email ? ` · ${email}` : ""}</p>
@@ -224,7 +224,7 @@ export default function IdentificacionSection({
             type="button"
             onClick={quitarCliente}
             aria-label="Cambiar cliente"
-            className={cn("inline-flex size-8 items-center justify-center rounded-lg text-brand-gray-400 hover:bg-white hover:text-brand-red", foco)}
+            className={cn("inline-flex size-8 items-center justify-center rounded-lg text-brand-gray-500 hover:bg-card hover:text-acento", foco)}
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -234,7 +234,7 @@ export default function IdentificacionSection({
           <Campo id={`${baseId}-buscar`} label={textos.buscar}>
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-400" aria-hidden />
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-500" aria-hidden />
                 <Input
                   ref={inputRef}
                   id={`${baseId}-buscar`}
@@ -279,7 +279,7 @@ export default function IdentificacionSection({
               role="listbox"
               aria-label={textos.lista}
               style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
-              className="fixed z-50 overflow-y-auto rounded-xl border border-brand-gray-200 bg-white py-1 shadow-lg shadow-brand-gray-900/10"
+              className="fixed z-50 overflow-y-auto rounded-xl border border-brand-gray-200 bg-card py-1 shadow-lg shadow-brand-gray-900/10"
             >
               {coincidencias.map((contacto, indice) => {
                 const estaActivo = indice === activo;
@@ -301,7 +301,7 @@ export default function IdentificacionSection({
                     onMouseEnter={() => setActivo(indice)}
                     onClick={() => elegir(contacto)}
                   >
-                    <UserRound className="size-4 shrink-0 text-brand-gray-400" aria-hidden />
+                    <UserRound className="size-4 shrink-0 text-brand-gray-500" aria-hidden />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{contacto.razonSocial}</span>
                       <span className="font-mono text-[11px] text-brand-gray-500">{contacto.identificacion}</span>

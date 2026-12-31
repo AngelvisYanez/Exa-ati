@@ -25,7 +25,7 @@ interface Ats {
 
 const ESTADO_BADGE: Record<string, string> = {
   BORRADOR: "bg-brand-gray-100 text-brand-gray-600 border-brand-gray-200",
-  GENERADO: "bg-sky-50 text-brand-sky border-sky-200",
+  GENERADO: "bg-info-pale text-info border-brand-sky/25",
   PRESENTADO: "bg-success-pale text-success border-success-light/40",
 };
 
@@ -116,7 +116,7 @@ export default function AtsPage() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : visible.length === 0 ? (
@@ -145,10 +145,10 @@ export default function AtsPage() {
                     ]}
                     actions={
                       <>
-                        <button onClick={() => handleDownloadXml(a.id)} className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDownloadXml(a.id)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Download className="w-3 h-3" /> XML
                         </button>
-                        <button onClick={() => handleDelete(a.id)} className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDelete(a.id)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
                       </>
@@ -161,7 +161,7 @@ export default function AtsPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Período</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Estado</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Generación</TableHead>
@@ -185,10 +185,10 @@ export default function AtsPage() {
                         {a.fechaPresentacion ? new Date(a.fechaPresentacion).toLocaleDateString("es-EC") : "—"}
                       </TableCell>
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
-                        <button onClick={() => handleDownloadXml(a.id)} className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer">
+                        <button onClick={() => handleDownloadXml(a.id)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer">
                           <Download className="w-3 h-3" /> XML
                         </button>
-                        <button onClick={() => handleDelete(a.id)} className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDelete(a.id)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
                       </TableCell>

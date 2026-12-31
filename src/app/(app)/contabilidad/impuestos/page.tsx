@@ -35,11 +35,11 @@ const FILTER_TIPOS = [
 ];
 
 const TIPO_BADGE: Record<string, string> = {
-  IVA: "bg-sky-50 text-brand-sky border-sky-200",
-  ICE: "bg-amber-50 text-amber-700 border-amber-200",
+  IVA: "bg-info-pale text-info border-brand-sky/25",
+  ICE: "bg-aviso-pale text-aviso border-brand-amber/40",
   RENTA: "bg-success-pale text-success border-success-light/40",
   IVA_RET: "bg-purple-50 text-purple-700 border-brand-gray-200",
-  IRBPNR: "bg-brand-red-subtle text-brand-red border-brand-red-pale",
+  IRBPNR: "bg-brand-red-subtle text-acento border-brand-red-pale",
 };
 
 export default function ImpuestosPage() {
@@ -122,7 +122,7 @@ export default function ImpuestosPage() {
           </select>
         </ListToolbar>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : visible.length === 0 ? (
@@ -149,13 +149,13 @@ export default function ImpuestosPage() {
                       <>
                         <Link
                           href={`/contabilidad/impuestos/${imp.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         <button
                           onClick={() => handleDelete(imp.id, imp.nombre)}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
@@ -169,7 +169,7 @@ export default function ImpuestosPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Código</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Nombre</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">%</TableHead>
@@ -201,13 +201,13 @@ export default function ImpuestosPage() {
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                         <Link
                           href={`/contabilidad/impuestos/${imp.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         <button
                           onClick={() => handleDelete(imp.id, imp.nombre)}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>

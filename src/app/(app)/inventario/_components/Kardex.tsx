@@ -87,7 +87,7 @@ export default function Kardex({ producto, onCerrar, onStockCambiado }: KardexPr
   }
 
   return (
-    <section aria-labelledby={`${ids}-titulo`} className="rounded-2xl border border-pos-line bg-white p-4">
+    <section aria-labelledby={`${ids}-titulo`} className="rounded-2xl border border-pos-line bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
         <History className="size-4 text-pos-muted" aria-hidden />
         <h2 id={`${ids}-titulo`} className="text-sm font-bold">
@@ -180,8 +180,8 @@ export default function Kardex({ producto, onCerrar, onStockCambiado }: KardexPr
                         <Badge
                           className={
                             m.tipo === "ENTRADA" ? "bg-success-pale text-success"
-                              : m.tipo === "SALIDA" ? "bg-red-100 text-brand-red"
-                                : "bg-amber-100 text-amber-800"
+                              : m.tipo === "SALIDA" ? "bg-error-pale text-acento"
+                                : "bg-aviso-pale text-aviso"
                           }
                         >
                           {m.tipo === "ENTRADA" && <ArrowDown className="mr-1 inline size-3" aria-hidden />}

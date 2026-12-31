@@ -29,7 +29,7 @@ export default function ExpenseCategoryChart({ categories }: { categories: Categ
 
   if (data.length === 0) {
     return (
-      <div className="h-48 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-48 flex items-center justify-center text-brand-gray-500 text-xs">
         Sin categorías con gastos registrados
       </div>
     );

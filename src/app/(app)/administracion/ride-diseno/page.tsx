@@ -83,7 +83,7 @@ function RideDisenoList() {
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-brand-gray-800 flex items-center gap-2">
-              <FileText className="size-5 text-brand-red" />
+              <FileText className="size-5 text-acento" />
               Diseño del RIDE
             </h1>
             <p className="text-xs text-brand-gray-500 mt-1">
@@ -108,7 +108,7 @@ function RideDisenoList() {
         />
 
         {loading ? (
-          <div className="flex justify-center py-16 text-brand-gray-400">
+          <div className="flex justify-center py-16 text-brand-gray-500">
             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
         ) : visible.length === 0 ? (
@@ -146,10 +146,10 @@ function RideDisenoList() {
             ))}
           </RecordGrid>
         ) : (
-          <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+          <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
             <Table className="w-full text-left text-[13px]">
               <TableHeader>
-                <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                   <TableHead className="py-3 px-4">Nombre</TableHead>
                   <TableHead className="py-3 px-4">Plantilla</TableHead>
                   <TableHead className="py-3 px-4">Estado</TableHead>
@@ -161,7 +161,7 @@ function RideDisenoList() {
                   <TableRow key={row.codigo} className="border-b border-brand-gray-100">
                     <TableCell className="py-3 px-4">
                       <div className="font-semibold text-brand-gray-800">{row.nombre}</div>
-                      <div className="text-[11px] text-brand-gray-400">{row.descripcion}</div>
+                      <div className="text-[11px] text-brand-gray-500">{row.descripcion}</div>
                     </TableCell>
                     <TableCell className="py-3 px-4">{PLANTILLA_LABEL[row.plantilla] || row.plantilla}</TableCell>
                     <TableCell className="py-3 px-4">{row.esPredeterminado ? "En uso" : "Disponible"}</TableCell>

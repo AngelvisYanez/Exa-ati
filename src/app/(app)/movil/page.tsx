@@ -57,7 +57,7 @@ function MobileRedirectContent() {
     <div className="min-h-screen flex items-center justify-center bg-brand-gray-50">
       <div className="text-center px-6">
         {error ? (
-          <p className="text-sm text-brand-red">{error}</p>
+          <p className="text-sm text-acento">{error}</p>
         ) : (
           <>
             <div className="w-8 h-8 border-2 border-brand-red border-t-transparent rounded-full animate-spin mx-auto mb-3" />

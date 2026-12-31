@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { sriClient, Comprobante } from "@/lib/sriClient";
+import { detalleSinAutorizar } from "@/lib/documentos-resumen";
 import { calculateTaxSummary } from '@/services/sri-api/tax-calculator';
 import {
   getComprobantesListLimit,
@@ -166,6 +167,7 @@ export function useDashboardData(activeRuc: string | null, dateRange: DateRange)
     comprasCount: taxSummary.compras.length,
     retencionesCount: taxSummary.retenciones.length,
     noAuthCount: docs.filter((d) => d.estado !== "AUTORIZADO").length,
+    sinAutorizar: detalleSinAutorizar(docs),
     notasCreditoCount: docs.filter((d) => d.tipoComprobante === "04").length,
     notasDebitoCount: docs.filter((d) => d.tipoComprobante === "05").length,
     recentDocs: docs.slice(0, 6),

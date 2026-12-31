@@ -46,7 +46,7 @@ export function Pagina({ titulo, descripcion, acciones, children }: { titulo: st
   return (
     <>
       <title>{`${titulo} - EXA ATI`}</title>
-      <Topbar title={titulo} />
+      <Topbar title={titulo} hideTitle />
       <main className={cn(posFont.className, "flex-1 bg-pos-bg px-4 pt-6 pb-28 text-pos-ink sm:px-6 lg:px-8")}>
         <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
           <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -76,12 +76,12 @@ export function Campo({ id, titulo, ayuda, className, children }: { id: string; 
 export function MensajeError({ children }: { children: string | null }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (children) ref.current?.focus(); }, [children]);
-  return children && <p ref={ref} tabIndex={-1} role="alert" className="mb-3 rounded-[10px] bg-pos-brand-soft px-3 py-2 text-sm text-pos-brand focus:outline-none">{children}</p>;
+  return children && <p ref={ref} tabIndex={-1} role="alert" className="mb-3 rounded-[10px] bg-pos-brand-soft px-3 py-2 text-sm text-acento focus:outline-none">{children}</p>;
 }
 
 export function Cifra({ titulo, valor, fuerte = false }: { titulo: string; valor: string; fuerte?: boolean }) {
   return (
-    <div className="rounded-2xl border border-pos-line bg-white p-4">
+    <div className="rounded-2xl border border-pos-line bg-card p-4">
       <dt className="text-xs text-pos-muted">{titulo}</dt>
       <dd className={cn("mt-1 font-bold tabular-nums", fuerte ? "text-2xl" : "text-lg")}>{valor}</dd>
     </div>

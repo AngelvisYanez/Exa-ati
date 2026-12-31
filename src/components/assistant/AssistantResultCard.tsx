@@ -4,11 +4,11 @@ import { downloadLink, moduleLink, type AssistantResult, type AssistantResultAct
 
 const states = {
   result: { label: 'Consulta', icon: ListChecks, style: 'bg-muted text-foreground' },
-  completed: { label: 'Completada', icon: CheckCircle2, style: 'bg-emerald-50 text-emerald-800' },
-  queued: { label: 'En proceso', icon: Clock3, style: 'bg-amber-50 text-amber-900' },
-  handoff: { label: 'Requiere tu intervención', icon: ArrowUpRight, style: 'bg-amber-50 text-amber-900' },
+  completed: { label: 'Completada', icon: CheckCircle2, style: 'bg-success-pale text-exito' },
+  queued: { label: 'En proceso', icon: Clock3, style: 'bg-aviso-pale text-aviso' },
+  handoff: { label: 'Requiere tu intervención', icon: ArrowUpRight, style: 'bg-aviso-pale text-aviso' },
   empty: { label: 'Sin resultados', icon: Search, style: 'bg-muted text-muted-foreground' },
-  attention: { label: 'Revisar estado', icon: TriangleAlert, style: 'bg-amber-50 text-amber-900' },
+  attention: { label: 'Revisar estado', icon: TriangleAlert, style: 'bg-aviso-pale text-aviso' },
 };
 
 /** Importes, porcentajes y cantidades van a la derecha para compararlos. Los códigos se leen como texto. */
@@ -57,7 +57,7 @@ export function AssistantResultCard({ result, busy, onAction, onNavigate }: {
               <tbody className="divide-y divide-border">{result.table.rows.map((row, index) => {
                 const action = result.table?.rowActions?.[index];
                 return <tr key={index}>{row.map((cell, column) => <td key={column} className={`max-w-64 break-words px-3 py-2.5 align-middle first:pl-4 last:pr-4 tabular-nums ${right[column] ? 'text-right' : ''}`}>{cell}</td>)}
-                  {result.table?.rowActions && <td className="px-3 pr-4">{action && <button type="button" disabled={busy} onClick={() => onAction(action)} className="min-h-11 whitespace-nowrap rounded-md font-semibold text-brand-red outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50">{action.label}</button>}</td>}
+                  {result.table?.rowActions && <td className="px-3 pr-4">{action && <button type="button" disabled={busy} onClick={() => onAction(action)} className="min-h-11 whitespace-nowrap rounded-md font-semibold text-acento outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50">{action.label}</button>}</td>}
                 </tr>;
               })}</tbody>
             </table>
@@ -70,10 +70,10 @@ export function AssistantResultCard({ result, busy, onAction, onNavigate }: {
         <h4 className="text-xs font-semibold">{label}</h4><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-muted-foreground">{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
       </section>)}
       {(!!result.links?.length || !!result.actions?.length) && <footer className="flex flex-wrap items-center gap-x-4 border-t border-border px-4 py-1">
-        {result.actions?.map((action) => <button key={action.name} type="button" disabled={busy} className="min-h-11 rounded-md text-sm font-semibold text-brand-red outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50" onClick={() => onAction(action)}>{action.label}</button>)}
+        {result.actions?.map((action) => <button key={action.name} type="button" disabled={busy} className="min-h-11 rounded-md text-sm font-semibold text-acento outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red disabled:opacity-50" onClick={() => onAction(action)}>{action.label}</button>)}
         {result.links?.map(({ href, label }) => downloadLink(href)
-          ? <a key={href} href={href} download className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-brand-red outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red"><Download aria-hidden="true" className="size-3.5" />{label}</a>
-          : moduleLink(href) ? <Link key={href} href={href} onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-brand-red outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red">{label}<ArrowUpRight aria-hidden="true" className="size-3.5" /></Link> : null)}
+          ? <a key={href} href={href} download className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-acento outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red"><Download aria-hidden="true" className="size-3.5" />{label}</a>
+          : moduleLink(href) ? <Link key={href} href={href} onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-acento outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-red">{label}<ArrowUpRight aria-hidden="true" className="size-3.5" /></Link> : null)}
       </footer>}
     </section>
   );

@@ -59,7 +59,7 @@ export default function DatosComprobanteSection({
           <span className="text-xs text-brand-gray-500">· del establecimiento</span>
         </p>
         {mostrarMoneda && (
-          <span className="inline-flex h-6 items-center rounded-full border border-brand-gray-200 bg-white px-2.5 text-[11px] font-medium text-brand-gray-600">
+          <span className="inline-flex h-6 items-center rounded-full border border-brand-gray-200 bg-card px-2.5 text-[11px] font-medium text-brand-gray-600">
             USD · Dólar
           </span>
         )}

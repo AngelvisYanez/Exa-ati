@@ -15,7 +15,7 @@ import { Download, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/apiFetch";
 const ESTADO_BADGE: Record<string, string> = {
   BORRADOR: "bg-brand-gray-100 text-brand-gray-600 border-brand-gray-200",
-  GENERADO: "bg-sky-50 text-brand-sky border-sky-200",
+  GENERADO: "bg-info-pale text-info border-brand-sky/25",
   PRESENTADO: "bg-success-pale text-success border-success-light/40",
 };
 
@@ -139,7 +139,7 @@ export default function VerReportePage() {
               </Button>
             )}
             {reporte.estado === "GENERADO" && (
-              <Button size="sm" onClick={() => updateEstado("PRESENTADO")} disabled={updating} className="bg-success hover:bg-success text-white">
+              <Button size="sm" onClick={() => updateEstado("PRESENTADO")} disabled={updating} className="bg-exito-solido hover:bg-exito-solido text-white">
                 Marcar como Presentado
               </Button>
             )}
@@ -154,17 +154,17 @@ export default function VerReportePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="p-4 border-brand-gray-200">
-            <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Período</p>
+            <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Período</p>
             <p className="text-sm font-semibold text-brand-gray-800 mt-1">{reporte.periodo}</p>
           </Card>
           <Card className="p-4 border-brand-gray-200">
-            <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Generado</p>
+            <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Generado</p>
             <p className="text-sm font-semibold text-brand-gray-800 mt-1">
               {reporte.fechaGeneracion ? new Date(reporte.fechaGeneracion).toLocaleDateString("es-EC") : "—"}
             </p>
           </Card>
           <Card className="p-4 border-brand-gray-200">
-            <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Presentado</p>
+            <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Presentado</p>
             <p className="text-sm font-semibold text-brand-gray-800 mt-1">
               {reporte.fechaPresentacion ? new Date(reporte.fechaPresentacion).toLocaleDateString("es-EC") : "—"}
             </p>

@@ -34,16 +34,23 @@ export interface ColorCategoria {
   texto: string;
 }
 
+/** Fondo y texto se mezclan con el tema: sirven en claro y en oscuro. */
+const color = (punto: string): ColorCategoria => ({
+  punto,
+  fondo: `color-mix(in oklab, ${punto} 14%, var(--card))`,
+  texto: `color-mix(in oklab, ${punto} 45%, var(--foreground))`,
+});
+
 export const PALETA_CATEGORIAS: readonly ColorCategoria[] = [
-  { punto: "#2563EB", fondo: "#EFF6FF", texto: "#1E40AF" },
-  { punto: "#D97706", fondo: "#FFF7ED", texto: "#9A3412" },
-  { punto: "#7C3AED", fondo: "#F5F3FF", texto: "#5B21B6" },
-  { punto: "#0D9488", fondo: "#F0FDFA", texto: "#115E59" },
-  { punto: "#DB2777", fondo: "#FDF2F8", texto: "#9D174D" },
-  { punto: "#65A30D", fondo: "#F7FEE7", texto: "#3F6212" },
+  color("#2563EB"),
+  color("#D97706"),
+  color("#7C3AED"),
+  color("#0D9488"),
+  color("#DB2777"),
+  color("#65A30D"),
 ];
 
-export const COLOR_SIN_CATEGORIA: ColorCategoria = { punto: "#A8A29E", fondo: "#F5F5F4", texto: "#57534E" };
+export const COLOR_SIN_CATEGORIA: ColorCategoria = color("#A8A29E");
 
 export function colorCategoria(indice: number | null | undefined): ColorCategoria {
   if (indice == null || !Number.isFinite(indice)) return COLOR_SIN_CATEGORIA;

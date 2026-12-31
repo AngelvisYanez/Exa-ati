@@ -27,14 +27,14 @@ export default function LectorFoto<T>({ url, inicial, onLeida, className }: { ur
       <input id={id} type="file" accept="image/*" disabled={!!archivo} className="peer sr-only" aria-describedby={`${id}-ayuda`}
         onChange={(e) => { const elegido = e.target.files?.[0]; e.target.value = ""; if (elegido) { setError(null); setArchivo(elegido); } }} />
       <label htmlFor={id} aria-busy={!!archivo}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-pos-line-strong bg-white px-4 text-sm font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-pos-brand/40 peer-disabled:cursor-default peer-disabled:opacity-60 hover:bg-pos-panel">
+        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-pos-line-strong bg-card px-4 text-sm font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-pos-brand/40 peer-disabled:cursor-default peer-disabled:opacity-60 hover:bg-pos-panel">
         {archivo ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Camera className="size-4" aria-hidden />}
         {archivo ? "Leyendo la foto…" : "Llenar con una foto"}
       </label>
       <p id={`${id}-ayuda`} role="status" className="mt-2 text-xs text-pos-muted">
         {archivo ? "Suele tardar menos de un minuto." : "La foto se envía al proveedor de IA de tu empresa para leerla. ATI no la guarda."}
       </p>
-      {error && <p role="alert" className="mt-2 text-sm text-pos-brand">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-acento">{error}</p>}
     </div>
   );
 }

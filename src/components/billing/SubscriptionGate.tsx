@@ -73,7 +73,7 @@ export default function SubscriptionGate() {
       <Link
         href="/suscripcion"
         className={`underline underline-offset-2 font-bold ${
-          bloqueado ? "text-white" : "text-brand-red"
+          bloqueado ? "text-white" : "text-acento"
         }`}
       >
         {pendiente ? "Pagar ahora" : "Renovar ahora"}

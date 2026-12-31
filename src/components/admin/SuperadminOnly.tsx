@@ -19,7 +19,7 @@ export function SuperadminOnly({ children }: { children: React.ReactNode }) {
 
   if (isLoading || !user || user.rol !== "SUPERADMIN") {
     return (
-      <div className="flex-1 flex items-center justify-center p-8 text-xs text-brand-gray-400">
+      <div className="flex-1 flex items-center justify-center p-8 text-xs text-brand-gray-500">
         Verificando acceso…
       </div>
     );

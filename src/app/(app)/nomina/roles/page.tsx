@@ -143,28 +143,28 @@ export default function RolesPage() {
 
         {/* Resumen KPIs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
             <div className="text-2xl font-extrabold text-brand-gray-900">${totalSueldos.toFixed(2)}</div>
             <div className="text-[11px] text-brand-gray-500 font-medium mt-1">Total Sueldos Brutos</div>
           </div>
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
-            <div className="text-2xl font-extrabold text-amber-700">${totalAporteInd.toFixed(2)}</div>
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
+            <div className="text-2xl font-extrabold text-aviso">${totalAporteInd.toFixed(2)}</div>
             <div className="text-[11px] text-brand-gray-500 font-medium mt-1">Aporte IESS Personal (9.45%)</div>
           </div>
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
             <div className="text-2xl font-extrabold text-success">${totalAportePat.toFixed(2)}</div>
             <div className="text-[11px] text-brand-gray-500 font-medium mt-1">Aporte IESS Patronal (11.15%)</div>
           </div>
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
-            <div className="text-2xl font-extrabold text-brand-red">${totalLiquido.toFixed(2)}</div>
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
+            <div className="text-2xl font-extrabold text-acento">${totalLiquido.toFixed(2)}</div>
             <div className="text-[11px] text-brand-gray-500 font-medium mt-1">Total Líquido a Pagar</div>
           </div>
         </div>
 
         {/* Tabla Rol */}
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden shadow-sm">
           {loading ? (
-            <div className="p-8 text-center text-sm text-brand-gray-400">Cargando rol de pagos del período...</div>
+            <div className="p-8 text-center text-sm text-brand-gray-500">Cargando rol de pagos del período...</div>
           ) : items.length === 0 ? (
             <EmptyState
               icon={<FileSpreadsheet className="w-5 h-5" />}
@@ -173,7 +173,7 @@ export default function RolesPage() {
               compact
             />
           ) : visibles.length === 0 ? (
-            <div className="p-8 text-center text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</div>
+            <div className="p-8 text-center text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</div>
           ) : view === "lista" ? (
             <Table className="w-full text-sm">
               <TableHeader>
@@ -192,9 +192,9 @@ export default function RolesPage() {
                     <TableCell className="py-3 px-4 font-mono text-xs text-brand-gray-700">{row.cedula}</TableCell>
                     <TableCell className="py-3 px-4 font-semibold text-brand-gray-900">{row.nombreCompleto}</TableCell>
                     <TableCell className="py-3 px-4 text-right font-medium text-brand-gray-900">${Number(row.sueldo || 0).toFixed(2)}</TableCell>
-                    <TableCell className="py-3 px-4 text-right text-amber-700 font-medium">${Number(row.aporteIndividual || 0).toFixed(2)}</TableCell>
+                    <TableCell className="py-3 px-4 text-right text-aviso font-medium">${Number(row.aporteIndividual || 0).toFixed(2)}</TableCell>
                     <TableCell className="py-3 px-4 text-right text-success font-medium">${Number(row.aportePatronal || 0).toFixed(2)}</TableCell>
-                    <TableCell className="py-3 px-4 text-right font-bold text-brand-red">${Number(row.sueldoLiquido || 0).toFixed(2)}</TableCell>
+                    <TableCell className="py-3 px-4 text-right font-bold text-acento">${Number(row.sueldoLiquido || 0).toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

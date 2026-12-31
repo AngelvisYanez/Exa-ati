@@ -16,9 +16,9 @@ function PageHeader({ title, description, actions, className }: PageHeaderProps)
       )}
     >
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-brand-gray-800">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-brand-gray-900 md:text-[28px]">{title}</h1>
         {description && (
-          <p className="text-sm text-brand-gray-500 mt-1">{description}</p>
+          <p className="text-sm text-brand-gray-600 mt-1">{description}</p>
         )}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

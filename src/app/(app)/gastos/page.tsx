@@ -48,7 +48,7 @@ export default function GastosPage() {
         <EmptyState icon={<AlertTriangle className="size-5" />} title="No se pudieron cargar los gastos" description={error}
           action={<button type="button" onClick={recargar} className={botonSecundario}>Reintentar</button>} />
       ) : !datos!.resumen.cantidad ? (
-        <div className="rounded-2xl border border-pos-line bg-white">
+        <div className="rounded-2xl border border-pos-line bg-card">
           <EmptyState icon={<Wallet className="size-5" />} title="No hay gastos registrados en este mes" description="Al registrarlos, el asistente puede calcular tu ganancia neta."
             action={<button type="button" onClick={() => setNuevo(true)} className={botonSecundario}>Registrar gasto</button>} />
         </div>
@@ -59,7 +59,7 @@ export default function GastosPage() {
             <Cifra titulo="Sin IVA" valor={usd.format(datos!.resumen.base)} />
             <Cifra titulo="IVA" valor={usd.format(datos!.resumen.iva)} />
           </dl>
-          <section aria-labelledby={`${id}-cat`} className="rounded-2xl border border-pos-line bg-white p-4">
+          <section aria-labelledby={`${id}-cat`} className="rounded-2xl border border-pos-line bg-card p-4">
             <h2 id={`${id}-cat`} className="mb-2 font-semibold">Por categoría, sin IVA</h2>
             <ul className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
               {datos!.resumen.categorias.map((c) => (
@@ -67,7 +67,7 @@ export default function GastosPage() {
               ))}
             </ul>
           </section>
-          <ul className="divide-y divide-pos-line rounded-2xl border border-pos-line bg-white">
+          <ul className="divide-y divide-pos-line rounded-2xl border border-pos-line bg-card">
             {datos!.gastos.map((g) => (
               <li key={g.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                 <span className="min-w-0 flex-1">
@@ -75,7 +75,7 @@ export default function GastosPage() {
                   <span className="block text-xs break-words text-pos-muted">{[fechaCorta(g.fecha), nombreCategoria(g.categoria), g.proveedor, g.documento, nombrePago(g.pagadoCon)].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">{usd.format(g.total)}</span>
-                <button type="button" onClick={() => setAnular(g)} aria-label={`Anular ${g.descripcion}`} className="min-h-11 shrink-0 cursor-pointer rounded-[10px] px-2 text-sm font-medium text-pos-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40">Anular</button>
+                <button type="button" onClick={() => setAnular(g)} aria-label={`Anular ${g.descripcion}`} className="min-h-11 shrink-0 cursor-pointer rounded-[10px] px-2 text-sm font-medium text-acento hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40">Anular</button>
               </li>
             ))}
           </ul>

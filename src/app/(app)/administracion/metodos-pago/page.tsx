@@ -123,7 +123,7 @@ function AdminMetodosContent() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={6} />
           ) : visible.length === 0 ? (
@@ -166,7 +166,7 @@ function AdminMetodosContent() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0 text-brand-red hover:text-brand-red"
+                            className="h-8 w-8 p-0 text-acento hover:text-acento"
                             onClick={() => handleDelete(m.codigo, m.nombre)}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -182,7 +182,7 @@ function AdminMetodosContent() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Método</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Uso</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Orden</TableHead>
@@ -195,7 +195,7 @@ function AdminMetodosContent() {
                     <TableRow key={m.codigo} className="hover:bg-brand-gray-50/40 transition-colors">
                       <TableCell className="py-3 px-4">
                         <div className="font-medium text-brand-gray-800">{m.nombre}</div>
-                        <div className="text-[11px] font-mono text-brand-gray-400 mt-0.5">
+                        <div className="text-[11px] font-mono text-brand-gray-500 mt-0.5">
                           {m.codigo}
                           {m.esSistema ? " · sistema" : ""}
                         </div>
@@ -208,7 +208,7 @@ function AdminMetodosContent() {
                             </span>
                           ) : null}
                           {m.usoSuscripcion ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-red/10 text-brand-red">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-red/10 text-acento">
                               Suscripción
                             </span>
                           ) : null}
@@ -237,7 +237,7 @@ function AdminMetodosContent() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 w-8 p-0 text-brand-red hover:text-brand-red"
+                              className="h-8 w-8 p-0 text-acento hover:text-acento"
                               onClick={() => handleDelete(m.codigo, m.nombre)}
                             >
                               <Trash2 className="w-3.5 h-3.5" />

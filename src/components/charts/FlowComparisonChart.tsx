@@ -38,7 +38,7 @@ export default function FlowComparisonChart({ ventas, compras }: FlowComparisonC
 
   if (ventas === 0 && compras === 0) {
     return (
-      <div className="h-48 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-48 flex items-center justify-center text-brand-gray-500 text-xs">
         Aún no hay flujos registrados en este período
       </div>
     );

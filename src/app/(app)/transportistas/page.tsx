@@ -108,7 +108,7 @@ export default function TransportistasPage() {
   return (
     <>
       <title>Transportistas - EXA ATI</title>
-      <Topbar title="Transportistas" />
+      <Topbar title="Transportistas" hideTitle />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
@@ -129,7 +129,7 @@ export default function TransportistasPage() {
         />
 
         {showForm && (
-          <div className="bg-white border border-brand-red/30 rounded-xl p-4 shadow-sm mb-4">
+          <div className="bg-card border border-brand-red/30 rounded-xl p-4 shadow-sm mb-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-brand-gray-600">
                 {editingId ? 'Editar Transportista' : 'Nuevo Transportista'}
@@ -163,7 +163,7 @@ export default function TransportistasPage() {
           </div>
         )}
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : items.length === 0 ? (
@@ -176,7 +176,7 @@ export default function TransportistasPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">RUC</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Razón Social</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Placa</TableHead>
@@ -200,10 +200,10 @@ export default function TransportistasPage() {
                         )}
                       </TableCell>
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
-                        <button onClick={() => openEdit(t)} className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer">
+                        <button onClick={() => openEdit(t)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer">
                           <Edit className="w-3 h-3" /> Editar
                         </button>
-                        <button onClick={() => handleDelete(t.id, t.razonSocial)} className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDelete(t.id, t.razonSocial)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
                       </TableCell>
@@ -234,10 +234,10 @@ export default function TransportistasPage() {
                     ]}
                     actions={
                       <>
-                        <button onClick={() => openEdit(t)} className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer">
+                        <button onClick={() => openEdit(t)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1 cursor-pointer">
                           <Edit className="w-3 h-3" /> Editar
                         </button>
-                        <button onClick={() => handleDelete(t.id, t.razonSocial)} className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDelete(t.id, t.razonSocial)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
                       </>

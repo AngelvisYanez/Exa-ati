@@ -12,7 +12,7 @@ const sections = [
     title: "Formulario 104",
     desc: "Declaración de IVA - formulario oficial SRI",
     icon: FileText,
-    color: "bg-sky-50 text-brand-sky border-sky-200",
+    color: "bg-info-pale text-info border-brand-sky/25",
   },
   {
     href: "/declaraciones/reportes/nuevo?tipo=103",
@@ -33,7 +33,7 @@ const sections = [
     title: "Historial",
     desc: "Declaraciones y reportes generados anteriormente",
     icon: History,
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    color: "bg-aviso-pale text-aviso border-brand-amber/40",
   },
 ];
 
@@ -41,7 +41,7 @@ export default function DeclaracionesPage() {
   return (
     <>
       <title>Declaraciones - EXA ATI</title>
-      <Topbar title="Declaraciones" />
+      <Topbar title="Declaraciones" hideTitle />
       <main className="ui-page flex-1">
         <PageHeader
           title="Declaraciones Tributarias"
@@ -62,7 +62,7 @@ export default function DeclaracionesPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="text-xs text-brand-gray-500 leading-relaxed">{s.desc}</p>
-                    <div className="flex items-center gap-1 text-xs font-bold text-brand-red mt-3">
+                    <div className="flex items-center gap-1 text-xs font-bold text-acento mt-3">
                       Ingresar <ArrowRight className="w-3 h-3" />
                     </div>
                   </CardContent>
@@ -72,9 +72,9 @@ export default function DeclaracionesPage() {
           })}
         </div>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl p-5">
+        <div className="bg-card border border-brand-gray-200 rounded-xl p-5">
           <h2 className="text-sm font-bold text-brand-gray-800 mb-3">Declaraciones Recientes</h2>
-          <p className="text-xs text-brand-gray-400">Las declaraciones generadas aparecerán aquí. Usa las opciones arriba para crear una nueva.</p>
+          <p className="text-xs text-brand-gray-500">Las declaraciones generadas aparecerán aquí. Usa las opciones arriba para crear una nueva.</p>
         </div>
       </main>
     </>

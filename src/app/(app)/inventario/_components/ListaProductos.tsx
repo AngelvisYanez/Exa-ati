@@ -25,7 +25,7 @@ export default function ListaProductos({ productos, vista, seleccionadoId, onSel
           <li key={p.id}>
             <article
               className={cn(
-                "flex h-full flex-col gap-3 rounded-2xl border bg-white p-4",
+                "flex h-full flex-col gap-3 rounded-2xl border bg-card p-4",
                 seleccionadoId === p.id ? "border-pos-brand" : "border-pos-line",
               )}
             >
@@ -144,7 +144,7 @@ function EtiquetaCategoria({ producto }: { producto: Producto }) {
 const ESTILO_STOCK = {
   disponible: "bg-pos-ok-bg text-pos-ok",
   bajo: "bg-pos-warn-bg text-pos-warn",
-  agotado: "bg-pos-brand-soft text-pos-brand",
+  agotado: "bg-pos-brand-soft text-acento",
   servicio: "bg-pos-bg text-pos-muted",
 } as const;
 

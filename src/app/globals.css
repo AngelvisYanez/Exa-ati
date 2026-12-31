@@ -2,52 +2,80 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* El oscuro se activa con la clase, no con la preferencia del sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Menú encogido: solo escritorio; en móvil el cajón siempre se abre completo. */
+@custom-variant encogido {
+  @media (width >= 48rem) {
+    html[data-menu-encogido] & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono), monospace;
 
-  --color-brand-red: #a02525;
-  --color-brand-red-mid: #b83030;
-  --color-brand-red-bright: #d04a4a;
-  --color-brand-red-light: #c04040;
-  --color-brand-red-pale: #f5e8e8;
-  --color-brand-red-subtle: #fef2f2;
-  --color-brand-green: #7a3a1b;
-  --color-brand-green-light: #aa582e;
-  --color-brand-green-pale: #f5ece8;
-  --color-brand-amber: #D4A017;
-  --color-brand-amber-pale: #FDF3D0;
-  --color-brand-sky: #2563eb;
-  --color-success: #2E7D32;
-  --color-success-light: #4CAF50;
-  --color-success-pale: #E8F5E9;
-  --color-brand-gray-50: #f5f5f3;
-  --color-brand-gray-100: #eaeae7;
-  --color-brand-gray-200: #dbdbd9;
-  --color-brand-gray-300: #c0c0bd;
-  --color-brand-gray-400: #949492;
-  --color-brand-gray-500: #6f6f6d;
-  --color-brand-gray-600: #5c5c5a;
-  --color-brand-gray-700: #40403e;
-  --color-brand-gray-800: #2a2a28;
-  --color-brand-gray-900: #1a1a18;
+  --color-brand-red: var(--brand-red);
+  --color-brand-red-mid: var(--brand-red-mid);
+  --color-brand-red-bright: var(--brand-red-bright);
+  --color-brand-red-light: var(--brand-red-light);
+  --color-brand-red-pale: var(--brand-red-pale);
+  --color-brand-red-subtle: var(--brand-red-subtle);
+  --color-brand-green: var(--brand-green);
+  --color-brand-green-light: var(--brand-green-light);
+  --color-brand-green-pale: var(--brand-green-pale);
+  --color-brand-amber: var(--brand-amber);
+  --color-brand-amber-pale: var(--brand-amber-pale);
+  --color-brand-sky: var(--brand-sky);
+  --color-success: var(--success);
+  --color-success-light: var(--success-light);
+  --color-success-pale: var(--success-pale);
+  --color-brand-gray-50: var(--brand-gray-50);
+  --color-brand-gray-100: var(--brand-gray-100);
+  --color-brand-gray-200: var(--brand-gray-200);
+  --color-brand-gray-300: var(--brand-gray-300);
+  --color-brand-gray-400: var(--brand-gray-400);
+  --color-brand-gray-500: var(--brand-gray-500);
+  --color-brand-gray-600: var(--brand-gray-600);
+  --color-brand-gray-700: var(--brand-gray-700);
+  --color-brand-gray-800: var(--brand-gray-800);
+  --color-brand-gray-900: var(--brand-gray-900);
 
-  --color-pos-bg: #F5F4F2;
-  --color-pos-panel: #FAFAF9;
-  --color-pos-brand: #A3222A;
-  --color-pos-brand-hover: #8C1C23;
-  --color-pos-brand-soft: #FBEAEA;
-  --color-pos-ink: #1C1917;
-  --color-pos-ink-soft: #2E2E2E;
-  --color-pos-muted: #57534E;
-  --color-pos-line: #E7E5E4;
-  --color-pos-line-strong: #D6D3D1;
-  --color-pos-ok: #16A34A;
-  --color-pos-ok-bg: #F0FDF4;
-  --color-pos-warn: #9A3412;
-  --color-pos-warn-bg: #FFF7ED;
+  --color-acento: var(--acento);
+  --color-activo: var(--activo);
+  --color-aviso: var(--aviso);
+  --color-aviso-pale: var(--aviso-pale);
+  --color-exito: var(--exito);
+  --color-error-pale: var(--error-pale);
+  --color-info-pale: var(--info-pale);
+  --color-segmento: var(--segmento);
+  --color-segmento-on: var(--segmento-on);
+  --color-barra: var(--barra);
+  --color-info: var(--info);
+  --color-exito-solido: var(--exito-solido);
+  --color-aviso-solido: var(--aviso-solido);
+  --color-info-solido: var(--info-solido);
+  --color-panel-oscuro: var(--panel-oscuro);
+
+  --color-pos-bg: var(--pos-bg);
+  --color-pos-panel: var(--pos-panel);
+  --color-pos-brand: var(--pos-brand);
+  --color-pos-brand-hover: var(--pos-brand-hover);
+  --color-pos-brand-soft: var(--pos-brand-soft);
+  --color-pos-ink: var(--pos-ink);
+  --color-pos-ink-soft: var(--pos-ink-soft);
+  --color-pos-muted: var(--pos-muted);
+  --color-pos-line: var(--pos-line);
+  --color-pos-line-strong: var(--pos-line-strong);
+  --color-pos-ok: var(--pos-ok);
+  --color-pos-ok-bg: var(--pos-ok-bg);
+  --color-pos-warn: var(--pos-warn);
+  --color-pos-warn-bg: var(--pos-warn-bg);
 
   --color-wa-green: #075E54;
   --color-wa-light: #25D366;
@@ -245,7 +273,65 @@ body {
   }
 }
 
-:root {
+/* `tema-claro`: vistas previas que imitan papel o WhatsApp y no siguen el tema. */
+:root,
+.tema-claro {
+  --brand-red: #a02525;
+  --brand-red-mid: #b83030;
+  --brand-red-bright: #d04a4a;
+  --brand-red-light: #c04040;
+  --brand-red-pale: #f5e8e8;
+  --brand-red-subtle: #fef2f2;
+  --brand-green: #7a3a1b;
+  --brand-green-light: #aa582e;
+  --brand-green-pale: #f5ece8;
+  --brand-amber: #D4A017;
+  --brand-amber-pale: #FDF3D0;
+  --brand-sky: #2563eb;
+  --success: #2E7D32;
+  --success-light: #4CAF50;
+  --success-pale: #E8F5E9;
+  --brand-gray-50: #f5f5f3;
+  --brand-gray-100: #eaeae7;
+  --brand-gray-200: #dbdbd9;
+  --brand-gray-300: #c0c0bd;
+  --brand-gray-400: #949492;
+  --brand-gray-500: #656563;
+  --brand-gray-600: #5c5c5a;
+  --brand-gray-700: #40403e;
+  --brand-gray-800: #2a2a28;
+  --brand-gray-900: #1a1a18;
+  --acento: #a02525;
+  --activo: #f5e8e8;
+  --aviso: #7a4a00;
+  --aviso-pale: #FDF3D0;
+  --exito: #256628;
+  --error-pale: #fbe9e9;
+  --info-pale: #f0f9ff;
+  --segmento: #eaeae7;
+  --segmento-on: #ffffff;
+  --barra: #8b8b88;
+  --info: #1d4fd0;
+  /* Fondos para texto blanco: conservan el contraste en ambos temas. */
+  --exito-solido: #2E7D32;
+  --aviso-solido: #a35200;
+  --info-solido: #2563eb;
+  --panel-oscuro: #1a1a18;
+  --pos-bg: #F5F4F2;
+  --pos-panel: #FAFAF9;
+  --pos-brand: #A3222A;
+  --pos-brand-hover: #8C1C23;
+  --pos-brand-soft: #FBEAEA;
+  --pos-ink: #1C1917;
+  --pos-ink-soft: #2E2E2E;
+  --pos-muted: #57534E;
+  --pos-line: #E7E5E4;
+  --pos-line-strong: #D6D3D1;
+  --pos-ok: #15803D;
+  --pos-ok-bg: #F0FDF4;
+  --pos-warn: #9A3412;
+  --pos-warn-bg: #FFF7ED;
+  --sidebar-w: 248px;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -257,7 +343,7 @@ body {
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: #5c5c5a;
   --accent: oklch(0.94 0 0);
   --accent-foreground: oklch(0.145 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -270,7 +356,7 @@ body {
   --chart-4: #7a3a1b;
   --chart-5: #c04040;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: #ffffff;
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -278,6 +364,183 @@ body {
   --sidebar-accent-foreground: oklch(0.145 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  color-scheme: dark;
+  --brand-red: #bf3a3a;
+  --brand-red-mid: #cc4a4a;
+  --brand-red-bright: #d65a5a;
+  --brand-red-light: #e07070;
+  --brand-red-pale: #5a2c2c;
+  --brand-red-subtle: #3d2424;
+  --brand-green: #d9a48c;
+  --brand-green-light: #e0a585;
+  --brand-green-pale: #3a2a22;
+  --brand-amber: #e0b43a;
+  --brand-amber-pale: #3b2f10;
+  --brand-sky: #8fb8ff;
+  --success: #93d59d;
+  --success-light: #4f8a58;
+  --success-pale: #1d3522;
+  --brand-gray-50: #161615;
+  --brand-gray-100: #30302d;
+  --brand-gray-200: #3d3d3a;
+  --brand-gray-300: #5a5a55;
+  --brand-gray-400: #9c9c96;
+  --brand-gray-500: #a9a9a4;
+  --brand-gray-600: #b5b5b0;
+  --brand-gray-700: #d0d0cb;
+  --brand-gray-800: #e6e6e2;
+  --brand-gray-900: #f2f2ef;
+  --acento: #f2a0a0;
+  --activo: #3d2424;
+  --aviso: #f0c766;
+  --aviso-pale: #3b2f10;
+  --exito: #93d59d;
+  --error-pale: #432222;
+  --info-pale: #17263d;
+  --segmento: #2b2b28;
+  --segmento-on: #44443f;
+  --barra: #a9a9a4;
+  --info: #a3c4ff;
+  --exito-solido: #2f7d3a;
+  --aviso-solido: #a35200;
+  --info-solido: #2f62d0;
+  --panel-oscuro: #2b2b28;
+  --pos-bg: #161615;
+  --pos-panel: #1b1b19;
+  --pos-brand: #bf3a3a;
+  --pos-brand-hover: #a83232;
+  --pos-brand-soft: #3d2424;
+  --pos-ink: #f2f2ef;
+  --pos-ink-soft: #e6e6e2;
+  --pos-muted: #b5b5b0;
+  --pos-line: #3d3d3a;
+  --pos-line-strong: #5a5a55;
+  --pos-ok: #93d59d;
+  --pos-ok-bg: #1d3522;
+  --pos-warn: #f0c766;
+  --pos-warn-bg: #3b2f10;
+  --background: #20201e;
+  --foreground: #f2f2ef;
+  --card: #20201e;
+  --card-foreground: #f2f2ef;
+  --popover: #262623;
+  --popover-foreground: #f2f2ef;
+  --primary: #bf3a3a;
+  --primary-foreground: #ffffff;
+  --secondary: #2b2b28;
+  --secondary-foreground: #f2f2ef;
+  --muted: #2b2b28;
+  --muted-foreground: #b5b5b0;
+  --accent: #30302d;
+  --accent-foreground: #f2f2ef;
+  --destructive: #f2a0a0;
+  --border: #3d3d3a;
+  --input: #3d3d3a;
+  --ring: #f2a0a0;
+  --chart-1: #d65a5a;
+  --chart-2: #a9a9a4;
+  --chart-3: #e0b43a;
+  --chart-4: #d9a48c;
+  --chart-5: #f2a0a0;
+  --sidebar: #20201e;
+  --sidebar-foreground: #f2f2ef;
+  --sidebar-primary: #f2f2ef;
+  --sidebar-primary-foreground: #20201e;
+  --sidebar-accent: #30302d;
+  --sidebar-accent-foreground: #f2f2ef;
+  --sidebar-border: #3d3d3a;
+  --sidebar-ring: #f2a0a0;
+}
+
+/* Tonos que solo distinguen categorías: en oscuro, fondo apagado y texto claro. */
+.dark {
+  --color-violet-50: color-mix(in oklab, #a78bfa 14%, #20201e);
+  --color-violet-100: color-mix(in oklab, #a78bfa 20%, #20201e);
+  --color-violet-200: color-mix(in oklab, #a78bfa 35%, #20201e);
+  --color-violet-300: color-mix(in oklab, #a78bfa 35%, #20201e);
+  --color-violet-600: color-mix(in oklab, #a78bfa 70%, white);
+  --color-violet-700: color-mix(in oklab, #a78bfa 70%, white);
+  --color-violet-800: color-mix(in oklab, #a78bfa 70%, white);
+  --color-violet-900: color-mix(in oklab, #a78bfa 70%, white);
+  --color-indigo-50: color-mix(in oklab, #818cf8 14%, #20201e);
+  --color-indigo-100: color-mix(in oklab, #818cf8 20%, #20201e);
+  --color-indigo-200: color-mix(in oklab, #818cf8 35%, #20201e);
+  --color-indigo-300: color-mix(in oklab, #818cf8 35%, #20201e);
+  --color-indigo-600: color-mix(in oklab, #818cf8 70%, white);
+  --color-indigo-700: color-mix(in oklab, #818cf8 70%, white);
+  --color-indigo-800: color-mix(in oklab, #818cf8 70%, white);
+  --color-indigo-900: color-mix(in oklab, #818cf8 70%, white);
+  --color-purple-50: color-mix(in oklab, #c084fc 14%, #20201e);
+  --color-purple-100: color-mix(in oklab, #c084fc 20%, #20201e);
+  --color-purple-200: color-mix(in oklab, #c084fc 35%, #20201e);
+  --color-purple-300: color-mix(in oklab, #c084fc 35%, #20201e);
+  --color-purple-600: color-mix(in oklab, #c084fc 70%, white);
+  --color-purple-700: color-mix(in oklab, #c084fc 70%, white);
+  --color-purple-800: color-mix(in oklab, #c084fc 70%, white);
+  --color-purple-900: color-mix(in oklab, #c084fc 70%, white);
+  --color-fuchsia-50: color-mix(in oklab, #e879f9 14%, #20201e);
+  --color-fuchsia-100: color-mix(in oklab, #e879f9 20%, #20201e);
+  --color-fuchsia-200: color-mix(in oklab, #e879f9 35%, #20201e);
+  --color-fuchsia-300: color-mix(in oklab, #e879f9 35%, #20201e);
+  --color-fuchsia-600: color-mix(in oklab, #e879f9 70%, white);
+  --color-fuchsia-700: color-mix(in oklab, #e879f9 70%, white);
+  --color-fuchsia-800: color-mix(in oklab, #e879f9 70%, white);
+  --color-fuchsia-900: color-mix(in oklab, #e879f9 70%, white);
+  --color-rose-50: color-mix(in oklab, #fb7185 14%, #20201e);
+  --color-rose-100: color-mix(in oklab, #fb7185 20%, #20201e);
+  --color-rose-200: color-mix(in oklab, #fb7185 35%, #20201e);
+  --color-rose-300: color-mix(in oklab, #fb7185 35%, #20201e);
+  --color-rose-600: color-mix(in oklab, #fb7185 70%, white);
+  --color-rose-700: color-mix(in oklab, #fb7185 70%, white);
+  --color-rose-800: color-mix(in oklab, #fb7185 70%, white);
+  --color-rose-900: color-mix(in oklab, #fb7185 70%, white);
+  --color-orange-50: color-mix(in oklab, #fb923c 14%, #20201e);
+  --color-orange-100: color-mix(in oklab, #fb923c 20%, #20201e);
+  --color-orange-200: color-mix(in oklab, #fb923c 35%, #20201e);
+  --color-orange-300: color-mix(in oklab, #fb923c 35%, #20201e);
+  --color-orange-600: color-mix(in oklab, #fb923c 70%, white);
+  --color-orange-700: color-mix(in oklab, #fb923c 70%, white);
+  --color-orange-800: color-mix(in oklab, #fb923c 70%, white);
+  --color-orange-900: color-mix(in oklab, #fb923c 70%, white);
+  --color-lime-50: color-mix(in oklab, #a3e635 14%, #20201e);
+  --color-lime-100: color-mix(in oklab, #a3e635 20%, #20201e);
+  --color-lime-200: color-mix(in oklab, #a3e635 35%, #20201e);
+  --color-lime-300: color-mix(in oklab, #a3e635 35%, #20201e);
+  --color-lime-600: color-mix(in oklab, #a3e635 70%, white);
+  --color-lime-700: color-mix(in oklab, #a3e635 70%, white);
+  --color-lime-800: color-mix(in oklab, #a3e635 70%, white);
+  --color-lime-900: color-mix(in oklab, #a3e635 70%, white);
+  --color-teal-50: color-mix(in oklab, #2dd4bf 14%, #20201e);
+  --color-teal-100: color-mix(in oklab, #2dd4bf 20%, #20201e);
+  --color-teal-200: color-mix(in oklab, #2dd4bf 35%, #20201e);
+  --color-teal-300: color-mix(in oklab, #2dd4bf 35%, #20201e);
+  --color-teal-600: color-mix(in oklab, #2dd4bf 70%, white);
+  --color-teal-700: color-mix(in oklab, #2dd4bf 70%, white);
+  --color-teal-800: color-mix(in oklab, #2dd4bf 70%, white);
+  --color-teal-900: color-mix(in oklab, #2dd4bf 70%, white);
+  --color-cyan-50: color-mix(in oklab, #22d3ee 14%, #20201e);
+  --color-cyan-100: color-mix(in oklab, #22d3ee 20%, #20201e);
+  --color-cyan-200: color-mix(in oklab, #22d3ee 35%, #20201e);
+  --color-cyan-300: color-mix(in oklab, #22d3ee 35%, #20201e);
+  --color-cyan-600: color-mix(in oklab, #22d3ee 70%, white);
+  --color-cyan-700: color-mix(in oklab, #22d3ee 70%, white);
+  --color-cyan-800: color-mix(in oklab, #22d3ee 70%, white);
+  --color-cyan-900: color-mix(in oklab, #22d3ee 70%, white);
+  --color-stone-50: color-mix(in oklab, #a8a29e 14%, #20201e);
+  --color-stone-100: color-mix(in oklab, #a8a29e 20%, #20201e);
+  --color-stone-200: color-mix(in oklab, #a8a29e 35%, #20201e);
+  --color-stone-300: color-mix(in oklab, #a8a29e 35%, #20201e);
+  --color-stone-600: color-mix(in oklab, #a8a29e 70%, white);
+  --color-stone-700: color-mix(in oklab, #a8a29e 70%, white);
+  --color-stone-800: color-mix(in oklab, #a8a29e 70%, white);
+  --color-stone-900: color-mix(in oklab, #a8a29e 70%, white);
+}
+
+html[data-menu-encogido] {
+  --sidebar-w: 72px;
 }
 
 @layer base {
@@ -290,6 +553,14 @@ body {
   html {
     @apply font-sans;
   }
+  input:where([type="checkbox"], [type="radio"]) {
+    accent-color: var(--brand-red);
+  }
+}
+
+.tema-claro {
+  color-scheme: light;
+  color: var(--foreground);
 }
 
 .safe-area-bottom {
@@ -298,16 +569,16 @@ body {
 
 /* Shared semantic surfaces — prefer these over ad-hoc blue/emerald */
 .ui-banner-info {
-  @apply rounded-xl border border-sky-200/80 bg-sky-50 px-4 py-3 text-xs font-medium text-brand-sky;
+  @apply rounded-xl border border-brand-sky/25 bg-info-pale px-4 py-3 text-xs font-medium text-info;
 }
 .ui-banner-success {
   @apply rounded-xl border border-success-light/40 bg-success-pale px-4 py-3 text-xs font-medium text-success;
 }
 .ui-banner-warning {
-  @apply rounded-xl border border-brand-amber/30 bg-brand-amber-pale px-4 py-3 text-xs font-medium text-amber-800;
+  @apply rounded-xl border border-brand-amber/30 bg-aviso-pale px-4 py-3 text-xs font-medium text-aviso;
 }
 .ui-banner-danger {
-  @apply rounded-xl border border-brand-red-pale bg-brand-red-subtle px-4 py-3 text-xs font-medium text-brand-red;
+  @apply rounded-xl border border-brand-red-pale bg-brand-red-subtle px-4 py-3 text-xs font-medium text-acento;
 }
 .ui-page {
   @apply flex flex-col gap-4 p-3 md:gap-5 md:p-4 lg:px-5 w-full min-w-0 max-w-none;

@@ -77,10 +77,10 @@ function fmtFecha(v: string | null | undefined): string {
 function estadoBadge(estado: string): string {
   switch (estado) {
     case "PAGADO": return "bg-success-pale text-success";
-    case "PARCIAL": return "bg-amber-100 text-amber-800";
-    case "VENCIDO": return "bg-red-100 text-brand-red";
+    case "PARCIAL": return "bg-aviso-pale text-aviso";
+    case "VENCIDO": return "bg-error-pale text-acento";
     case "ANULADO": return "bg-brand-gray-100 text-brand-gray-500";
-    default: return "bg-sky-100 text-brand-sky";
+    default: return "bg-info-pale text-info";
   }
 }
 
@@ -343,21 +343,21 @@ export default function CuentasModule({ tipo }: Props) {
       label: `Por ${sustantivo(tipo)}`,
       value: resumen?.saldoPorCobrar ?? resumen?.saldoPorPagar ?? 0,
       icon: Wallet,
-      color: "bg-sky-100 text-brand-sky",
+      color: "bg-info-pale text-info",
       money: true,
     },
     {
       label: "Vencido",
       value: resumen?.saldoVencido ?? 0,
       icon: AlertTriangle,
-      color: "bg-red-100 text-brand-red",
+      color: "bg-error-pale text-acento",
       money: true,
     },
     {
       label: "Pendientes",
       value: resumen?.pendientes ?? 0,
       icon: Clock,
-      color: "bg-amber-100 text-amber-700",
+      color: "bg-aviso-pale text-aviso",
       money: false,
     },
     {
@@ -373,7 +373,7 @@ export default function CuentasModule({ tipo }: Props) {
     <main className="ui-page flex-1">
       {/* Toolbar */}
       <div className="flex items-center gap-3 flex-wrap">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-full">
           <ListToolbar
             search={termino}
             onSearchChange={setTermino}
@@ -427,7 +427,7 @@ export default function CuentasModule({ tipo }: Props) {
             <Card key={b.key} className="p-3">
               <p className="text-[10px] text-brand-gray-500 font-bold uppercase">Antigüedad {b.label}</p>
               <p className="text-base font-bold font-mono mt-1">${num(b.monto).toFixed(2)}</p>
-              <p className="text-[10px] text-brand-gray-400 mt-0.5">{b.cuentas} cuenta(s)</p>
+              <p className="text-[10px] text-brand-gray-500 mt-0.5">{b.cuentas} cuenta(s)</p>
             </Card>
           ))}
         </div>
@@ -469,24 +469,24 @@ export default function CuentasModule({ tipo }: Props) {
                     <TableCell className="p-3">
                       <div className="flex flex-col">
                         <span className="font-mono font-bold">{r.numero_documento || "—"}</span>
-                        <span className="text-[10px] text-brand-gray-400">Tipo {r.tipo_documento}</span>
+                        <span className="text-[10px] text-brand-gray-500">Tipo {r.tipo_documento}</span>
                       </div>
                     </TableCell>
                     <TableCell className="p-3">
                       <div className="flex flex-col">
                         <span className="font-medium">{contraparte || "—"}</span>
-                        <span className="text-[10px] text-brand-gray-400 font-mono">{identificacion || ""}</span>
+                        <span className="text-[10px] text-brand-gray-500 font-mono">{identificacion || ""}</span>
                       </div>
                     </TableCell>
                     <TableCell className="p-3">{fmtFecha(r.fecha_emision)}</TableCell>
                     <TableCell className="p-3">
-                      <span className={num(r.saldo_pendiente) > 0 && r.estado === "VENCIDO" ? "text-brand-red font-bold" : ""}>
+                      <span className={num(r.saldo_pendiente) > 0 && r.estado === "VENCIDO" ? "text-acento font-bold" : ""}>
                         {fmtFecha(r.fecha_vencimiento)}
                       </span>
                     </TableCell>
                     <TableCell className="p-3 text-right font-mono font-bold">${num(r.monto_original).toFixed(2)}</TableCell>
                     <TableCell className="p-3 text-right font-mono font-bold">
-                      <span className={num(r.saldo_pendiente) > 0 && r.estado === "VENCIDO" ? "text-brand-red" : ""}>
+                      <span className={num(r.saldo_pendiente) > 0 && r.estado === "VENCIDO" ? "text-acento" : ""}>
                         ${num(r.saldo_pendiente).toFixed(2)}
                       </span>
                     </TableCell>
@@ -507,7 +507,7 @@ export default function CuentasModule({ tipo }: Props) {
                           <Eye className="w-3.5 h-3.5 text-brand-gray-500" />
                         </Button>
                         <Button variant="ghost" size="xs" title="Eliminar / Anular" onClick={() => eliminar(r)}>
-                          <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                          <Trash2 className="w-3.5 h-3.5 text-acento" />
                         </Button>
                       </div>
                     </TableCell>
@@ -548,7 +548,7 @@ export default function CuentasModule({ tipo }: Props) {
                           <Eye className="w-3.5 h-3.5 text-brand-gray-500" />
                         </Button>
                         <Button variant="ghost" size="xs" title="Eliminar / Anular" onClick={() => eliminar(r)}>
-                          <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                          <Trash2 className="w-3.5 h-3.5 text-acento" />
                         </Button>
                       </div>
                     }
@@ -568,7 +568,7 @@ export default function CuentasModule({ tipo }: Props) {
 
       {/* Create form modal */}
       {showForm && (
-        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-10 bg-black/30 overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-10 bg-black/50 overflow-y-auto">
           <Card className="w-full max-w-lg mx-4 p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-brand-gray-600">
@@ -651,7 +651,7 @@ export default function CuentasModule({ tipo }: Props) {
 
       {/* Payment modal */}
       {pagoCuenta && (
-        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-10 bg-black/30">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-10 bg-black/50">
           <Card className="w-full max-w-md mx-4 p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-brand-gray-600">
@@ -695,7 +695,7 @@ export default function CuentasModule({ tipo }: Props) {
             </div>
             <div className="flex justify-end gap-2 mt-4">
               <Button variant="outline" size="sm" onClick={() => setPagoCuenta(null)}>Cancelar</Button>
-              <Button size="sm" className="bg-success hover:bg-success text-white" onClick={handlePago} disabled={pagoSaving}>
+              <Button size="sm" className="bg-exito-solido hover:bg-exito-solido text-white" onClick={handlePago} disabled={pagoSaving}>
                 {pagoSaving ? "Registrando..." : <><Banknote className="w-3.5 h-3.5 mr-1" /> Registrar Pago</>}
               </Button>
             </div>
@@ -705,7 +705,7 @@ export default function CuentasModule({ tipo }: Props) {
 
       {/* View payments modal */}
       {pagosVisible && (
-        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-10 bg-black/30">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-10 bg-black/50">
           <Card className="w-full max-w-md mx-4 p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-brand-gray-600">
@@ -716,14 +716,14 @@ export default function CuentasModule({ tipo }: Props) {
               </Button>
             </div>
             {pagos.length === 0 ? (
-              <p className="text-xs text-brand-gray-400 text-center py-6">Sin pagos registrados</p>
+              <p className="text-xs text-brand-gray-500 text-center py-6">Sin pagos registrados</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {pagos.map((p) => (
                   <div key={p.id} className="bg-brand-gray-50 rounded-lg p-3 flex items-center justify-between">
                     <div>
                       <p className="text-xs font-semibold">${num(p.monto).toFixed(2)}</p>
-                      <p className="text-[10px] text-brand-gray-400">
+                      <p className="text-[10px] text-brand-gray-500">
                         {fmtFecha(p.fecha)} · {p.metodo_pago || "—"}
                         {p.referencia ? ` · ${p.referencia}` : ""}
                       </p>

@@ -168,11 +168,11 @@ export default function EditarCuentaPage() {
 
             <div className="flex gap-6">
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={esAuxiliar} onChange={(e) => setEsAuxiliar(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30" />
+                <input type="checkbox" checked={esAuxiliar} onChange={(e) => setEsAuxiliar(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30" />
                 <span className="text-xs font-medium text-brand-gray-700">Es Auxiliar</span>
               </label>
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={permiteMovimiento} onChange={(e) => setPermiteMovimiento(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30" />
+                <input type="checkbox" checked={permiteMovimiento} onChange={(e) => setPermiteMovimiento(e.target.checked)} className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30" />
                 <span className="text-xs font-medium text-brand-gray-700">Permite Movimiento</span>
               </label>
             </div>

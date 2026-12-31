@@ -31,7 +31,7 @@ export function BillingMonthlyChart({
 }) {
   if (!data.length) {
     return (
-      <div className="h-48 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-48 flex items-center justify-center text-brand-gray-500 text-xs">
         Sin ingresos registrados aún
       </div>
     );
@@ -91,7 +91,7 @@ export function BillingByPlanChart({
   const chartData = data.filter((d) => d.ingresos > 0);
   if (!chartData.length) {
     return (
-      <div className="h-48 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-48 flex items-center justify-center text-brand-gray-500 text-xs">
         Sin ingresos por plan
       </div>
     );
@@ -138,7 +138,7 @@ export function BillingTopUsersChart({
 
   if (!chartData.length) {
     return (
-      <div className="h-48 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-48 flex items-center justify-center text-brand-gray-500 text-xs">
         Sin pagos por usuario
       </div>
     );
@@ -177,7 +177,7 @@ export function RegistrationsChart({
 }) {
   if (!data.length) {
     return (
-      <div className="h-44 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-44 flex items-center justify-center text-brand-gray-500 text-xs">
         Sin registros aún
       </div>
     );

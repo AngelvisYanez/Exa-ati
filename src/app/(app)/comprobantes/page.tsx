@@ -113,7 +113,7 @@ export default function ComprobantesPage() {
       <title>Comprobantes - EXA ATI</title>
       <meta name="description" content="Historial de declaraciones presentadas al SRI con descarga de comprobantes." />
 
-      <Topbar title="Comprobantes" period={formatDateRangeLabel(dateRange)} />
+      <Topbar title="Comprobantes" period={formatDateRangeLabel(dateRange)} hideTitle />
 
       {!activeRuc ? (
         <main className="ui-page flex-1">
@@ -132,7 +132,7 @@ export default function ComprobantesPage() {
           view={view}
           onViewChange={setView}
         >
-          <DateRangeFilter value={dateRange} onChange={setDateRange} filterLabel="Período tributario" className="bg-white border border-brand-gray-200 rounded-xl px-4 py-3" />
+          <DateRangeFilter value={dateRange} onChange={setDateRange} filterLabel="Período tributario" className="bg-card border border-brand-gray-200 rounded-xl px-4 py-3" />
         </ListToolbar>
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <PageHeader
@@ -142,9 +142,9 @@ export default function ComprobantesPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowImportModal(true)}
-              className="flex items-center gap-2 border border-brand-gray-200 bg-white text-brand-gray-800 hover:bg-brand-gray-50 text-[13px] font-bold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+              className="flex items-center gap-2 border border-brand-gray-200 bg-card text-brand-gray-800 hover:bg-brand-gray-50 text-[13px] font-bold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
             >
-              <Upload className="w-4 h-4 text-brand-red" />
+              <Upload className="w-4 h-4 text-acento" />
               Cargar XMLs
             </button>
             <Link
@@ -160,26 +160,26 @@ export default function ComprobantesPage() {
         </div>
 
         {error && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">{error}</div>
+          <div className="bg-aviso-pale border border-brand-amber/40 text-aviso text-sm rounded-xl px-4 py-3">{error}</div>
         )}
 
         <div className="grid grid-cols-3 gap-4">
           {[
             { label: "Declaraciones registradas", value: loading ? "..." : comprobantes.length, color: "text-brand-gray-900" },
-            { label: "IVA total registrado", value: loading ? "..." : `$${totalIva.toFixed(2)}`, color: "text-amber-700" },
+            { label: "IVA total registrado", value: loading ? "..." : `$${totalIva.toFixed(2)}`, color: "text-aviso" },
             { label: "Registradas correctamente", value: loading ? "..." : comprobantes.length ? `${Math.round((aceptadas / comprobantes.length) * 100)}%` : "0%", color: "text-success" },
           ].map((s) => (
-            <div key={s.label} className="bg-white border border-brand-gray-200 rounded-xl p-5">
+            <div key={s.label} className="bg-card border border-brand-gray-200 rounded-xl p-5">
               <div className={`text-2xl font-extrabold ${s.color}`}>{s.value}</div>
               <div className="text-[11px] text-brand-gray-500 font-medium mt-1">{s.label}</div>
             </div>
           ))}
         </div>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-brand-gray-100 flex items-center justify-between">
             <span className="text-[13px] font-bold text-brand-gray-700">Comprobantes de Presentación</span>
-            <span className="text-[11px] text-brand-gray-400">Datos desde auditoría del sistema</span>
+            <span className="text-[11px] text-brand-gray-500">Datos desde auditoría del sistema</span>
           </div>
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
@@ -211,14 +211,14 @@ export default function ComprobantesPage() {
                       </TableCell>
                       <TableCell className="px-5 py-3.5 font-mono text-[12px] text-brand-gray-600">{c.tramite || "—"}</TableCell>
                       <TableCell className="px-5 py-3.5 text-[12.5px] text-brand-gray-600">{c.fecha}</TableCell>
-                      <TableCell className="px-5 py-3.5 text-[13px] font-bold text-amber-700">${c.iva.toFixed(2)}</TableCell>
+                      <TableCell className="px-5 py-3.5 text-[13px] font-bold text-aviso">${c.iva.toFixed(2)}</TableCell>
                       <TableCell className="px-5 py-3.5">
                         <span className="text-[10px] font-bold bg-success-pale text-success px-2 py-1 rounded-full">{c.estado}</span>
                       </TableCell>
                       <TableCell className="px-5 py-3.5">
                         <Link
                           href="/declaraciones"
-                          className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-red hover:text-brand-red-bright transition-colors"
+                          className="flex items-center gap-1.5 text-[12px] font-semibold text-acento hover:text-acento transition-colors"
                         >
                           Ver detalle
                         </Link>
@@ -245,7 +245,7 @@ export default function ComprobantesPage() {
                     actions={
                       <Link
                         href="/declaraciones"
-                        className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-red hover:text-brand-red-bright transition-colors"
+                        className="flex items-center gap-1.5 text-[12px] font-semibold text-acento hover:text-acento transition-colors"
                       >
                         Ver detalle
                       </Link>

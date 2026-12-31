@@ -6,10 +6,10 @@ const statusBannerVariants = cva(
   {
     variants: {
       variant: {
-        info: "bg-sky-50 border-sky-200/80 text-brand-sky",
+        info: "bg-info-pale border-brand-sky/25 text-info",
         success: "bg-success-pale border-success-light/40 text-success",
-        warning: "bg-brand-amber-pale border-brand-amber/30 text-amber-800",
-        danger: "bg-brand-red-subtle border-brand-red-pale text-brand-red",
+        warning: "bg-brand-amber-pale border-brand-amber/30 text-aviso",
+        danger: "bg-brand-red-subtle border-brand-red-pale text-acento",
         muted: "bg-brand-gray-50 border-brand-gray-200 text-brand-gray-600",
       },
     },

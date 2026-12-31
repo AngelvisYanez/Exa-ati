@@ -39,7 +39,7 @@ export default function DocumentDistributionChart({
 
   if (data.length === 0) {
     return (
-      <div className="h-48 flex items-center justify-center text-brand-gray-400 text-xs">
+      <div className="h-48 flex items-center justify-center text-brand-gray-500 text-xs">
         Sin datos de distribución
       </div>
     );

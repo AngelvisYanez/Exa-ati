@@ -55,7 +55,7 @@ export default function SyncProgressDialog({
       ) : result ? (
         <div className="space-y-4">
           {result.warning === 'SRI_UNAVAILABLE' && (
-            <div className="bg-brand-red-subtle border border-brand-red-pale rounded-lg p-3 text-xs text-brand-red">
+            <div className="bg-brand-red-subtle border border-brand-red-pale rounded-lg p-3 text-xs text-acento">
               Los servidores del SRI no responden desde tu red. Comprueba internet, VPN o firewall.
               Los comprobantes de prueba en BD no se pueden consultar sin acceso a{" "}
               <strong>celcer.sri.gob.ec</strong> / <strong>cel.sri.gob.ec</strong>.
@@ -63,7 +63,7 @@ export default function SyncProgressDialog({
           )}
 
           {result.warning === 'NO_LOCAL_DOCUMENTS' && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+            <div className="bg-aviso-pale border border-brand-amber/40 rounded-lg p-3 text-xs text-aviso">
               No hay comprobantes locales. <strong>Emite facturas</strong> o <strong>importa XML</strong> de compras primero.
             </div>
           )}
@@ -90,12 +90,12 @@ export default function SyncProgressDialog({
           </div>
 
           {errores.length > 0 && (
-            <div className="max-h-32 overflow-y-auto text-xs space-y-1 bg-brand-red-subtle border border-red-100 rounded-lg p-2">
-              <p className="text-brand-red font-semibold mb-1">
+            <div className="max-h-32 overflow-y-auto text-xs space-y-1 bg-brand-red-subtle border border-brand-red-pale rounded-lg p-2">
+              <p className="text-acento font-semibold mb-1">
                 Fallos de conexión con el SRI. Verifica internet o reintenta más tarde.
               </p>
               {errores.slice(0, 8).map((d) => (
-                <p key={d.claveAcceso} className="text-brand-red font-mono">
+                <p key={d.claveAcceso} className="text-acento font-mono">
                   …{d.claveAcceso.slice(-8)}: {d.accion}
                 </p>
               ))}

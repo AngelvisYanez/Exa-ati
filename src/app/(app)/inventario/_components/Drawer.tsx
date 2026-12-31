@@ -67,7 +67,7 @@ export default function Drawer({ open, onClose, titulo, descripcion, cabecera, p
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex justify-end">
-      <div className="absolute inset-0 bg-[#1C1917]/45 animate-fade-in" aria-hidden onClick={onClose} />
+      <div className="absolute inset-0 bg-black/50 animate-fade-in" aria-hidden onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
@@ -75,7 +75,7 @@ export default function Drawer({ open, onClose, titulo, descripcion, cabecera, p
         aria-labelledby="drawer-titulo"
         aria-describedby={descripcion ? "drawer-descripcion" : undefined}
         className={cn(
-          "relative flex h-dvh w-full max-w-[600px] flex-col bg-white text-pos-ink shadow-2xl animate-in slide-in-from-right duration-200",
+          "relative flex h-dvh w-full max-w-[600px] flex-col bg-card text-pos-ink shadow-2xl animate-in slide-in-from-right duration-200",
           className,
         )}
       >
@@ -95,7 +95,7 @@ export default function Drawer({ open, onClose, titulo, descripcion, cabecera, p
         </header>
         {cabecera}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">{children}</div>
-        <footer className="border-t border-pos-line bg-white px-6 py-4">{pie}</footer>
+        <footer className="border-t border-pos-line bg-card px-6 py-4">{pie}</footer>
       </div>
     </div>,
     document.body,

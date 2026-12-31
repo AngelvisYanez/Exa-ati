@@ -295,7 +295,7 @@ export default function EcommerceFacturarPage() {
 
         <Card className="p-4">
           <div className="flex items-center gap-2 mb-4">
-            <User className="w-4 h-4 text-brand-gray-400" />
+            <User className="w-4 h-4 text-brand-gray-500" />
             <h3 className="text-sm font-bold uppercase text-brand-gray-500 tracking-wider">Cliente</h3>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -335,7 +335,7 @@ export default function EcommerceFacturarPage() {
             </Button>
           </div>
 
-          <div className="hidden md:grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-brand-gray-400 mb-2 px-2">
+          <div className="hidden md:grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-brand-gray-500 mb-2 px-2">
             <div className="col-span-2">Código</div>
             <div className="col-span-3">Descripción</div>
             <div className="col-span-1 text-right">Cant.</div>
@@ -414,7 +414,7 @@ export default function EcommerceFacturarPage() {
                 </div>
                 <div className="flex justify-between gap-8 text-brand-gray-600">
                   <span>Descuentos</span>
-                  <span className="font-mono font-bold text-red-500">-${totales.descuentos.toFixed(2)}</span>
+                  <span className="font-mono font-bold text-acento">-${totales.descuentos.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between gap-8 text-brand-gray-600">
                   <span>IVA</span>
@@ -445,7 +445,7 @@ export default function EcommerceFacturarPage() {
 
       {/* Product Selector Modal */}
       {showSelector && (
-        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-16 bg-black/30">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-16 bg-black/50">
           <Card className="w-full max-w-lg mx-4 p-0 overflow-hidden max-h-[70vh] flex flex-col">
             <div className="flex items-center justify-between p-3 border-b border-brand-gray-200">
               <h3 className="text-sm font-bold text-brand-gray-600">Seleccionar producto</h3>
@@ -455,14 +455,14 @@ export default function EcommerceFacturarPage() {
             </div>
             <div className="p-3 border-b border-brand-gray-100">
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gray-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gray-500" />
                 <Input size={1} value={searchProd} onChange={e => setSearchProd(e.target.value)}
                   placeholder="Buscar producto..." className="h-8 text-xs pl-8" />
               </div>
             </div>
             <div className="flex-1 overflow-y-auto">
               {loadingProds ? (
-                <div className="p-6 text-center text-brand-gray-400">Cargando...</div>
+                <div className="p-6 text-center text-brand-gray-500">Cargando...</div>
               ) : filteredProds.length === 0 ? (
                 <EmptyState
                   icon={<Package className="w-5 h-5" />}
@@ -476,16 +476,16 @@ export default function EcommerceFacturarPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono font-bold text-brand-gray-400">{prod.codigo}</span>
+                        <span className="text-[10px] font-mono font-bold text-brand-gray-500">{prod.codigo}</span>
                         <span className="text-xs font-medium truncate">{prod.nombre}</span>
                       </div>
                       {prod.descripcion && (
-                        <p className="text-[10px] text-brand-gray-400 truncate mt-0.5">{prod.descripcion}</p>
+                        <p className="text-[10px] text-brand-gray-500 truncate mt-0.5">{prod.descripcion}</p>
                       )}
                     </div>
                     <div className="text-right shrink-0 ml-3">
                       <p className="text-xs font-mono font-bold">${parseFloat(prod.precio_unitario).toFixed(2)}</p>
-                      <p className="text-[10px] text-brand-gray-400">{prod.iva_porcentaje}% IVA · Stock: {parseFloat(prod.stock).toFixed(0)}</p>
+                      <p className="text-[10px] text-brand-gray-500">{prod.iva_porcentaje}% IVA · Stock: {parseFloat(prod.stock).toFixed(0)}</p>
                     </div>
                   </div>
                 </button>

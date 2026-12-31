@@ -40,9 +40,9 @@ interface GuiaRemision {
 
 const ESTADO_BADGE: Record<string, string> = {
   AUTORIZADO: "bg-success-pale text-success border-success-light/40",
-  PENDIENTE: "bg-amber-50 text-amber-700 border-amber-200",
-  RECHAZADO: "bg-brand-red-subtle text-brand-red border-brand-red-pale",
-  EN_PROCESO: "bg-sky-50 text-brand-sky border-sky-200",
+  PENDIENTE: "bg-aviso-pale text-aviso border-brand-amber/40",
+  RECHAZADO: "bg-brand-red-subtle text-acento border-brand-red-pale",
+  EN_PROCESO: "bg-info-pale text-info border-brand-sky/25",
 };
 
 export default function VerGuiaPage() {
@@ -100,7 +100,7 @@ export default function VerGuiaPage() {
     return (
       <>
         <Topbar title="Guía de Remisión" backLink={{ href: "/guias-remision", label: "Guías de Remisión" }} />
-        <main className="p-3 flex-1 flex items-center justify-center text-sm text-brand-gray-400">Guía no encontrada.</main>
+        <main className="p-3 flex-1 flex items-center justify-center text-sm text-brand-gray-500">Guía no encontrada.</main>
       </>
     );
   }
@@ -133,17 +133,17 @@ export default function VerGuiaPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="p-4 border-brand-gray-200">
-            <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Secuencial</p>
+            <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Secuencial</p>
             <p className="text-sm font-semibold font-mono text-brand-gray-800 mt-1">{secuencial}</p>
           </Card>
           <Card className="p-4 border-brand-gray-200">
-            <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Fecha Emisión</p>
+            <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Fecha Emisión</p>
             <p className="text-sm font-semibold text-brand-gray-800 mt-1">
               {guia.fechaEmision ? new Date(guia.fechaEmision).toLocaleDateString("es-EC") : "—"}
             </p>
           </Card>
           <Card className="p-4 border-brand-gray-200">
-            <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Autorización</p>
+            <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Autorización</p>
             <p className="text-sm font-semibold font-mono text-brand-gray-800 mt-1 text-xs break-all">
               {guia.numeroAutorizacion || "Pendiente"}
             </p>
@@ -154,15 +154,15 @@ export default function VerGuiaPage() {
           <h2 className="text-sm font-bold text-brand-gray-800 mb-4">Datos del Transportista</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">RUC</p>
+              <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">RUC</p>
               <p className="text-sm font-semibold font-mono text-brand-gray-800 mt-1">{guia.rucTransportista || "—"}</p>
             </div>
             <div>
-              <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Razón Social</p>
+              <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Razón Social</p>
               <p className="text-sm font-semibold text-brand-gray-800 mt-1">{guia.razonSocialTransportista}</p>
             </div>
             <div>
-              <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Placa</p>
+              <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Placa</p>
               <p className="text-sm font-semibold font-mono text-brand-gray-800 mt-1">{guia.placa}</p>
             </div>
           </div>
@@ -172,18 +172,18 @@ export default function VerGuiaPage() {
           <h2 className="text-sm font-bold text-brand-gray-800 mb-4">Ruta</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Dirección Partida</p>
+              <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Dirección Partida</p>
               <p className="text-sm font-semibold text-brand-gray-800 mt-1">{guia.dirPartida || "—"}</p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Inicio</p>
+                <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Inicio</p>
                 <p className="text-sm font-semibold text-brand-gray-800 mt-1">
                   {guia.fechaIniTransporte ? new Date(guia.fechaIniTransporte).toLocaleDateString("es-EC") : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Fin</p>
+                <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Fin</p>
                 <p className="text-sm font-semibold text-brand-gray-800 mt-1">
                   {guia.fechaFinTransporte ? new Date(guia.fechaFinTransporte).toLocaleDateString("es-EC") : "—"}
                 </p>
@@ -199,28 +199,28 @@ export default function VerGuiaPage() {
               <div key={i} className="border border-brand-gray-100 rounded-lg p-4 mb-3 last:mb-0">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
                   <div>
-                    <p className="text-[10px] font-bold text-brand-gray-400 uppercase">Identificación</p>
+                    <p className="text-[10px] font-bold text-brand-gray-500 uppercase">Identificación</p>
                     <p className="text-xs font-semibold font-mono text-brand-gray-800 mt-0.5">{d.identificacionDestinatario}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-brand-gray-400 uppercase">Razón Social</p>
+                    <p className="text-[10px] font-bold text-brand-gray-500 uppercase">Razón Social</p>
                     <p className="text-xs font-semibold text-brand-gray-800 mt-0.5">{d.razonSocialDestinatario}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-brand-gray-400 uppercase">Dirección</p>
+                    <p className="text-[10px] font-bold text-brand-gray-500 uppercase">Dirección</p>
                     <p className="text-xs text-brand-gray-600 mt-0.5">{d.dirDestinatario || "—"}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-brand-gray-400 uppercase">Doc. Sustento</p>
+                    <p className="text-[10px] font-bold text-brand-gray-500 uppercase">Doc. Sustento</p>
                     <p className="text-xs font-mono text-brand-gray-600 mt-0.5">{d.numDocSustento || "—"}</p>
                   </div>
                 </div>
                 {d.detalles.length > 0 && (
                   <div className="bg-brand-gray-50 rounded-lg p-3">
-                    <p className="text-[9px] font-bold text-brand-gray-400 uppercase mb-2">Detalles</p>
+                    <p className="text-[9px] font-bold text-brand-gray-500 uppercase mb-2">Detalles</p>
                     <Table className="w-full text-left text-xs">
                       <TableHeader>
-                        <TableRow className="text-[9px] font-bold text-brand-gray-400 uppercase">
+                        <TableRow className="text-[9px] font-bold text-brand-gray-500 uppercase">
                           <TableHead className="pb-1 pr-2">Código</TableHead>
                           <TableHead className="pb-1 pr-2">Descripción</TableHead>
                           <TableHead className="pb-1 text-right">Cantidad</TableHead>
@@ -248,15 +248,15 @@ export default function VerGuiaPage() {
             <h2 className="text-sm font-bold text-brand-gray-800 mb-3">Autorización SRI</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Número</p>
+                <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Número</p>
                 <p className="text-xs font-mono font-semibold text-brand-gray-800 mt-1 break-all">{guia.numeroAutorizacion}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Clave de Acceso</p>
+                <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Clave de Acceso</p>
                 <p className="text-xs font-mono text-brand-gray-600 mt-1 break-all">{guia.claveAcceso}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">Ambiente</p>
+                <p className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">Ambiente</p>
                 <p className="text-xs font-semibold text-brand-gray-800 mt-1">{guia.ambiente === "1" ? "Pruebas" : "Producción"}</p>
               </div>
             </div>

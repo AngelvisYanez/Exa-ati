@@ -37,30 +37,30 @@ type Notification = {
 const typeConfig: Record<NotifType, { icon: React.ReactNode; color: string; bg: string; dot: string; label: string }> = {
   vencimiento: {
     icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
-    color: "text-amber-700",
-    bg: "bg-amber-50",
-    dot: "bg-amber-400",
+    color: "text-aviso",
+    bg: "bg-aviso-pale",
+    dot: "bg-brand-amber",
     label: "Vencimiento",
   },
   presentacion: {
     icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>,
     color: "text-success",
     bg: "bg-success-pale",
-    dot: "bg-success",
+    dot: "bg-exito-solido",
     label: "Presentación",
   },
   alerta: {
     icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>,
-    color: "text-brand-red",
+    color: "text-acento",
     bg: "bg-brand-red-subtle",
     dot: "bg-brand-red",
     label: "Alerta",
   },
   recordatorio: {
     icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>,
-    color: "text-brand-sky",
-    bg: "bg-sky-50",
-    dot: "bg-brand-sky",
+    color: "text-info",
+    bg: "bg-info-pale",
+    dot: "bg-info-solido",
     label: "Recordatorio",
   },
   sri: {
@@ -79,7 +79,7 @@ const channelIcons: Record<Channel, React.ReactNode> = {
 };
 
 const channelColor: Record<Channel, string> = {
-  App: "bg-sky-100 text-brand-sky",
+  App: "bg-info-pale text-info",
   Email: "bg-purple-100 text-purple-700",
   WhatsApp: "bg-success-pale text-success",
 };
@@ -166,15 +166,15 @@ export default function NotificacionesPage() {
       <title>Notificaciones - EXA ATI</title>
       <meta name="description" content="Centro de notificaciones tributarias. Vencimientos, declaraciones, alertas del SRI y recordatorios en un solo lugar." />
 
-      <Topbar title="Notificaciones" period={formatDateRangeLabel(dateRange)} />
+      <Topbar title="Notificaciones" period={formatDateRangeLabel(dateRange)} hideTitle />
 
       <main className="ui-page flex-1">
-        <DateRangeFilter value={dateRange} onChange={setDateRange} className="bg-white border border-brand-gray-200 rounded-xl px-4 py-3" />
+        <DateRangeFilter value={dateRange} onChange={setDateRange} className="bg-card border border-brand-gray-200 rounded-xl px-4 py-3" />
         {error && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">{error}</div>
+          <div className="bg-aviso-pale border border-brand-amber/40 text-aviso text-sm rounded-xl px-4 py-3">{error}</div>
         )}
         {loading && (
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-10 text-center text-sm text-brand-gray-500">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-10 text-center text-sm text-brand-gray-500">
             Generando notificaciones desde la API...
           </div>
         )}
@@ -189,7 +189,7 @@ export default function NotificacionesPage() {
           {unreadCount > 0 && (
             <button
               onClick={markAllRead}
-              className="text-[12px] font-semibold text-brand-sky hover:text-brand-sky border border-sky-200 bg-sky-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+              className="text-[12px] font-semibold text-info hover:text-info border border-brand-sky/25 bg-info-pale px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
             >
               Marcar todas como leídas ({unreadCount})
             </button>
@@ -199,8 +199,8 @@ export default function NotificacionesPage() {
         {/* Stats Row */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: "No leídas", value: unreadCount, color: "text-brand-red", bg: "bg-brand-red-subtle border-brand-red-pale" },
-            { label: "Total hoy", value: notifications.filter(n => n.date === "Hoy").length, color: "text-brand-gray-800", bg: "bg-white border-brand-gray-200" },
+            { label: "No leídas", value: unreadCount, color: "text-acento", bg: "bg-brand-red-subtle border-brand-red-pale" },
+            { label: "Total hoy", value: notifications.filter(n => n.date === "Hoy").length, color: "text-brand-gray-800", bg: "bg-card border-brand-gray-200" },
             { label: "Canales activos", value: channelsActive, color: "text-success", bg: "bg-success-pale border-success-light/40" },
           ].map((s) => (
             <div key={s.label} className={`rounded-xl border p-4 ${s.bg}`}>
@@ -217,7 +217,7 @@ export default function NotificacionesPage() {
               key={ch}
               onClick={() => setFilterChannel(ch)}
               className={`flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer
-                ${filterChannel === ch ? "bg-brand-red text-white border-brand-red" : "bg-white text-brand-gray-600 border-brand-gray-200 hover:border-brand-gray-400"}
+                ${filterChannel === ch ? "bg-brand-red text-white border-brand-red" : "bg-card text-brand-gray-600 border-brand-gray-200 hover:border-brand-gray-400"}
               `}
             >
               {ch !== "Todos" && <span className="opacity-70">{channelIcons[ch as Channel]}</span>}
@@ -246,7 +246,7 @@ export default function NotificacionesPage() {
                 key={t}
                 onClick={() => setFilterType(t)}
                 className={`text-[11px] font-bold px-2.5 py-1 rounded-full border transition-colors cursor-pointer
-                  ${filterType === t ? "bg-brand-red text-white border-brand-red" : "bg-white text-brand-gray-500 border-brand-gray-200 hover:border-brand-gray-300"}
+                  ${filterType === t ? "bg-brand-red text-white border-brand-red" : "bg-card text-brand-gray-500 border-brand-gray-200 hover:border-brand-gray-300"}
                 `}
               >
                 {cfg ? cfg.label : "Todos"}
@@ -268,15 +268,15 @@ export default function NotificacionesPage() {
         <div className="flex flex-col gap-6">
           {Object.entries(grouped).map(([date, items]) => (
             <div key={date}>
-              <div className="text-[11px] font-bold text-brand-gray-400 uppercase tracking-widest mb-3">{date}</div>
+              <div className="text-[11px] font-bold text-brand-gray-500 uppercase tracking-widest mb-3">{date}</div>
               <div className="flex flex-col gap-2">
                 {items.map((n) => {
                   const tc = typeConfig[n.type];
                   return (
                     <div
                       key={n.id}
-                      className={`bg-white border rounded-xl p-4 flex items-start gap-4 transition-all
-                        ${n.unread ? "border-sky-200 shadow-sm" : "border-brand-gray-200"}
+                      className={`bg-card border rounded-xl p-4 flex items-start gap-4 transition-all
+                        ${n.unread ? "border-brand-sky/25 shadow-sm" : "border-brand-gray-200"}
                       `}
                     >
                       {/* Unread dot */}
@@ -295,7 +295,7 @@ export default function NotificacionesPage() {
                           <p className={`text-[13px] font-semibold ${n.unread ? "text-brand-gray-900" : "text-brand-gray-600"}`}>
                             {n.title}
                           </p>
-                          <span className="text-[10px] text-brand-gray-400 shrink-0 whitespace-nowrap">{n.time}</span>
+                          <span className="text-[10px] text-brand-gray-500 shrink-0 whitespace-nowrap">{n.time}</span>
                         </div>
                         <p className="text-[12px] text-brand-gray-500 mt-0.5 leading-snug">{n.body}</p>
 
@@ -312,7 +312,7 @@ export default function NotificacionesPage() {
                             <a
                               href={n.actionHref}
                               onClick={() => markRead(n.id)}
-                              className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors"
+                              className="text-[11px] font-bold text-acento hover:text-acento transition-colors"
                             >
                               {n.actionLabel} →
                             </a>
@@ -320,7 +320,7 @@ export default function NotificacionesPage() {
                           {n.unread && (
                             <button
                               onClick={() => markRead(n.id)}
-                              className="text-[10px] text-brand-gray-400 hover:text-brand-gray-600 transition-colors ml-auto cursor-pointer"
+                              className="text-[10px] text-brand-gray-500 hover:text-brand-gray-600 transition-colors ml-auto cursor-pointer"
                             >
                               Marcar leída
                             </button>
@@ -351,7 +351,7 @@ export default function NotificacionesPage() {
             className="rounded-xl border border-dashed border-brand-gray-200 bg-brand-gray-50"
           />
         ) : (
-          <div className="overflow-x-auto bg-white border border-brand-gray-200 rounded-xl">
+          <div className="overflow-x-auto bg-card border border-brand-gray-200 rounded-xl">
             <Table className="w-full text-sm">
               <TableHeader>
                 <TableRow className="border-b text-left text-brand-gray-500 text-xs uppercase tracking-wider">
@@ -368,7 +368,7 @@ export default function NotificacionesPage() {
                 {filtered.map((n) => {
                   const tc = typeConfig[n.type];
                   return (
-                    <TableRow key={n.id} className="border-b hover:bg-gray-50">
+                    <TableRow key={n.id} className="border-b hover:bg-muted">
                       <TableCell className="py-2 px-3 text-xs text-brand-gray-500">{n.date}</TableCell>
                       <TableCell className={`py-2 px-3 font-medium ${n.unread ? "text-brand-gray-900" : "text-brand-gray-600"}`}>{n.title}</TableCell>
                       <TableCell className="py-2 px-3 text-xs text-brand-gray-500 max-w-xs truncate">{n.body}</TableCell>
@@ -381,14 +381,14 @@ export default function NotificacionesPage() {
                       <TableCell className="py-2 px-3">
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${tc.bg} ${tc.color}`}>{tc.label}</span>
                       </TableCell>
-                      <TableCell className="py-2 px-3 text-xs text-brand-gray-400 whitespace-nowrap">{n.time}</TableCell>
+                      <TableCell className="py-2 px-3 text-xs text-brand-gray-500 whitespace-nowrap">{n.time}</TableCell>
                       <TableCell className="py-2 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
                           {n.actionLabel && n.actionHref && (
                             <a
                               href={n.actionHref}
                               onClick={() => markRead(n.id)}
-                              className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors"
+                              className="text-[11px] font-bold text-acento hover:text-acento transition-colors"
                             >
                               {n.actionLabel}
                             </a>
@@ -396,7 +396,7 @@ export default function NotificacionesPage() {
                           {n.unread && (
                             <button
                               onClick={() => markRead(n.id)}
-                              className="text-[10px] text-brand-gray-400 hover:text-brand-gray-600 transition-colors cursor-pointer"
+                              className="text-[10px] text-brand-gray-500 hover:text-brand-gray-600 transition-colors cursor-pointer"
                             >
                               Marcar leída
                             </button>
@@ -424,7 +424,7 @@ export default function NotificacionesPage() {
           </div>
           <a
             href="/configuracion?tab=notificaciones"
-            className="shrink-0 text-[12px] font-semibold border border-brand-gray-300 bg-white px-3 py-1.5 rounded-lg hover:bg-brand-gray-50 transition-colors text-brand-gray-700"
+            className="shrink-0 text-[12px] font-semibold border border-brand-gray-300 bg-card px-3 py-1.5 rounded-lg hover:bg-brand-gray-50 transition-colors text-brand-gray-700"
           >
             Configurar
           </a>

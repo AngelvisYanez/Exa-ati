@@ -1,19 +1,20 @@
 import type { CSSProperties } from "react";
 
-export const CHART_COLORS = ["#a02525", "#5c5c5a", "#D4A017", "#7a3a1b", "#c04040"] as const;
-export const CHART_VENTAS = "#a02525";
-export const CHART_COMPRAS = "#5c5c5a";
-export const CHART_POSITIVO = "#2E7D32";
-export const CHART_NEGATIVO = "#a02525";
-export const CHART_GRID = "#e8e8e5";
-export const CHART_TICK = "#6f6f6d";
+export const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"] as const;
+export const CHART_VENTAS = "var(--chart-1)";
+export const CHART_COMPRAS = "var(--barra)";
+export const CHART_POSITIVO = "var(--success)";
+export const CHART_NEGATIVO = "var(--chart-1)";
+export const CHART_GRID = "var(--brand-gray-100)";
+export const CHART_TICK = "var(--brand-gray-600)";
 
 export const CHART_TOOLTIP_STYLE: CSSProperties = {
   borderRadius: 8,
-  border: "1px solid #dbdbd9",
+  border: "1px solid var(--border)",
   fontSize: 12,
   boxShadow: "0 2px 10px rgba(26, 26, 24, 0.08)",
-  background: "#ffffff",
+  background: "var(--popover)",
+  color: "var(--popover-foreground)",
 };
 
 export function formatCurrency(v: number): string {

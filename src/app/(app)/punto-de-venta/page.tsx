@@ -365,7 +365,7 @@ export default function PosPage() {
 
           <aside
             aria-label="Ticket de venta"
-            className="flex flex-col border-t border-pos-line bg-white lg:min-h-0 lg:w-[360px] lg:shrink-0 xl:w-[420px] lg:border-l lg:border-t-0"
+            className="flex flex-col border-t border-pos-line bg-card lg:min-h-0 lg:w-[360px] lg:shrink-0 xl:w-[420px] lg:border-l lg:border-t-0"
           >
             <TicketCliente
               cliente={cliente}

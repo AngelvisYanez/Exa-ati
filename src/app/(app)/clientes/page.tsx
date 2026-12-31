@@ -65,13 +65,13 @@ export default function ClientesPage() {
   return (
     <>
       <title>Clientes - EXA ATI</title>
-      <Topbar title="Clientes" />
+      <Topbar title="Clientes" hideTitle />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">Clientes</h1>
-              <Link href="/contactos" className="text-xs text-brand-red hover:text-brand-red-bright font-semibold underline">
+              <Link href="/contactos" className="text-xs text-acento hover:text-acento font-semibold underline">
                 Ir a Contactos
               </Link>
             </div>
@@ -92,7 +92,7 @@ export default function ClientesPage() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : contactos.length === 0 ? (
@@ -112,7 +112,7 @@ export default function ClientesPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Identificación</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Razón Social</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Email</TableHead>
@@ -136,10 +136,10 @@ export default function ClientesPage() {
                         )}
                       </TableCell>
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
-                        <Link href={`/contactos/${c.id}`} className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1">
+                        <Link href={`/contactos/${c.id}`} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1">
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
-                        <button onClick={() => handleDelete(c.id, c.razonSocial)} className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDelete(c.id, c.razonSocial)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
                       </TableCell>
@@ -170,10 +170,10 @@ export default function ClientesPage() {
                     ]}
                     actions={
                       <>
-                        <Link href={`/contactos/${c.id}`} className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1">
+                        <Link href={`/contactos/${c.id}`} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1">
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
-                        <button onClick={() => handleDelete(c.id, c.razonSocial)} className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
+                        <button onClick={() => handleDelete(c.id, c.razonSocial)} className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer">
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
                       </>

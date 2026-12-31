@@ -32,24 +32,24 @@ type Alert = {
 
 const riskConfig: Record<RiskLevel, { color: string; bg: string; border: string; dot: string; label: string }> = {
   Alto: {
-    color: "text-brand-red",
+    color: "text-acento",
     bg: "bg-brand-red-subtle",
     border: "border-brand-red-pale",
     dot: "bg-brand-red",
     label: "Riesgo Alto",
   },
   Medio: {
-    color: "text-amber-700",
-    bg: "bg-amber-50",
-    border: "border-amber-200",
-    dot: "bg-amber-400",
+    color: "text-aviso",
+    bg: "bg-aviso-pale",
+    border: "border-brand-amber/40",
+    dot: "bg-brand-amber",
     label: "Riesgo Medio",
   },
   Bajo: {
     color: "text-success",
     bg: "bg-success-pale",
     border: "border-success-light/40",
-    dot: "bg-success",
+    dot: "bg-exito-solido",
     label: "Riesgo Bajo",
   },
 };
@@ -186,10 +186,10 @@ export default function AuditoriaPage() {
       <title>Auditoría IA - EXA ATI</title>
       <meta name="description" content="Panel de auditoría inteligente. Detecta inconsistencias, riesgos y errores en tus comprobantes electrónicos." />
 
-      <Topbar title="Auditoría IA" period={formatDateRangeLabel(dateRange)} />
+      <Topbar title="Auditoría IA" period={formatDateRangeLabel(dateRange)} hideTitle />
 
       <main className="ui-page flex-1">
-        <DateRangeFilter value={dateRange} onChange={setDateRange} className="bg-white border border-brand-gray-200 rounded-xl px-4 py-3" />
+        <DateRangeFilter value={dateRange} onChange={setDateRange} className="bg-card border border-brand-gray-200 rounded-xl px-4 py-3" />
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <PageHeader
             title="Auditoría Inteligente"
@@ -220,11 +220,11 @@ export default function AuditoriaPage() {
         </div>
 
         {error && (
-          <div className="bg-brand-red-subtle border border-brand-red-pale text-brand-red text-sm rounded-xl px-4 py-3">{error}</div>
+          <div className="bg-brand-red-subtle border border-brand-red-pale text-acento text-sm rounded-xl px-4 py-3">{error}</div>
         )}
 
         {loading ? (
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-12 text-center text-sm text-brand-gray-500">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-12 text-center text-sm text-brand-gray-500">
             Cargando auditoría desde la base de datos...
           </div>
         ) : (
@@ -254,31 +254,31 @@ export default function AuditoriaPage() {
                     key={k.level}
                     onClick={() => setFilter(filter === k.level ? "Todos" : k.level)}
                     className={`rounded-xl border p-5 text-left transition-all cursor-pointer
-                      ${filter === k.level ? `${kr.bg} ${kr.border} border-2` : "bg-white border-brand-gray-200 hover:border-brand-gray-300"}
+                      ${filter === k.level ? `${kr.bg} ${kr.border} border-2` : "bg-card border-brand-gray-200 hover:border-brand-gray-300"}
                     `}
                   >
                     <div className={`text-3xl font-extrabold ${kr.color}`}>{k.count}</div>
                     <div className="text-[12px] font-semibold text-brand-gray-700 mt-1">{k.label}</div>
-                    <div className="text-[11px] text-brand-gray-400">{k.desc}</div>
+                    <div className="text-[11px] text-brand-gray-500">{k.desc}</div>
                   </button>
                 );
               })}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-brand-gray-400 uppercase tracking-wide mr-1">Filtrar:</span>
+              <span className="text-[11px] font-bold text-brand-gray-500 uppercase tracking-wide mr-1">Filtrar:</span>
               {(["Todos", "Alto", "Medio", "Bajo"] as (RiskLevel | "Todos")[]).map((f) => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
                   className={`text-[12px] font-semibold px-3 py-1 rounded-full border transition-colors cursor-pointer
-                    ${filter === f ? "bg-brand-red text-white border-brand-red" : "bg-white text-brand-gray-600 border-brand-gray-200 hover:border-brand-gray-400"}
+                    ${filter === f ? "bg-brand-red text-white border-brand-red" : "bg-card text-brand-gray-600 border-brand-gray-200 hover:border-brand-gray-400"}
                   `}
                 >
                   {f}
                 </button>
               ))}
-              <span className="ml-auto text-[11px] text-brand-gray-400">{filtered.length} alertas</span>
+              <span className="ml-auto text-[11px] text-brand-gray-500">{filtered.length} alertas</span>
             </div>
 
             <ListToolbar
@@ -297,7 +297,7 @@ export default function AuditoriaPage() {
                 return (
                   <div
                     key={alert.id}
-                    className={`bg-white border rounded-xl overflow-hidden transition-all duration-200 ${isExpanded ? "border-brand-gray-300 shadow-sm" : "border-brand-gray-200"}`}
+                    className={`bg-card border rounded-xl overflow-hidden transition-all duration-200 ${isExpanded ? "border-brand-gray-300 shadow-sm" : "border-brand-gray-200"}`}
                   >
                     <button
                       id={`alert-btn-${alert.id}`}
@@ -324,7 +324,7 @@ export default function AuditoriaPage() {
                       </span>
                       <svg
                         width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"
-                        className={`shrink-0 text-brand-gray-400 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+                        className={`shrink-0 text-brand-gray-500 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
                       >
                         <path d="M6 9l6 6 6-6" />
                       </svg>
@@ -342,7 +342,7 @@ export default function AuditoriaPage() {
                           <Link href="/asistente" className="text-[12px] font-semibold px-3 py-1.5 rounded-lg bg-brand-red text-white hover:bg-brand-red-bright transition-colors">
                             Consultar al Agente IA
                           </Link>
-                          <Link href="/documentos" className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-brand-gray-200 text-brand-gray-700 hover:bg-white transition-colors">
+                          <Link href="/documentos" className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-brand-gray-200 text-brand-gray-700 hover:bg-card transition-colors">
                             Ver documentos afectados
                           </Link>
                         </div>
@@ -369,7 +369,7 @@ export default function AuditoriaPage() {
                 className="rounded-xl border border-success-light/40 bg-success-pale"
               />
             ) : (
-              <div className="overflow-x-auto bg-white border border-brand-gray-200 rounded-xl">
+              <div className="overflow-x-auto bg-card border border-brand-gray-200 rounded-xl">
                 <Table className="w-full text-sm">
                   <TableHeader>
                     <TableRow className="border-b text-left text-brand-gray-500 text-xs uppercase tracking-wider">
@@ -387,7 +387,7 @@ export default function AuditoriaPage() {
                       const isExpanded = expanded === alert.id;
                       return (
                         <Fragment key={alert.id}>
-                          <TableRow className="border-b hover:bg-gray-50">
+                          <TableRow className="border-b hover:bg-muted">
                             <TableCell className="py-2 px-3 font-medium text-brand-gray-800">{alert.title}</TableCell>
                             <TableCell className="py-2 px-3">
                               <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full ${r.bg} ${r.color}`}>
@@ -406,7 +406,7 @@ export default function AuditoriaPage() {
                                 >
                                   {isExpanded ? "Ocultar" : "Detalle"}
                                 </button>
-                                <Link href="/asistente" className="text-[11px] font-semibold text-brand-red hover:text-brand-red-bright">
+                                <Link href="/asistente" className="text-[11px] font-semibold text-acento hover:text-acento">
                                   Consultar al Agente IA
                                 </Link>
                                 <Link href="/documentos" className="text-[11px] font-semibold text-brand-gray-700 hover:text-brand-gray-900">
@@ -430,7 +430,7 @@ export default function AuditoriaPage() {
               </div>
             )}
 
-            <div className="bg-brand-gray-900 text-white rounded-xl p-5 flex items-center gap-4">
+            <div className="bg-panel-oscuro text-white rounded-xl p-5 flex items-center gap-4">
               <div className="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center shrink-0">
                 <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                   <path d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -438,7 +438,7 @@ export default function AuditoriaPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-bold">Agente Auditor IA</p>
-                <p className="text-[12px] text-brand-gray-400 mt-0.5">
+                <p className="text-[12px] text-white/70 mt-0.5">
                   {alerts.length} alertas detectadas en {comprobantesRevisados} comprobantes revisados · {formatLastRun(lastExecutedAt)}
                 </p>
               </div>

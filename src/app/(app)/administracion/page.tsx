@@ -46,7 +46,7 @@ interface StatCardProps {
 
 function StatCard({ label, value, icon, href, color }: StatCardProps) {
   const content = (
-    <div className="bg-white border border-brand-gray-200 rounded-xl p-5 flex items-center gap-4 hover:shadow-sm transition-shadow">
+    <div className="bg-card border border-brand-gray-200 rounded-xl p-5 flex items-center gap-4 hover:shadow-sm transition-shadow">
       <div className={`w-11 h-11 rounded-lg flex items-center justify-center ${color}`}>
         {icon}
       </div>
@@ -142,10 +142,10 @@ interface SalesFunnelData {
 
 const PLAN_ESTADO_STYLES: Record<string, string> = {
   activo: "bg-success-pale text-success",
-  gracia: "bg-amber-100 text-amber-700",
+  gracia: "bg-aviso-pale text-aviso",
   pendiente: "bg-brand-gray-100 text-brand-gray-600",
-  vencido: "bg-brand-red-subtle text-brand-red",
-  cancelado: "bg-brand-red-subtle text-brand-red",
+  vencido: "bg-brand-red-subtle text-acento",
+  cancelado: "bg-brand-red-subtle text-acento",
   "sin-plan": "bg-brand-gray-100 text-brand-gray-500",
 };
 
@@ -246,7 +246,7 @@ export default function AdminDashboardPage() {
           value: funnel.funnel.leads,
           hint: `${formatCount(funnel.funnel.leads30d)} en 30 días`,
           icon: <Target className="w-4 h-4" />,
-          color: "bg-brand-gray-700",
+          color: "bg-panel-oscuro",
         },
         {
           key: "registros",
@@ -254,7 +254,7 @@ export default function AdminDashboardPage() {
           value: funnel.funnel.registros,
           hint: `${formatCount(funnel.funnel.registros30d)} en 30 días`,
           icon: <UserPlus className="w-4 h-4" />,
-          color: "bg-brand-sky",
+          color: "bg-info-solido",
         },
         {
           key: "cuentas",
@@ -262,7 +262,7 @@ export default function AdminDashboardPage() {
           value: funnel.funnel.cuentas,
           hint: "Cuentas activas",
           icon: <Building2 className="w-4 h-4" />,
-          color: "bg-success",
+          color: "bg-exito-solido",
         },
         {
           key: "suscripciones",
@@ -278,7 +278,7 @@ export default function AdminDashboardPage() {
           value: funnel.funnel.pagos,
           hint: `${formatCurrency(funnel.funnel.ingresosCobrados)} cobrados`,
           icon: <DollarSign className="w-4 h-4" />,
-          color: "bg-amber-600",
+          color: "bg-aviso-solido",
         },
       ]
     : [];
@@ -291,7 +291,7 @@ export default function AdminDashboardPage() {
   return (
     <>
       <title>Admin Dashboard - EXA ATI</title>
-      <Topbar title="Panel de Administración" />
+      <Topbar title="Panel de Administración" hideTitle />
       <main className="ui-page flex-1">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-brand-gray-800">
@@ -307,7 +307,7 @@ export default function AdminDashboardPage() {
             Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="bg-white border border-brand-gray-200 rounded-xl p-5 animate-pulse"
+                className="bg-card border border-brand-gray-200 rounded-xl p-5 animate-pulse"
               >
                 <div className="h-10 w-24 bg-brand-gray-100 rounded mb-2" />
                 <div className="h-3 w-16 bg-brand-gray-100 rounded" />
@@ -320,14 +320,14 @@ export default function AdminDashboardPage() {
                 value={stats?.usuarios ?? 0}
                 icon={<Users className="w-5 h-5 text-white" />}
                 href="/administracion/usuarios"
-                color="bg-brand-sky"
+                color="bg-info-solido"
               />
               <StatCard
                 label="Roles"
                 value="RBAC"
                 icon={<ShieldCheck className="w-5 h-5 text-white" />}
                 href="/administracion/roles"
-                color="bg-brand-sky"
+                color="bg-info-solido"
               />
               {canManagePlanes ? (
                 <StatCard
@@ -344,7 +344,7 @@ export default function AdminDashboardPage() {
                   value="Catálogo"
                   icon={<Wallet className="w-5 h-5 text-white" />}
                   href="/administracion/metodos-pago"
-                  color="bg-amber-600"
+                  color="bg-aviso-solido"
                 />
               ) : null}
               {canManageEmails ? (
@@ -353,7 +353,7 @@ export default function AdminDashboardPage() {
                   value="Plantillas"
                   icon={<FileText className="w-5 h-5 text-white" />}
                   href="/administracion/emails"
-                  color="bg-brand-sky"
+                  color="bg-info-solido"
                 />
               ) : null}
               {user?.rol === "SUPERADMIN" && (
@@ -371,7 +371,7 @@ export default function AdminDashboardPage() {
                   value="Plantillas"
                   icon={<FileText className="w-5 h-5 text-white" />}
                   href="/administracion/ride-diseno"
-                  color="bg-emerald-700"
+                  color="bg-exito-solido"
                 />
               ) : null}
               <StatCard
@@ -379,25 +379,25 @@ export default function AdminDashboardPage() {
                 value={stats?.tenants ?? 0}
                 icon={<Building2 className="w-5 h-5 text-white" />}
                 href={canManageEmpresas ? "/administracion/empresas" : undefined}
-                color="bg-success"
+                color="bg-exito-solido"
               />
               <StatCard
                 label="Emisores"
                 value={stats?.emisores ?? 0}
                 icon={<FileText className="w-5 h-5 text-white" />}
-                color="bg-brand-gray-700"
+                color="bg-panel-oscuro"
               />
               <StatCard
                 label="Comprobantes"
                 value={stats?.comprobantes ?? 0}
                 icon={<Receipt className="w-5 h-5 text-white" />}
-                color="bg-amber-600"
+                color="bg-aviso-solido"
               />
               <StatCard
                 label="Scraping Jobs"
                 value={stats?.scrapingJobs ?? 0}
                 icon={<Settings className="w-5 h-5 text-white" />}
-                color="bg-brand-gray-600"
+                color="bg-panel-oscuro"
               />
             </>
           )}
@@ -408,10 +408,10 @@ export default function AdminDashboardPage() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-sm font-bold text-brand-gray-800 flex items-center gap-2">
-                <Filter className="w-4 h-4 text-brand-red" />
+                <Filter className="w-4 h-4 text-acento" />
                 Embudo de ventas
               </h2>
-              <p className="text-[10px] text-brand-gray-400">
+              <p className="text-[10px] text-brand-gray-500">
                 Leads → registros → empresas → suscripciones → pagos aprobados
               </p>
             </div>
@@ -428,7 +428,7 @@ export default function AdminDashboardPage() {
               {Array.from({ length: 5 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-24 rounded-xl border border-brand-gray-200 bg-white animate-pulse"
+                  className="h-24 rounded-xl border border-brand-gray-200 bg-card animate-pulse"
                 />
               ))}
             </div>
@@ -443,7 +443,7 @@ export default function AdminDashboardPage() {
               {funnelStages.map((stage, idx) => (
                 <div
                   key={stage.key}
-                  className="relative overflow-hidden rounded-xl border border-brand-gray-200 bg-white p-4"
+                  className="relative overflow-hidden rounded-xl border border-brand-gray-200 bg-card p-4"
                 >
                   <div className="flex items-center justify-between">
                     <span
@@ -459,7 +459,7 @@ export default function AdminDashboardPage() {
                     {formatCount(stage.value)}
                   </p>
                   <p className="text-[11px] font-bold text-brand-gray-600">{stage.label}</p>
-                  <p className="mt-0.5 text-[10px] text-brand-gray-400">{stage.hint}</p>
+                  <p className="mt-0.5 text-[10px] text-brand-gray-500">{stage.hint}</p>
                   <div className="absolute inset-x-0 bottom-0 h-1 bg-brand-gray-100">
                     <div
                       className={`h-full ${stage.color}`}
@@ -476,18 +476,18 @@ export default function AdminDashboardPage() {
 
         {/* Ventas por plan + registros */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4 lg:col-span-2">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4 lg:col-span-2">
             <div className="mb-3 flex items-end justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-brand-gray-700">Ventas por plan</h3>
-                <p className="text-[10px] text-brand-gray-400">
+                <p className="text-[10px] text-brand-gray-500">
                   Suscripciones activas, MRR estimado e ingresos cobrados
                 </p>
               </div>
               {canManagePlanes ? (
                 <Link
                   href="/administracion/planes"
-                  className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors whitespace-nowrap"
+                  className="text-[11px] font-bold text-acento hover:text-acento transition-colors whitespace-nowrap"
                 >
                   Gestionar planes →
                 </Link>
@@ -505,7 +505,7 @@ export default function AdminDashboardPage() {
               <div className="overflow-x-auto">
                 <Table className="w-full text-left text-[12px]">
                   <TableHeader>
-                    <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase">
+                    <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-500 uppercase">
                       <TableHead className="py-2 px-2">Plan</TableHead>
                       <TableHead className="py-2 px-2 text-right">Activas</TableHead>
                       <TableHead className="py-2 px-2 text-right">MRR est.</TableHead>
@@ -517,11 +517,11 @@ export default function AdminDashboardPage() {
                       <TableRow key={p.planCodigo}>
                         <TableCell className="py-2 px-2">
                           <div className="font-medium text-brand-gray-800">{p.plan}</div>
-                          <div className="text-[10px] text-brand-gray-400">{p.planCodigo}</div>
+                          <div className="text-[10px] text-brand-gray-500">{p.planCodigo}</div>
                         </TableCell>
                         <TableCell className="py-2 px-2 text-right font-semibold tabular-nums">
                           {p.activas}
-                          <span className="text-[10px] font-normal text-brand-gray-400">
+                          <span className="text-[10px] font-normal text-brand-gray-500">
                             {" "}/ {p.total}
                           </span>
                         </TableCell>
@@ -539,9 +539,9 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
             <h3 className="text-xs font-bold text-brand-gray-700">Registros por mes</h3>
-            <p className="text-[10px] text-brand-gray-400">Últimos 12 meses</p>
+            <p className="text-[10px] text-brand-gray-500">Últimos 12 meses</p>
             {funnelLoading ? (
               <div className="mt-3 h-44 animate-pulse rounded bg-brand-gray-50" />
             ) : (
@@ -552,19 +552,19 @@ export default function AdminDashboardPage() {
                     <p className="text-lg font-extrabold tabular-nums text-brand-gray-800">
                       {formatCount(funnel?.funnel.registros ?? 0)}
                     </p>
-                    <p className="text-[9px] font-bold uppercase text-brand-gray-400">Total</p>
+                    <p className="text-[9px] font-bold uppercase text-brand-gray-500">Total</p>
                   </div>
                   <div className="rounded-lg bg-brand-gray-50 px-2 py-2 text-center">
                     <p className="text-lg font-extrabold tabular-nums text-brand-gray-800">
                       {formatCount(funnel?.funnel.registrosActivos ?? 0)}
                     </p>
-                    <p className="text-[9px] font-bold uppercase text-brand-gray-400">Activos</p>
+                    <p className="text-[9px] font-bold uppercase text-brand-gray-500">Activos</p>
                   </div>
                   <div className="rounded-lg bg-brand-gray-50 px-2 py-2 text-center">
                     <p className="text-lg font-extrabold tabular-nums text-brand-gray-800">
                       {formatCount(funnel?.funnel.registros30d ?? 0)}
                     </p>
-                    <p className="text-[9px] font-bold uppercase text-brand-gray-400">30 días</p>
+                    <p className="text-[9px] font-bold uppercase text-brand-gray-500">30 días</p>
                   </div>
                 </div>
               </div>
@@ -574,15 +574,15 @@ export default function AdminDashboardPage() {
 
         {/* Usuarios registrados + leads */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
             <div className="mb-3 flex items-end justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-brand-gray-700">Usuarios registrados</h3>
-                <p className="text-[10px] text-brand-gray-400">Altas más recientes</p>
+                <p className="text-[10px] text-brand-gray-500">Altas más recientes</p>
               </div>
               <Link
                 href="/administracion/usuarios"
-                className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors whitespace-nowrap"
+                className="text-[11px] font-bold text-acento hover:text-acento transition-colors whitespace-nowrap"
               >
                 Ver todos →
               </Link>
@@ -599,7 +599,7 @@ export default function AdminDashboardPage() {
               <div className="overflow-x-auto max-h-72">
                 <Table className="w-full text-left text-[12px]">
                   <TableHeader>
-                    <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase">
+                    <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-500 uppercase">
                       <TableHead className="py-2 px-2">Usuario</TableHead>
                       <TableHead className="py-2 px-2">Plan</TableHead>
                       <TableHead className="py-2 px-2">Estado</TableHead>
@@ -614,7 +614,7 @@ export default function AdminDashboardPage() {
                             {u.nombre || u.email}
                           </div>
                           {u.nombre ? (
-                            <div className="max-w-[170px] truncate text-[10px] text-brand-gray-400">
+                            <div className="max-w-[170px] truncate text-[10px] text-brand-gray-500">
                               {u.email}
                             </div>
                           ) : null}
@@ -643,17 +643,17 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
             <div className="mb-3 flex items-end justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-brand-gray-700">Leads del homepage</h3>
-                <p className="text-[10px] text-brand-gray-400">
+                <p className="text-[10px] text-brand-gray-500">
                   Solicitudes de contacto recientes
                 </p>
               </div>
               <Link
                 href="/#contacto"
-                className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors whitespace-nowrap"
+                className="text-[11px] font-bold text-acento hover:text-acento transition-colors whitespace-nowrap"
               >
                 Ir al formulario →
               </Link>
@@ -677,11 +677,11 @@ export default function AdminDashboardPage() {
                       <p className="truncate text-sm font-medium text-brand-gray-800">
                         {l.nombre}
                       </p>
-                      <p className="truncate text-[10px] text-brand-gray-400">
+                      <p className="truncate text-[10px] text-brand-gray-500">
                         {l.email} · {l.ciudad} · {l.perfil}
                       </p>
                     </div>
-                    <span className="whitespace-nowrap text-[10px] text-brand-gray-400">
+                    <span className="whitespace-nowrap text-[10px] text-brand-gray-500">
                       {shortDate(l.createdAt)}
                     </span>
                   </li>
@@ -695,10 +695,10 @@ export default function AdminDashboardPage() {
         <section className="space-y-3">
           <div>
             <h2 className="text-sm font-bold text-brand-gray-800 flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-brand-red" />
+              <DollarSign className="w-4 h-4 text-acento" />
               Ingresos de suscripción
             </h2>
-            <p className="text-[10px] text-brand-gray-400">
+            <p className="text-[10px] text-brand-gray-500">
               Histórico de pagos aprobados por plan, usuario y método
             </p>
           </div>
@@ -708,38 +708,38 @@ export default function AdminDashboardPage() {
               Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white border border-brand-gray-200 rounded-xl p-4 animate-pulse h-24"
+                  className="bg-card border border-brand-gray-200 rounded-xl p-4 animate-pulse h-24"
                 />
               ))
             ) : (
               <>
-                <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
-                  <p className="text-[10px] font-bold text-brand-gray-400 uppercase">MRR approx.</p>
+                <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
+                  <p className="text-[10px] font-bold text-brand-gray-500 uppercase">MRR approx.</p>
                   <p className="text-xl font-extrabold text-brand-gray-800 mt-1">
                     {formatCurrency(billing?.mrr ?? 0)}
                   </p>
-                  <p className="text-[10px] text-brand-gray-400 mt-0.5">Cuentas activas / gracia</p>
+                  <p className="text-[10px] text-brand-gray-500 mt-0.5">Cuentas activas / gracia</p>
                 </div>
-                <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
-                  <p className="text-[10px] font-bold text-brand-gray-400 uppercase">
+                <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
+                  <p className="text-[10px] font-bold text-brand-gray-500 uppercase">
                     Ingresos totales
                   </p>
                   <p className="text-xl font-extrabold text-brand-gray-800 mt-1">
                     {formatCurrency(billing?.ingresosTotales ?? 0)}
                   </p>
-                  <p className="text-[10px] text-brand-gray-400 mt-0.5">
+                  <p className="text-[10px] text-brand-gray-500 mt-0.5">
                     {billing?.pagosAprobados ?? 0} pagos aprobados
                   </p>
                 </div>
-                <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
-                  <p className="text-[10px] font-bold text-brand-gray-400 uppercase">Mes actual</p>
+                <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
+                  <p className="text-[10px] font-bold text-brand-gray-500 uppercase">Mes actual</p>
                   <p className="text-xl font-extrabold text-brand-gray-800 mt-1">
                     {formatCurrency(billing?.ingresosMesActual ?? 0)}
                   </p>
                   {deltaMes != null ? (
                     <p
                       className={`text-[10px] mt-0.5 flex items-center gap-0.5 ${
-                        deltaMes >= 0 ? "text-success" : "text-brand-red"
+                        deltaMes >= 0 ? "text-success" : "text-acento"
                       }`}
                     >
                       <TrendingUp className="w-3 h-3" />
@@ -747,17 +747,17 @@ export default function AdminDashboardPage() {
                       {deltaMes.toFixed(0)}% vs mes anterior
                     </p>
                   ) : (
-                    <p className="text-[10px] text-brand-gray-400 mt-0.5">
+                    <p className="text-[10px] text-brand-gray-500 mt-0.5">
                       Ant.: {formatCurrency(billing?.ingresosMesAnterior ?? 0)}
                     </p>
                   )}
                 </div>
-                <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
-                  <p className="text-[10px] font-bold text-brand-gray-400 uppercase">Cola de pagos</p>
+                <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
+                  <p className="text-[10px] font-bold text-brand-gray-500 uppercase">Cola de pagos</p>
                   <p className="text-xl font-extrabold text-brand-gray-800 mt-1">
                     {billing?.pagosPendientes ?? 0}
                   </p>
-                  <p className="text-[10px] text-brand-gray-400 mt-0.5 flex items-center gap-1">
+                  <p className="text-[10px] text-brand-gray-500 mt-0.5 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" />
                     {billing?.pagosFallidos ?? 0} fallidos / cancelados
                   </p>
@@ -780,7 +780,7 @@ export default function AdminDashboardPage() {
           ) : null}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-4 lg:col-span-1">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-4 lg:col-span-1">
               <h3 className="text-xs font-bold text-brand-gray-700 mb-2">Últimos 12 meses</h3>
               {billingLoading ? (
                 <div className="h-48 animate-pulse bg-brand-gray-50 rounded" />
@@ -788,7 +788,7 @@ export default function AdminDashboardPage() {
                 <BillingMonthlyChart data={billing?.ingresosMensuales || []} />
               )}
             </div>
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
               <h3 className="text-xs font-bold text-brand-gray-700 mb-2">Por plan</h3>
               {billingLoading ? (
                 <div className="h-48 animate-pulse bg-brand-gray-50 rounded" />
@@ -809,7 +809,7 @@ export default function AdminDashboardPage() {
                 </ul>
               ) : null}
             </div>
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
               <h3 className="text-xs font-bold text-brand-gray-700 mb-2">Top usuarios / cuentas</h3>
               {billingLoading ? (
                 <div className="h-48 animate-pulse bg-brand-gray-50 rounded" />
@@ -820,7 +820,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-4 overflow-hidden">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-4 overflow-hidden">
               <h3 className="text-xs font-bold text-brand-gray-700 mb-3">
                 Detalle por usuario
               </h3>
@@ -836,7 +836,7 @@ export default function AdminDashboardPage() {
                 <div className="overflow-x-auto max-h-64">
                   <Table className="w-full text-left text-[12px]">
                     <TableHeader>
-                      <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase">
+                      <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-500 uppercase">
                         <TableHead className="py-2 px-2">Usuario</TableHead>
                         <TableHead className="py-2 px-2 text-right">Pagos</TableHead>
                         <TableHead className="py-2 px-2 text-right">Ingresos</TableHead>
@@ -850,7 +850,7 @@ export default function AdminDashboardPage() {
                               {u.nombre || u.email}
                             </div>
                             {u.nombre ? (
-                              <div className="text-[10px] text-brand-gray-400 truncate">
+                              <div className="text-[10px] text-brand-gray-500 truncate">
                                 {u.email}
                               </div>
                             ) : null}
@@ -866,7 +866,7 @@ export default function AdminDashboardPage() {
                 </div>
               )}
             </div>
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-4">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-4">
               <h3 className="text-xs font-bold text-brand-gray-700 mb-3">Por método de cobro</h3>
               {billingLoading ? (
                 <div className="h-32 animate-pulse bg-brand-gray-50 rounded" />
@@ -885,7 +885,7 @@ export default function AdminDashboardPage() {
                     >
                       <div>
                         <span className="font-medium text-brand-gray-800">{m.metodo}</span>
-                        <span className="text-[10px] text-brand-gray-400 ml-2">
+                        <span className="text-[10px] text-brand-gray-500 ml-2">
                           {m.pagos} pago(s)
                         </span>
                       </div>
@@ -900,18 +900,18 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl p-5">
+        <div className="bg-card border border-brand-gray-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-bold text-brand-gray-800 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-brand-gray-400" />
+                <ShieldAlert className="w-4 h-4 text-brand-gray-500" />
                 Actividad Reciente
               </h2>
-              <p className="text-[10px] text-brand-gray-400">Últimos 10 eventos de auditoría</p>
+              <p className="text-[10px] text-brand-gray-500">Últimos 10 eventos de auditoría</p>
             </div>
             <Link
               href="/administracion/auditoria"
-              className="text-[11px] font-bold text-brand-red hover:text-brand-red-bright transition-colors"
+              className="text-[11px] font-bold text-acento hover:text-acento transition-colors"
             >
               Ver todas →
             </Link>
@@ -933,7 +933,7 @@ export default function AdminDashboardPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[12px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase tracking-wider">
+                  <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-500 uppercase tracking-wider">
                     <TableHead className="py-2 px-3 font-semibold">Fecha</TableHead>
                     <TableHead className="py-2 px-3 font-semibold">Usuario</TableHead>
                     <TableHead className="py-2 px-3 font-semibold">Acción</TableHead>
@@ -971,7 +971,7 @@ export default function AdminDashboardPage() {
                         {log.exitoso ? (
                           <CheckCircle className="w-3.5 h-3.5 text-success" />
                         ) : (
-                          <XCircle className="w-3.5 h-3.5 text-red-500" />
+                          <XCircle className="w-3.5 h-3.5 text-acento" />
                         )}
                       </TableCell>
                     </TableRow>

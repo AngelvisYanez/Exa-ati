@@ -37,11 +37,11 @@ const TIPO_LABEL: Record<string, string> = {
 };
 
 const TIPO_COLOR: Record<string, string> = {
-  ACTIVO: "bg-sky-50 text-brand-sky border-sky-200",
-  PASIVO: "bg-amber-50 text-amber-700 border-amber-200",
+  ACTIVO: "bg-info-pale text-info border-brand-sky/25",
+  PASIVO: "bg-aviso-pale text-aviso border-brand-amber/40",
   PATRIMONIO: "bg-purple-50 text-purple-700 border-brand-gray-200",
   INGRESO: "bg-success-pale text-success border-success-light/40",
-  GASTO: "bg-brand-red-subtle text-brand-red border-brand-red-pale",
+  GASTO: "bg-brand-red-subtle text-acento border-brand-red-pale",
   COSTO: "bg-orange-50 text-orange-700 border-orange-200",
 };
 
@@ -83,7 +83,7 @@ function CuentaRow({ cuenta, depth = 0 }: { cuenta: Cuenta; depth?: number }) {
         <TableCell className="py-2.5">
           <div className="flex items-center gap-1" style={{ paddingLeft: `${depth * 20}px` }}>
             {hasChildren ? (
-              <button onClick={() => setOpen(!open)} className="cursor-pointer text-brand-gray-400 hover:text-brand-gray-600">
+              <button onClick={() => setOpen(!open)} className="cursor-pointer text-brand-gray-500 hover:text-brand-gray-600">
                 {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
               </button>
             ) : (
@@ -109,13 +109,13 @@ function CuentaRow({ cuenta, depth = 0 }: { cuenta: Cuenta; depth?: number }) {
         <TableCell className="py-2.5 text-right whitespace-nowrap">
           <Link
             href={`/contabilidad/plan-cuentas/${cuenta.id}`}
-            className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
+            className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
           >
             <Edit className="w-3 h-3" /> Editar
           </Link>
           <button
             onClick={handleDelete}
-            className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
           >
             <Trash2 className="w-3 h-3" /> Eliminar
           </button>
@@ -191,7 +191,7 @@ export default function PlanCuentasPage() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : tree.length === 0 ? (
@@ -218,7 +218,7 @@ export default function PlanCuentasPage() {
                       <>
                         <Link
                           href={`/contabilidad/plan-cuentas/${cuenta.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
@@ -234,7 +234,7 @@ export default function PlanCuentasPage() {
                               toast.error("Error al eliminar la cuenta");
                             }
                           }}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
@@ -248,7 +248,7 @@ export default function PlanCuentasPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Código</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Nombre</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Nivel</TableHead>

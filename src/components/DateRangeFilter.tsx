@@ -235,7 +235,7 @@ export default function DateRangeFilter({
         <div className="flex items-center gap-2 shrink-0 min-w-0">
           {!isCompact && (
             <span className="text-[11px] font-bold text-brand-gray-500 uppercase tracking-wider flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-brand-red" />
+              <Filter className="w-3.5 h-3.5 text-acento" />
               {filterLabel}:
             </span>
           )}
@@ -243,11 +243,11 @@ export default function DateRangeFilter({
           {/* Active Period Badge */}
           <div className="flex items-center gap-1.5 bg-brand-gray-100/80 border border-brand-gray-200/80 rounded-lg px-2.5 py-0.5 min-w-0">
             <Calendar className="w-3 h-3 text-brand-gray-600 shrink-0" />
-            <span className="text-[11.5px] font-bold text-brand-gray-800 capitalize truncate">
+            <span className="text-[11.5px] font-bold text-brand-gray-800 inline-block first-letter:uppercase truncate">
               {formattedLabel}
             </span>
             {daysCount !== null && !isCompact && (
-              <span className="text-[10px] font-semibold text-brand-gray-500 bg-white border border-brand-gray-200 px-1.5 rounded">
+              <span className="text-[10px] font-semibold text-brand-gray-500 bg-card border border-brand-gray-200 px-1.5 rounded">
                 {daysCount} {daysCount === 1 ? "día" : "días"}
               </span>
             )}
@@ -265,7 +265,7 @@ export default function DateRangeFilter({
             className={`text-[11px] font-semibold px-2.5 py-1.5 min-h-8 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 ${
               showMonthPicker
                 ? "bg-brand-red text-white border-brand-red shadow-sm"
-                : "bg-white text-brand-gray-700 border-brand-gray-200 hover:border-brand-gray-400 hover:bg-brand-gray-50"
+                : "bg-card text-brand-gray-700 border-brand-gray-200 hover:border-brand-gray-400 hover:bg-brand-gray-50"
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
@@ -282,8 +282,8 @@ export default function DateRangeFilter({
               }}
               className={`text-[11px] font-semibold px-2.5 py-1.5 min-h-8 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeKey === "custom" || showCustomPicker
-                  ? "bg-brand-gray-900 text-white border-brand-gray-900 shadow-sm"
-                  : "bg-white text-brand-gray-700 border-brand-gray-200 hover:border-brand-gray-400 hover:bg-brand-gray-50"
+                  ? "bg-brand-gray-900 text-background border-brand-gray-900 shadow-sm"
+                  : "bg-card text-brand-gray-700 border-brand-gray-200 hover:border-brand-gray-400 hover:bg-brand-gray-50"
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -300,7 +300,7 @@ export default function DateRangeFilter({
                 setShowMonthPicker(false);
               }}
               title="Limpiar período (Ver todos)"
-              className="text-[11px] font-semibold text-brand-gray-400 hover:text-brand-red transition-colors p-1.5 min-h-8 min-w-8 hover:bg-brand-red-subtle rounded-lg cursor-pointer flex items-center justify-center gap-1"
+              className="text-[11px] font-semibold text-brand-gray-500 hover:text-acento transition-colors p-1.5 min-h-8 min-w-8 hover:bg-brand-red-subtle rounded-lg cursor-pointer flex items-center justify-center gap-1"
             >
               <X className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Limpiar</span>
@@ -329,7 +329,7 @@ export default function DateRangeFilter({
               className={`text-[11px] font-semibold px-3 py-1.5 min-h-8 rounded-full border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 isSelected
                   ? "bg-brand-red text-white border-brand-red shadow-xs font-bold"
-                  : "bg-white text-brand-gray-600 border-brand-gray-200 hover:border-brand-gray-400 hover:text-brand-gray-900 hover:bg-brand-gray-50"
+                  : "bg-card text-brand-gray-600 border-brand-gray-200 hover:border-brand-gray-400 hover:text-brand-gray-900 hover:bg-brand-gray-50"
               }`}
             >
               {p.label}
@@ -340,7 +340,7 @@ export default function DateRangeFilter({
 
       {/* Month & Year Direct Selector Grid */}
       {showMonthPicker && (
-        <div className="mt-1 bg-white border border-brand-gray-200 rounded-xl p-3.5 shadow-lg flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="mt-1 bg-card border border-brand-gray-200 rounded-xl p-3.5 shadow-lg flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex items-center justify-between border-b border-brand-gray-100 pb-2">
             <span className="text-[11px] font-bold text-brand-gray-600 uppercase tracking-wider">
               Seleccionar mes del año
@@ -375,7 +375,7 @@ export default function DateRangeFilter({
                   className={`text-[12px] font-semibold py-2 px-1 rounded-lg border text-center transition-all cursor-pointer ${
                     isSelected
                       ? "bg-brand-red text-white border-brand-red font-bold shadow-xs"
-                      : "bg-brand-gray-50/70 border-brand-gray-200 text-brand-gray-800 hover:border-brand-red hover:bg-brand-red-subtle/50 hover:text-brand-red"
+                      : "bg-brand-gray-50/70 border-brand-gray-200 text-brand-gray-800 hover:border-brand-red hover:bg-brand-red-subtle/50 hover:text-acento"
                   }`}
                 >
                   <div className="font-bold">{monthName}</div>
@@ -389,34 +389,34 @@ export default function DateRangeFilter({
 
       {/* Custom Date Range Panel */}
       {showCustom && showCustomPicker && (
-        <div className="mt-1 bg-white border border-brand-gray-200 rounded-xl p-3.5 shadow-lg flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="mt-1 bg-card border border-brand-gray-200 rounded-xl p-3.5 shadow-lg flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex items-center justify-between border-b border-brand-gray-100 pb-2">
             <span className="text-[11px] font-bold text-brand-gray-600 uppercase tracking-wider">
               Rango de Fechas Personalizado
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-brand-gray-400 font-semibold">Atajos:</span>
+              <span className="text-[10px] text-brand-gray-500 font-semibold">Atajos:</span>
               <button
                 onClick={() => applyShortcut("today")}
-                className="text-[10px] font-semibold text-brand-gray-600 hover:text-brand-red bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
+                className="text-[10px] font-semibold text-brand-gray-600 hover:text-acento bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
               >
                 Hoy
               </button>
               <button
                 onClick={() => applyShortcut("yesterday")}
-                className="text-[10px] font-semibold text-brand-gray-600 hover:text-brand-red bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
+                className="text-[10px] font-semibold text-brand-gray-600 hover:text-acento bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
               >
                 Ayer
               </button>
               <button
                 onClick={() => applyShortcut("7d")}
-                className="text-[10px] font-semibold text-brand-gray-600 hover:text-brand-red bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
+                className="text-[10px] font-semibold text-brand-gray-600 hover:text-acento bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
               >
                 7d
               </button>
               <button
                 onClick={() => applyShortcut("30d")}
-                className="text-[10px] font-semibold text-brand-gray-600 hover:text-brand-red bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
+                className="text-[10px] font-semibold text-brand-gray-600 hover:text-acento bg-brand-gray-100 hover:bg-brand-red-subtle px-1.5 py-0.5 rounded transition-colors"
               >
                 30d
               </button>
@@ -432,7 +432,7 @@ export default function DateRangeFilter({
                 type="date"
                 value={value.from}
                 onChange={(e) => handleCustom("from", e.target.value)}
-                className="w-full text-[12px] font-semibold text-brand-gray-900 bg-white border border-brand-gray-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all cursor-pointer"
+                className="w-full text-[12px] font-semibold text-brand-gray-900 bg-card border border-brand-gray-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all cursor-pointer"
               />
             </div>
             <span className="text-brand-gray-300 font-bold hidden sm:inline">—</span>
@@ -444,7 +444,7 @@ export default function DateRangeFilter({
                 type="date"
                 value={value.to}
                 onChange={(e) => handleCustom("to", e.target.value)}
-                className="w-full text-[12px] font-semibold text-brand-gray-900 bg-white border border-brand-gray-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all cursor-pointer"
+                className="w-full text-[12px] font-semibold text-brand-gray-900 bg-card border border-brand-gray-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all cursor-pointer"
               />
             </div>
           </div>

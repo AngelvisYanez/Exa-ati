@@ -152,7 +152,7 @@ function Formulario({ inicial, borradorRef, idRef, onGuardar, onConsumidorFinal 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={inputId} className="text-sm font-semibold text-pos-ink">
           {label}
-          {opcional ? <span className="font-normal text-pos-muted"> (opcional)</span> : <span aria-hidden className="text-pos-brand"> *</span>}
+          {opcional ? <span className="font-normal text-pos-muted"> (opcional)</span> : <span aria-hidden className="text-acento"> *</span>}
         </label>
         <div className="relative">
           <input
@@ -163,9 +163,9 @@ function Formulario({ inicial, borradorRef, idRef, onGuardar, onConsumidorFinal 
             aria-invalid={estado === "error"}
             aria-required={!opcional}
             aria-describedby={msgId}
-            className={`h-12 w-full rounded-xl border bg-white px-3.5 text-base text-pos-ink outline-none transition-colors focus-visible:ring-3 ${
+            className={`h-12 w-full rounded-xl border bg-card px-3.5 text-base text-pos-ink outline-none transition-colors focus-visible:ring-3 ${
               estado === "error"
-                ? "border-red-500 focus-visible:ring-red-500/15"
+                ? "border-brand-red-pale focus-visible:ring-red-500/15"
                 : estado === "ok"
                   ? "border-pos-ok pr-10 focus-visible:ring-pos-ok/15"
                   : "border-pos-line-strong focus-visible:border-pos-brand focus-visible:ring-pos-brand/15"
@@ -174,7 +174,7 @@ function Formulario({ inicial, borradorRef, idRef, onGuardar, onConsumidorFinal 
           />
           {estado === "ok" && <Check aria-hidden className="absolute right-3 top-1/2 size-5 -translate-y-1/2 text-pos-ok" />}
         </div>
-        <p id={msgId} className={`min-h-4 text-xs ${estado === "error" ? "text-red-600" : "text-pos-muted"}`}>
+        <p id={msgId} className={`min-h-4 text-xs ${estado === "error" ? "text-acento" : "text-pos-muted"}`}>
           {estado === "error" ? err : nota}
         </p>
       </div>
@@ -221,7 +221,7 @@ function Formulario({ inicial, borradorRef, idRef, onGuardar, onConsumidorFinal 
         <button
           type="button"
           onClick={onConsumidorFinal}
-          className="h-12 rounded-xl border border-pos-line-strong bg-white px-4 text-sm font-semibold text-pos-ink hover:bg-pos-panel"
+          className="h-12 rounded-xl border border-pos-line-strong bg-card px-4 text-sm font-semibold text-pos-ink hover:bg-pos-panel"
         >
           Usar consumidor final
         </button>

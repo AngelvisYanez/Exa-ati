@@ -113,7 +113,7 @@ export default function BalancePage() {
         {balance && (
           <div className="grid grid-cols-3 gap-4">
             <Card className="p-3 flex items-center gap-3">
-              <Scale className="w-5 h-5 text-brand-sky" />
+              <Scale className="w-5 h-5 text-info" />
               <div>
                 <p className="text-[10px] text-brand-gray-500 uppercase font-bold">Total Debe</p>
                 <p className="text-lg font-bold font-mono">${balance.totales.debe.toFixed(2)}</p>
@@ -127,7 +127,7 @@ export default function BalancePage() {
               </div>
             </Card>
             <Card className="p-3 flex items-center gap-3">
-              <Badge className={balance.cuadra ? "bg-success-pale text-success" : "bg-red-100 text-brand-red"}>
+              <Badge className={balance.cuadra ? "bg-success-pale text-success" : "bg-error-pale text-acento"}>
                 {balance.cuadra ? "Cuadrado" : "Descuadrado"}
               </Badge>
               <p className="text-xs text-brand-gray-500">{balance.cuentas.length} cuentas con movimiento</p>

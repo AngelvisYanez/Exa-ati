@@ -60,7 +60,7 @@ function EmailsListContent() {
       <main className="ui-page flex-1 max-w-4xl mx-auto">
         <div className="mb-6">
           <h1 className="text-xl font-bold tracking-tight text-brand-gray-800 flex items-center gap-2">
-            <Mail className="size-5 text-brand-red" />
+            <Mail className="size-5 text-acento" />
             Plantillas de email
           </h1>
           <p className="text-xs text-brand-gray-500 mt-1">
@@ -78,7 +78,7 @@ function EmailsListContent() {
         />
 
         {loading ? (
-          <div className="flex justify-center py-16 text-brand-gray-400">
+          <div className="flex justify-center py-16 text-brand-gray-500">
             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
         ) : visible.length === 0 ? (
@@ -108,11 +108,11 @@ function EmailsListContent() {
             ))}
           </RecordGrid>
         ) : (
-          <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+          <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Nombre</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Código</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Asunto</TableHead>

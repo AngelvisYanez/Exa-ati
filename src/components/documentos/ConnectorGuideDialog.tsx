@@ -88,7 +88,7 @@ export default function ConnectorGuideDialog({ forceOpen = false, onForceHandled
               key={step.title}
               className="flex gap-3 rounded-xl border border-border bg-secondary/60 p-3"
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-red-subtle text-brand-red">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-red-subtle text-acento">
                 <Icon className="size-4" strokeWidth={2} aria-hidden />
               </span>
               <div className="min-w-0">

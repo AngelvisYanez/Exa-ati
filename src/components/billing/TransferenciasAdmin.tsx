@@ -60,7 +60,7 @@ export default function TransferenciasAdmin() {
       {cargando ? <p role="status" className="text-sm">Cargando transferencias…</p>
         : !filas.length && <p className="text-sm text-brand-gray-600">Sin transferencias pendientes.</p>}
       {filas.map((fila) => (
-        <form key={fila.id} onSubmit={(event) => void revisar(event, fila)} className="space-y-3 rounded-lg border bg-white p-4">
+        <form key={fila.id} onSubmit={(event) => void revisar(event, fila)} className="space-y-3 rounded-lg border bg-card p-4">
           <p className="text-sm font-bold">{fila.nombre} · {fila.adicional ? "RUC adicional" : fila.periodo} · {precioUsd(fila.importe)}</p>
           <p className="break-words text-sm">{fila.referencia} · {new Date(fila.fecha).toLocaleString("es-EC", { timeZone: "America/Guayaquil" })}</p>
           <label className="block text-sm font-semibold">

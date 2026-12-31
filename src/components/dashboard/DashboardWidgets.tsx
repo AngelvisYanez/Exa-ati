@@ -11,6 +11,8 @@ export type DashboardWidget = {
   content: ReactNode;
   visible?: boolean;
   wide?: boolean;
+  /** Al lado de otro widget de una columna ocupa un tercio en lugar de la mitad. */
+  narrow?: boolean;
 };
 
 type WidgetSetting = { id: string; visible: boolean; wide: boolean };
@@ -57,6 +59,19 @@ export default function DashboardWidgets({ widgets, preferenceKey, editing, onCl
   const catalog = new Map(widgets.map((widget) => [widget.id, widget]));
   const visible = layout.filter((item) => item.visible);
 
+  // Dos widgets de una columna seguidos comparten fila.
+  const spans: string[] = [];
+  for (let i = 0; i < visible.length; i++) {
+    const next = visible[i + 1];
+    if (visible[i].wide) spans.push("xl:col-span-6");
+    else if (!next || next.wide) spans.push("xl:col-span-3");
+    else {
+      const [a, b] = [visible[i], next].map(({ id }) => Boolean(catalog.get(id)?.narrow));
+      spans.push(...(a === b ? ["xl:col-span-3", "xl:col-span-3"] : a ? ["xl:col-span-2", "xl:col-span-4"] : ["xl:col-span-4", "xl:col-span-2"]));
+      i++;
+    }
+  }
+
   function save(draft: WidgetSetting[]) {
     const next = [...draft, ...saved.filter(({ id }) => !catalog.has(id))];
     setSaved(next);
@@ -67,15 +82,15 @@ export default function DashboardWidgets({ widgets, preferenceKey, editing, onCl
   return (
     <>
       {visible.length ? (
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2" aria-label="Widgets del dashboard">
-          {visible.map(({ id, wide }) => (
-            <div key={id} data-widget={id} className={wide ? "min-w-0 xl:col-span-2" : "min-w-0"}>
+        <div className="grid min-w-0 gap-4 xl:grid-cols-6" aria-label="Widgets del dashboard">
+          {visible.map(({ id }, index) => (
+            <div key={id} data-widget={id} className={`min-w-0 ${spans[index]}`}>
               {catalog.get(id)?.content}
             </div>
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-brand-gray-300 bg-white p-5 text-sm text-brand-gray-700">
+        <p className="rounded-xl border border-dashed border-brand-gray-300 bg-card p-5 text-sm text-brand-gray-700">
           Elige qué mostrar desde «Personalizar widgets».
         </p>
       )}
@@ -136,7 +151,7 @@ function WidgetEditor({ layout, catalog, onClose, onSave }: {
               <div className="ml-auto flex items-center gap-1">
                 <select aria-label={`Ancho de ${title}`} value={wide ? "wide" : "half"}
                   onChange={(event) => change(id, { wide: event.target.value === "wide" })}
-                  className="h-9 rounded-md border border-brand-gray-200 bg-white px-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red">
+                  className="h-9 rounded-md border border-brand-gray-200 bg-card px-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red">
                   <option value="half">Una columna</option>
                   <option value="wide">Ancho completo</option>
                 </select>
@@ -149,7 +164,7 @@ function WidgetEditor({ layout, catalog, onClose, onSave }: {
           );
         })}
       </ol>
-      <footer className="sticky -bottom-4 mt-4 flex flex-wrap justify-between gap-2 border-t border-brand-gray-200 bg-white py-3 sm:-bottom-6">
+      <footer className="sticky -bottom-4 mt-4 flex flex-wrap justify-between gap-2 border-t border-brand-gray-200 bg-card py-3 sm:-bottom-6">
         <Button type="button" variant="ghost" className="min-h-10" onClick={() => {
           setDraft(mergeLayout([...catalog.values()], []));
           setAnnouncement("Se restauró la distribución recomendada.");

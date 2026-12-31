@@ -117,7 +117,7 @@ function EditarMetodoContent() {
               <Label className="text-[10px] font-bold text-brand-gray-500 uppercase">Código</Label>
               <Input value={codigo} disabled className="font-mono bg-brand-gray-50" />
               {esSistema ? (
-                <p className="text-[11px] text-brand-gray-400">Método de sistema</p>
+                <p className="text-[11px] text-brand-gray-500">Método de sistema</p>
               ) : null}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -143,7 +143,7 @@ function EditarMetodoContent() {
                 type="checkbox"
                 checked={usoOperativo}
                 onChange={(e) => setUsoOperativo(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento"
               />
               <span className="text-xs font-medium text-brand-gray-700">Uso operativo (CxC/CxP)</span>
             </label>
@@ -152,7 +152,7 @@ function EditarMetodoContent() {
                 type="checkbox"
                 checked={usoSuscripcion}
                 onChange={(e) => setUsoSuscripcion(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento"
               />
               <span className="text-xs font-medium text-brand-gray-700">Uso suscripción</span>
             </label>
@@ -161,7 +161,7 @@ function EditarMetodoContent() {
                 type="checkbox"
                 checked={activo}
                 onChange={(e) => setActivo(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento"
               />
               <span className="text-xs font-medium text-brand-gray-700">Activo</span>
             </label>

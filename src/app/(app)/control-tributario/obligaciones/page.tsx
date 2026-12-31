@@ -26,10 +26,10 @@ interface Obligacion {
 }
 
 const estadoColors: Record<string, string> = {
-  PENDIENTE: "bg-yellow-100 text-yellow-800",
-  EN_PROCESO: "bg-sky-100 text-brand-sky",
-  CUMPLIDO: "bg-green-100 text-green-800",
-  TARDIO: "bg-red-100 text-brand-red",
+  PENDIENTE: "bg-aviso-pale text-aviso",
+  EN_PROCESO: "bg-info-pale text-info",
+  CUMPLIDO: "bg-success-pale text-exito",
+  TARDIO: "bg-error-pale text-acento",
 };
 
 const tipoLabels: Record<string, string> = {
@@ -43,7 +43,7 @@ const tipoLabels: Record<string, string> = {
 
 function ObligacionTable({ rows }: { rows: Obligacion[] }) {
   return (
-    <div className="overflow-x-auto bg-white border border-brand-gray-200 rounded-xl">
+    <div className="overflow-x-auto bg-card border border-brand-gray-200 rounded-xl">
       <Table className="w-full text-sm">
         <TableHeader>
           <TableRow className="border-b text-left text-brand-gray-500 text-xs uppercase tracking-wider">
@@ -57,14 +57,14 @@ function ObligacionTable({ rows }: { rows: Obligacion[] }) {
         </TableHeader>
         <TableBody>
           {rows.map((o) => (
-            <TableRow key={o.id} className="border-b hover:bg-gray-50">
+            <TableRow key={o.id} className="border-b hover:bg-muted">
               <TableCell className="py-2 px-3 font-mono text-xs">{o.ruc}</TableCell>
               <TableCell className="py-2 px-3">{tipoLabels[o.tipo] || o.tipo}</TableCell>
               <TableCell className="py-2 px-3">{o.periodo}</TableCell>
               <TableCell className="py-2 px-3">
                 <div className="flex items-center gap-1">
                   <Badge className={`text-[10px] ${estadoColors[o.estado] || ""}`}>{o.estado}</Badge>
-                  {o.vencida && <Badge className="text-[10px] bg-red-100 text-brand-red">Vencida</Badge>}
+                  {o.vencida && <Badge className="text-[10px] bg-error-pale text-acento">Vencida</Badge>}
                 </div>
               </TableCell>
               <TableCell className="py-2 px-3 text-xs text-brand-gray-500">{o.descripcion || "—"}</TableCell>
@@ -113,7 +113,7 @@ export default function ObligacionesPage() {
       <title>Obligaciones - Control Tributario</title>
       <Topbar title="Obligaciones" backLink={{ href: "/control-tributario", label: "Control Tributario" }} />
       <main className="ui-page flex-1">
-        <h1 className="text-xl font-bold text-brand-gray-800">Sem\u00e1foro de Obligaciones</h1>
+        <h1 className="text-xl font-bold text-brand-gray-800">Semáforo de Obligaciones</h1>
 
         <ListToolbar
           search={search}
@@ -124,7 +124,7 @@ export default function ObligacionesPage() {
         />
 
         {loading ? (
-          <p className="text-sm text-brand-gray-400">Cargando...</p>
+          <p className="text-sm text-brand-gray-500">Cargando...</p>
         ) : (
           <>
             {pendientes.length > 0 && (
@@ -133,13 +133,13 @@ export default function ObligacionesPage() {
                 {view === "cuadricula" ? (
                   <div className="space-y-2">
                     {pendientes.map((o) => (
-                      <Card key={o.id} className={`border-l-4 ${o.vencida ? "border-l-red-500" : "border-l-yellow-400"}`}>
+                      <Card key={o.id} className={`border-l-4 ${o.vencida ? "border-l-brand-red" : "border-l-brand-amber"}`}>
                         <CardContent className="p-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-mono">{o.ruc}</span>
                               <Badge className={`text-[10px] ${estadoColors[o.estado] || ""}`}>{o.estado}</Badge>
-                              {o.vencida && <Badge className="text-[10px] bg-red-100 text-brand-red">Vencida</Badge>}
+                              {o.vencida && <Badge className="text-[10px] bg-error-pale text-acento">Vencida</Badge>}
                             </div>
                             <p className="text-sm font-medium mt-0.5">{tipoLabels[o.tipo] || o.tipo} - Periodo {o.periodo}</p>
                             {o.descripcion && <p className="text-xs text-brand-gray-500">{o.descripcion}</p>}
@@ -165,12 +165,12 @@ export default function ObligacionesPage() {
                 {view === "cuadricula" ? (
                   <div className="space-y-2">
                     {cumplidas.map((o) => (
-                      <Card key={o.id} className="border-l-4 border-l-green-400 opacity-70">
+                      <Card key={o.id} className="border-l-4 border-l-success-light opacity-70">
                         <CardContent className="p-3 flex justify-between items-center">
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-mono">{o.ruc}</span>
-                              <Badge className="text-[10px] bg-green-100 text-green-800">CUMPLIDO</Badge>
+                              <Badge className="text-[10px] bg-success-pale text-exito">CUMPLIDO</Badge>
                             </div>
                             <p className="text-sm font-medium mt-0.5">{tipoLabels[o.tipo] || o.tipo} - Periodo {o.periodo}</p>
                           </div>
@@ -195,7 +195,7 @@ export default function ObligacionesPage() {
               </Card>
             )}
             {items.length > 0 && pendientes.length === 0 && cumplidas.length === 0 && (
-              <p className="text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</p>
+              <p className="text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</p>
             )}
           </>
         )}

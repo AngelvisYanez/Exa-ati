@@ -20,7 +20,7 @@ export default function SeccionCard({ n, titulo, ayuda, completa, accion, childr
         <div className="flex gap-2.5">
           <span className={cn(
             "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white",
-            completa ? "bg-success" : "bg-brand-red",
+            completa ? "bg-exito-solido" : "bg-brand-red",
           )}>
             {completa ? <Check className="size-3" aria-hidden /> : n}
           </span>

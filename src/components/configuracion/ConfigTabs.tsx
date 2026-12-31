@@ -37,7 +37,7 @@ export function ConfigTabsNav({ tabs, activeTab }: ConfigTabsNavProps) {
 
   return (
     <nav
-      className="space-y-3 rounded-xl border border-brand-gray-200 bg-white p-2.5 shadow-2xs xl:sticky xl:top-20 xl:self-start"
+      className="space-y-3 rounded-xl border border-brand-gray-200 bg-card p-2.5 shadow-2xs xl:sticky xl:top-20 xl:self-start"
       aria-label="Secciones de configuración"
     >
       {groups.filter(({ sections }) => sections.length > 0).map(({ label, sections }) => (
@@ -55,7 +55,7 @@ export function ConfigTabsNav({ tabs, activeTab }: ConfigTabsNavProps) {
                     className={cn(
                       "flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium leading-snug transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red xl:text-sm",
                       current
-                        ? "border-brand-red/20 bg-brand-red-subtle font-semibold text-brand-red"
+                        ? "border-brand-red/20 bg-brand-red-subtle font-semibold text-acento"
                         : "border-transparent text-brand-gray-700 hover:bg-brand-gray-50 hover:text-brand-gray-900",
                     )}
                   >

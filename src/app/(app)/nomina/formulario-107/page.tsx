@@ -93,7 +93,7 @@ export default function Formulario107Page() {
           variant="outline"
           onClick={() => handleDescargar107(emp.cedula, "pdf")}
           disabled={generando === keyPdf}
-          className="text-brand-red border-brand-red/30 hover:bg-brand-red/10"
+          className="text-acento border-brand-red/30 hover:bg-brand-red/10"
         >
           <FileText className="w-4 h-4 mr-1" />
           {generando === keyPdf ? "PDF..." : "Descargar PDF (F107)"}
@@ -142,9 +142,9 @@ export default function Formulario107Page() {
           />
         </ListToolbar>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden shadow-sm">
           {loading ? (
-            <div className="p-8 text-center text-sm text-brand-gray-400">Cargando personal para Formulario 107...</div>
+            <div className="p-8 text-center text-sm text-brand-gray-500">Cargando personal para Formulario 107...</div>
           ) : empleados.length === 0 ? (
             <Card>
               <CardContent className="p-0">
@@ -156,7 +156,7 @@ export default function Formulario107Page() {
               </CardContent>
             </Card>
           ) : visibles.length === 0 ? (
-            <div className="p-8 text-center text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</div>
+            <div className="p-8 text-center text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</div>
           ) : view === "lista" ? (
             <Table className="w-full text-sm">
               <TableHeader>

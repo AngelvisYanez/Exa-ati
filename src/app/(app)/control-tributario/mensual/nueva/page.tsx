@@ -97,7 +97,7 @@ export default function NuevaMensualPage() {
       if (!res.ok) throw new Error("Error al guardar");
       const json = await res.json();
       setResultado(json.data || json);
-      toast.success("Declaraci\u00f3n calculada y guardada");
+      toast.success("Declaración calculada y guardada");
     } catch (e: any) {
       toast.error(e.message || "Error al calcular");
     } finally {
@@ -122,8 +122,8 @@ export default function NuevaMensualPage() {
 
   return (
     <>
-      <title>Nueva Declaraci\u00f3n Mensual - Control Tributario</title>
-      <Topbar title="Nueva Declaraci\u00f3n Mensual" backLink={{ href: "/control-tributario/mensual", label: "Declaraciones" }} />
+      <title>Nueva Declaración Mensual - Control Tributario</title>
+      <Topbar title="Nueva Declaración Mensual" backLink={{ href: "/control-tributario/mensual", label: "Declaraciones" }} />
       <main className="ui-page flex-1">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex gap-3">
@@ -213,7 +213,7 @@ export default function NuevaMensualPage() {
           {resultado && (
             <Card className="bg-brand-red text-white">
               <CardContent className="p-4">
-                <h3 className="text-sm font-semibold mb-2">Resultado del C\u00e1lculo</h3>
+                <h3 className="text-sm font-semibold mb-2">Resultado del Cálculo</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                   <div>
                     <p className="text-white/60 text-xs">Total Ventas</p>
@@ -232,11 +232,11 @@ export default function NuevaMensualPage() {
                     <p className="font-bold">${(resultado.ivaAPagar ?? resultado.iva_a_pagar ?? 0).toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-white/60 text-xs">Cr\u00e9dito Tributario</p>
+                    <p className="text-white/60 text-xs">Crédito Tributario</p>
                     <p className="font-bold">${(resultado.creditoTributario ?? resultado.credito_tributario ?? 0).toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-white/60 text-xs">Cr\u00e9dito Pendiente</p>
+                    <p className="text-white/60 text-xs">Crédito Pendiente</p>
                     <p className="font-bold">${(resultado.creditoPendiente ?? resultado.credito_pendiente ?? 0).toFixed(2)}</p>
                   </div>
                 </div>
@@ -249,7 +249,7 @@ export default function NuevaMensualPage() {
               <Calculator className="w-4 h-4 mr-1" /> {calculando ? "Calculando..." : "Calcular"}
             </Button>
             <Button type="submit" disabled={submitting}>
-              <Save className="w-4 h-4 mr-1" /> Guardar Declaraci\u00f3n
+              <Save className="w-4 h-4 mr-1" /> Guardar Declaración
             </Button>
           </div>
         </form>

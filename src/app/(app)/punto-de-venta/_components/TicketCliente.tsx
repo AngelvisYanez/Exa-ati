@@ -32,7 +32,7 @@ export default function TicketCliente({ cliente, onConsumidorFinal, onConDatos }
             aria-checked={o.activo}
             onClick={o.onClick}
             className={`rounded-[9px] text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-pos-brand/25 ${
-              o.activo ? "bg-white text-pos-ink shadow-sm" : "text-pos-muted hover:text-pos-ink"
+              o.activo ? "bg-card text-pos-ink shadow-sm" : "text-pos-muted hover:text-pos-ink"
             }`}
           >
             {o.label}
@@ -42,7 +42,7 @@ export default function TicketCliente({ cliente, onConsumidorFinal, onConDatos }
 
       <div
         className={`flex h-[62px] items-center gap-3 rounded-xl border px-3 ${
-          incompleto ? "border-red-200 bg-red-50" : "border-pos-line bg-white"
+          incompleto ? "border-brand-red-pale bg-error-pale" : "border-pos-line bg-card"
         }`}
       >
         {conDatos && cliente ? (
@@ -53,7 +53,7 @@ export default function TicketCliente({ cliente, onConsumidorFinal, onConDatos }
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold uppercase text-pos-ink">{cliente.razonSocial || "Sin nombre"}</p>
               {incompleto ? (
-                <p className="truncate text-xs font-medium text-red-700">
+                <p className="truncate text-xs font-medium text-acento">
                   Falta: {faltan.map((f) => ETIQUETA_CAMPO[f]).join(", ")}
                 </p>
               ) : (
@@ -66,7 +66,7 @@ export default function TicketCliente({ cliente, onConsumidorFinal, onConDatos }
               className={`h-10 shrink-0 rounded-[10px] px-3.5 text-sm font-semibold transition-colors ${
                 incompleto
                   ? "bg-pos-brand text-white hover:bg-pos-brand-hover"
-                  : "border border-pos-line-strong bg-white text-pos-ink hover:bg-pos-panel"
+                  : "border border-pos-line-strong bg-card text-pos-ink hover:bg-pos-panel"
               }`}
             >
               {incompleto ? "Completar" : "Editar"}

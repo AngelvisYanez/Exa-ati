@@ -39,7 +39,7 @@ export default function TicketCobro({
           </div>
         ))}
         {totales.totalDescuento > 0 && (
-          <div className="flex justify-between text-pos-brand">
+          <div className="flex justify-between text-acento">
             <dt>Descuentos aplicados</dt>
             <dd>−{formatoUSD(totales.totalDescuento)}</dd>
           </div>
@@ -89,7 +89,7 @@ export default function TicketCobro({
               className={`flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-pos-brand/25 ${
                 activo
                   ? "border-pos-brand bg-pos-brand text-white"
-                  : "border-pos-line-strong bg-white text-pos-ink hover:bg-pos-bg"
+                  : "border-pos-line-strong bg-card text-pos-ink hover:bg-pos-bg"
               }`}
             >
               <Icon aria-hidden className="size-4" />
@@ -118,7 +118,7 @@ export default function TicketCobro({
           type="button"
           onClick={onCancelar}
           disabled={articulos === 0}
-          className="flex items-center gap-1.5 rounded font-semibold text-pos-brand hover:underline disabled:pointer-events-none disabled:opacity-40"
+          className="flex items-center gap-1.5 rounded font-semibold text-acento hover:underline disabled:pointer-events-none disabled:opacity-40"
         >
           Cancelar venta <Kbd>Esc</Kbd>
         </button>

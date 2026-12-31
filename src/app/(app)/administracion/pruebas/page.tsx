@@ -75,21 +75,21 @@ export default function AdminPruebasPage() {
       case "PASSED":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-success-pale text-success border border-success-light/40">
-            <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-exito-solido shrink-0" />
             PASSED
           </span>
         );
       case "WARNING":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-aviso-pale text-aviso border border-brand-amber/40">
+            <span className="w-1.5 h-1.5 rounded-full bg-brand-amber shrink-0" />
             WARNING
           </span>
         );
       case "FAILED":
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-brand-red-subtle text-brand-red border border-brand-red-pale">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-brand-red-subtle text-acento border border-brand-red-pale">
             <span className="w-1.5 h-1.5 rounded-full bg-brand-red shrink-0" />
             FAILED
           </span>
@@ -100,13 +100,13 @@ export default function AdminPruebasPage() {
   return (
     <>
       <title>Consola de Pruebas de Diagnóstico (Payload Admin) - EXA ATI</title>
-      <Topbar title="Consola de Pruebas de Módulos (Admin Payload)" />
+      <Topbar title="Consola de Pruebas de Módulos (Admin Payload)" hideTitle />
 
       <main className="ui-page flex-1">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-brand-gray-200 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-5 rounded-xl border border-brand-gray-200 shadow-xs">
           <div>
             <h1 className="text-xl font-extrabold text-brand-gray-900 tracking-tight flex items-center gap-2.5">
-              <Terminal className="w-5 h-5 text-brand-red shrink-0" />
+              <Terminal className="w-5 h-5 text-acento shrink-0" />
               Payload de Pruebas Integrales de Diagnóstico
             </h1>
             <p className="text-xs text-brand-gray-500 mt-1">
@@ -119,7 +119,7 @@ export default function AdminPruebasPage() {
             <select
               value={selectedModule}
               onChange={(e) => setSelectedModule(e.target.value)}
-              className="text-xs font-medium border border-brand-gray-200 rounded-lg px-3 py-2 bg-white text-brand-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition-all cursor-pointer"
+              className="text-xs font-medium border border-brand-gray-200 rounded-lg px-3 py-2 bg-card text-brand-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition-all cursor-pointer"
               disabled={loading}
             >
               <option value="ALL">Todos los módulos (suite)</option>
@@ -152,7 +152,7 @@ export default function AdminPruebasPage() {
         </div>
 
         {/* Bloque SOAP aparte — no mezcla con descarga masiva */}
-        <div className="bg-white border border-violet-200 rounded-xl p-5 shadow-xs space-y-3">
+        <div className="bg-card border border-violet-200 rounded-xl p-5 shadow-xs space-y-3">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
               <KeyRound className="w-5 h-5" />
@@ -171,7 +171,7 @@ export default function AdminPruebasPage() {
                   value={claveAcceso}
                   onChange={(e) => setClaveAcceso(e.target.value.replace(/\D/g, "").slice(0, 49))}
                   placeholder="Clave de acceso 49 dígitos (opcional para ping; obligatoria para autorizar)"
-                  className="flex-1 text-xs font-mono border border-brand-gray-200 rounded-lg px-3 py-2 bg-white text-brand-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-300/40 focus:border-violet-400"
+                  className="flex-1 text-xs font-mono border border-brand-gray-200 rounded-lg px-3 py-2 bg-card text-brand-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-300/40 focus:border-violet-400"
                   disabled={loading}
                 />
                 <button
@@ -186,12 +186,12 @@ export default function AdminPruebasPage() {
                   type="button"
                   onClick={() => runTestPayload("SOAP_AUTORIZAR")}
                   disabled={loading}
-                  className="text-xs font-bold px-3 py-2 rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50 cursor-pointer"
+                  className="text-xs font-bold px-3 py-2 rounded-lg bg-primary text-white hover:bg-brand-red-mid disabled:opacity-50 cursor-pointer"
                 >
                   Autorizar por clave
                 </button>
               </div>
-              <p className="text-[10px] text-brand-gray-400 mt-1.5 tabular-nums">
+              <p className="text-[10px] text-brand-gray-500 mt-1.5 tabular-nums">
                 {claveAcceso.length}/49 dígitos
               </p>
             </div>
@@ -200,9 +200,9 @@ export default function AdminPruebasPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
           {[
-            { id: "COMPROBANTES", icon: FileCode, bg: "bg-sky-50 text-brand-sky", title: "Comprobantes", desc: "XML, XSD y claves 49" },
+            { id: "COMPROBANTES", icon: FileCode, bg: "bg-info-pale text-info", title: "Comprobantes", desc: "XML, XSD y claves 49" },
             { id: "ENCRYPTION", icon: ShieldCheck, bg: "bg-success-pale text-success", title: "Seguridad AES-GCM", desc: "Cifrado de secretos" },
-            { id: "RECONCILIACION", icon: Cpu, bg: "bg-amber-50 text-amber-600", title: "Conciliación", desc: "SRI vs contabilidad" },
+            { id: "RECONCILIACION", icon: Cpu, bg: "bg-aviso-pale text-aviso", title: "Conciliación", desc: "SRI vs contabilidad" },
             { id: "SOAP_PING", icon: Globe, bg: "bg-violet-50 text-violet-600", title: "SOAP WSDL", desc: "Ping recepción/auth" },
             { id: "SOAP_AUTORIZAR", icon: KeyRound, bg: "bg-indigo-50 text-indigo-600", title: "SOAP Autorizar", desc: "Consulta por clave" },
             { id: "PROXY_POOL", icon: Activity, bg: "bg-teal-50 text-teal-600", title: "Proxy Pool", desc: "Estado del pool" },
@@ -216,7 +216,7 @@ export default function AdminPruebasPage() {
                   setSelectedModule(item.id);
                   void runTestPayload(item.id);
                 }}
-                className="p-4 bg-white border border-brand-gray-200 hover:border-brand-red rounded-xl text-left transition-all hover:shadow-sm cursor-pointer group active:scale-[0.98]"
+                className="p-4 bg-card border border-brand-gray-200 hover:border-brand-red rounded-xl text-left transition-all hover:shadow-sm cursor-pointer group active:scale-[0.98]"
               >
                 <div className={`w-9 h-9 rounded-lg ${item.bg} flex items-center justify-center mb-3 group-hover:bg-brand-red group-hover:text-white transition-colors`}>
                   <Icon className="w-5 h-5" />
@@ -229,11 +229,11 @@ export default function AdminPruebasPage() {
         </div>
 
         {payloadResponse && (
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-5 shadow-xs space-y-4">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-5 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-gray-100 pb-3">
               <div>
                 <h2 className="text-sm font-bold text-brand-gray-900 flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-amber-500" />
+                  <Zap className="w-4 h-4 text-aviso" />
                   Resultado del payload
                 </h2>
                 <p className="text-xs text-brand-gray-500 mt-0.5">
@@ -257,7 +257,7 @@ export default function AdminPruebasPage() {
                     <p className="text-[11px] text-brand-gray-500 mb-2.5">
                       Latencia: <strong className="text-brand-gray-800 tabular-nums">{result.latencyMs} ms</strong>
                     </p>
-                    <div className="bg-brand-gray-900 p-3 rounded-lg border border-brand-gray-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-48 shadow-inner">
+                    <div className="bg-panel-oscuro p-3 rounded-lg border border-brand-gray-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-48 shadow-inner">
                       <pre className="leading-relaxed">{JSON.stringify(result.details, null, 2)}</pre>
                     </div>
                   </div>

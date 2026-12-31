@@ -26,11 +26,11 @@ interface Documento {
 }
 
 const tipoColors: Record<string, string> = {
-  COMPROBANTE_SRI: "bg-sky-100 text-brand-sky",
+  COMPROBANTE_SRI: "bg-info-pale text-info",
   PLANILLA_IESS: "bg-success-pale text-success",
   ATS: "bg-violet-100 text-violet-800",
-  DECLARACION: "bg-amber-100 text-amber-800",
-  OTRO: "bg-gray-100 text-gray-800",
+  DECLARACION: "bg-aviso-pale text-aviso",
+  OTRO: "bg-muted text-foreground",
 };
 
 const TIPOS = ["COMPROBANTE_SRI", "PLANILLA_IESS", "ATS", "DECLARACION", "OTRO"];
@@ -70,7 +70,7 @@ export default function DocumentosPage() {
   useEffect(() => { load(); }, [load]);
 
   const handleDelete = async (id: string, nombre: string) => {
-    if (!confirm(`\u00bfEliminar "${nombre}"?`)) return;
+    if (!confirm(`¿Eliminar "${nombre}"?`)) return;
     try {
       const res = await apiFetch(`/api/control-tributario/documentos?id=${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Error");
@@ -128,7 +128,7 @@ export default function DocumentosPage() {
       <Button
         variant="ghost"
         size="icon"
-        className="w-7 h-7 text-red-500"
+        className="w-7 h-7 text-acento"
         title="Eliminar"
         onClick={() => handleDelete(doc.id, doc.nombre)}
       >
@@ -171,7 +171,7 @@ export default function DocumentosPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-brand-gray-600">Nombre</label>
-                  <Input value={upNombre} onChange={(e) => setUpNombre(e.target.value)} placeholder="Declaraci\u00f3n Ene 2026" className="h-8 text-sm" />
+                  <Input value={upNombre} onChange={(e) => setUpNombre(e.target.value)} placeholder="Declaración Ene 2026" className="h-8 text-sm" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-brand-gray-600">Tipo</label>
@@ -208,7 +208,7 @@ export default function DocumentosPage() {
         />
 
         {loading ? (
-          <p className="text-sm text-brand-gray-400">Cargando...</p>
+          <p className="text-sm text-brand-gray-500">Cargando...</p>
         ) : items.length === 0 ? (
           <Card>
             <CardContent className="p-0">
@@ -220,7 +220,7 @@ export default function DocumentosPage() {
             </CardContent>
           </Card>
         ) : visibles.length === 0 ? (
-          <p className="text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</p>
+          <p className="text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</p>
         ) : view === "cuadricula" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {visibles.map((doc) => (
@@ -228,7 +228,7 @@ export default function DocumentosPage() {
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-brand-gray-400" />
+                      <FileText className="w-4 h-4 text-brand-gray-500" />
                       <div>
                         <CardTitle className="text-sm font-semibold">{doc.nombre}</CardTitle>
                         <p className="text-xs text-brand-gray-500">Periodo {doc.periodo}</p>
@@ -238,12 +238,12 @@ export default function DocumentosPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center gap-2 mb-2">
-                    <Badge className={`text-[10px] ${tipoColors[doc.tipo] || "bg-gray-100 text-gray-800"}`}>
+                    <Badge className={`text-[10px] ${tipoColors[doc.tipo] || "bg-muted text-foreground"}`}>
                       {doc.tipo}
                     </Badge>
-                    <span className="text-[10px] text-brand-gray-400">{doc.modulo}</span>
+                    <span className="text-[10px] text-brand-gray-500">{doc.modulo}</span>
                   </div>
-                  <p className="text-[10px] text-brand-gray-400 mb-2">
+                  <p className="text-[10px] text-brand-gray-500 mb-2">
                     {new Date(doc.createdAt).toLocaleDateString()}
                   </p>
                   <div className="flex justify-end gap-1">{accionesDoc(doc)}</div>
@@ -252,7 +252,7 @@ export default function DocumentosPage() {
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto bg-white border border-brand-gray-200 rounded-xl">
+          <div className="overflow-x-auto bg-card border border-brand-gray-200 rounded-xl">
             <Table className="w-full text-sm">
               <TableHeader>
                 <TableRow className="border-b text-left text-brand-gray-500 text-xs uppercase tracking-wider">
@@ -266,11 +266,11 @@ export default function DocumentosPage() {
               </TableHeader>
               <TableBody>
                 {visibles.map((doc) => (
-                  <TableRow key={doc.id} className="border-b hover:bg-gray-50">
+                  <TableRow key={doc.id} className="border-b hover:bg-muted">
                     <TableCell className="py-2 px-3 font-medium">{doc.nombre}</TableCell>
                     <TableCell className="py-2 px-3">{doc.periodo}</TableCell>
                     <TableCell className="py-2 px-3">
-                      <Badge className={`text-[10px] ${tipoColors[doc.tipo] || "bg-gray-100 text-gray-800"}`}>
+                      <Badge className={`text-[10px] ${tipoColors[doc.tipo] || "bg-muted text-foreground"}`}>
                         {doc.tipo}
                       </Badge>
                     </TableCell>

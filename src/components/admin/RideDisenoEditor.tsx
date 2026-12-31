@@ -183,7 +183,7 @@ export function RideDisenoEditor({
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16 text-brand-gray-400">
+      <div className="flex justify-center py-16 text-brand-gray-500">
         <Loader2 className="w-6 h-6 animate-spin" />
       </div>
     );
@@ -192,7 +192,7 @@ export function RideDisenoEditor({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
       <form
-        className="bg-white border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-4"
+        className="bg-card border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -258,7 +258,7 @@ export function RideDisenoEditor({
             </label>
           ))}
           {esSistema ? (
-            <p className="text-[11px] text-brand-gray-400">
+            <p className="text-[11px] text-brand-gray-500">
               Esta plantilla es del sistema. Para usar otra base, crea un diseño nuevo.
             </p>
           ) : null}
@@ -332,11 +332,11 @@ export function RideDisenoEditor({
         </div>
       </form>
 
-      <div className="bg-white border border-brand-gray-200 rounded-xl min-h-[720px] overflow-hidden">
+      <div className="bg-card border border-brand-gray-200 rounded-xl min-h-[720px] overflow-hidden">
         {previewUrl ? (
           <iframe title="Vista previa del RIDE" src={previewUrl} className="w-full h-[900px] bg-white" />
         ) : (
-          <div className="h-[720px] flex items-center justify-center text-sm text-brand-gray-400 px-8 text-center">
+          <div className="h-[720px] flex items-center justify-center text-sm text-brand-gray-500 px-8 text-center">
             Pulsa «Vista previa» para ver la factura de ejemplo con esta plantilla.
           </div>
         )}

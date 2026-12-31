@@ -6,7 +6,7 @@ const ESTADOS: Record<EstadoCotizacion, [string, string]> = {
   ACEPTADA: ["Aceptada", "bg-pos-ok-bg text-pos-ok"],
   FACTURADA: ["Facturada", "bg-pos-ok-bg text-pos-ok"],
   VENCIDA: ["Vencida", "bg-pos-warn-bg text-pos-warn"],
-  RECHAZADA: ["Rechazada", "bg-pos-brand-soft text-pos-brand"],
+  RECHAZADA: ["Rechazada", "bg-pos-brand-soft text-acento"],
 };
 
 export default function EstadoCotizacionBadge({ estado }: { estado: EstadoCotizacion }) {

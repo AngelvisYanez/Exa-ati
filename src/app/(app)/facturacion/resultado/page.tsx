@@ -31,9 +31,9 @@ function ResultadoContent() {
       {ok ? (
         <CheckCircle2 className="w-12 h-12 text-success" />
       ) : fail ? (
-        <AlertTriangle className="w-12 h-12 text-amber-600" />
+        <AlertTriangle className="w-12 h-12 text-aviso" />
       ) : (
-        <XCircle className="w-12 h-12 text-brand-red" />
+        <XCircle className="w-12 h-12 text-acento" />
       )}
       <div>
         <h1 className="text-lg font-bold text-brand-gray-900">
@@ -63,11 +63,11 @@ export default function BillingResultadoPage() {
   return (
     <>
       <title>Resultado del pago - EXA ATI</title>
-      <Topbar title="Resultado del pago" />
+      <Topbar title="Resultado del pago" hideTitle />
       <main className="ui-page flex-1">
         <Suspense
           fallback={
-            <p className="text-center text-sm text-brand-gray-400 py-12">Cargando…</p>
+            <p className="text-center text-sm text-brand-gray-500 py-12">Cargando…</p>
           }
         >
           <ResultadoContent />

@@ -83,8 +83,8 @@ export default function MensualPage() {
 
   return (
     <>
-      <title>Declaraci\u00f3n Mensual - Control Tributario</title>
-      <Topbar title="Declaraci\u00f3n Mensual" backLink={{ href: "/control-tributario", label: "Control Tributario" }} />
+      <title>Declaración Mensual - Control Tributario</title>
+      <Topbar title="Declaración Mensual" backLink={{ href: "/control-tributario", label: "Control Tributario" }} />
       <main className="ui-page flex-1">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <h1 className="text-xl font-bold text-brand-gray-800">Declaraciones Mensuales 104/103</h1>
@@ -119,7 +119,7 @@ export default function MensualPage() {
         />
 
         {loading ? (
-          <p className="text-sm text-brand-gray-400">Cargando...</p>
+          <p className="text-sm text-brand-gray-500">Cargando...</p>
         ) : items.length === 0 ? (
           <Card>
             <CardContent className="p-0">
@@ -127,15 +127,15 @@ export default function MensualPage() {
                 icon={<Calculator className="w-5 h-5" />}
                 title="No hay declaraciones registradas."
                 action={
-                  <Link href="/control-tributario/mensual/nueva" className="text-brand-red underline">
-                    Crear primera declaraci\u00f3n
+                  <Link href="/control-tributario/mensual/nueva" className="text-acento underline">
+                    Crear primera declaración
                   </Link>
                 }
               />
             </CardContent>
           </Card>
         ) : visibles.length === 0 ? (
-          <p className="text-sm text-brand-gray-400">Ningún resultado para la búsqueda.</p>
+          <p className="text-sm text-brand-gray-500">Ningún resultado para la búsqueda.</p>
         ) : view === "cuadricula" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {visibles.map((item) => (
@@ -153,12 +153,12 @@ export default function MensualPage() {
                     <span>Compras:</span>
                     <span className="font-medium">${Number(item.totalCompras ?? 0).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-brand-red font-semibold pt-1 border-t">
+                  <div className="flex justify-between text-acento font-semibold pt-1 border-t">
                     <span>IVA a Pagar:</span>
                     <span>${Number(item.ivaAPagar ?? 0).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-amber-600">
-                    <span>Cr\u00e9dito Pendiente:</span>
+                  <div className="flex justify-between text-aviso">
+                    <span>Crédito Pendiente:</span>
                     <span>${Number(item.creditoPendiente ?? 0).toFixed(2)}</span>
                   </div>
                 </CardContent>
@@ -166,7 +166,7 @@ export default function MensualPage() {
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto bg-white border border-brand-gray-200 rounded-xl">
+          <div className="overflow-x-auto bg-card border border-brand-gray-200 rounded-xl">
             <Table className="w-full text-sm">
               <TableHeader>
                 <TableRow className="border-b text-left text-brand-gray-500 text-xs uppercase tracking-wider">
@@ -180,13 +180,13 @@ export default function MensualPage() {
               </TableHeader>
               <TableBody>
                 {visibles.map((item) => (
-                  <TableRow key={item.id} className="border-b hover:bg-gray-50">
+                  <TableRow key={item.id} className="border-b hover:bg-muted">
                     <TableCell className="py-2 px-3 font-medium">{item.periodo}</TableCell>
                     <TableCell className="py-2 px-3 font-mono text-xs">{item.ruc}</TableCell>
                     <TableCell className="py-2 px-3 text-right">${Number(item.totalVentas ?? 0).toFixed(2)}</TableCell>
                     <TableCell className="py-2 px-3 text-right">${Number(item.totalCompras ?? 0).toFixed(2)}</TableCell>
-                    <TableCell className="py-2 px-3 text-right font-semibold text-brand-red">${Number(item.ivaAPagar ?? 0).toFixed(2)}</TableCell>
-                    <TableCell className="py-2 px-3 text-right text-amber-600">${Number(item.creditoPendiente ?? 0).toFixed(2)}</TableCell>
+                    <TableCell className="py-2 px-3 text-right font-semibold text-acento">${Number(item.ivaAPagar ?? 0).toFixed(2)}</TableCell>
+                    <TableCell className="py-2 px-3 text-right text-aviso">${Number(item.creditoPendiente ?? 0).toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

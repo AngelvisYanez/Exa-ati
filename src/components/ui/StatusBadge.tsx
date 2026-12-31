@@ -1,46 +1,49 @@
+import { CircleCheck, CircleX, Clock3, Info, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const STATUS_STYLES: Record<string, { bg: string; text: string; border: string; dot: string }> = {
-  AUTORIZADO: { bg: "bg-success-pale/80", text: "text-success", border: "border-success-light/40", dot: "bg-success" },
-  PROCESADO: { bg: "bg-success-pale/80", text: "text-success", border: "border-success-light/40", dot: "bg-success" },
-  EN_PROCESO: { bg: "bg-brand-amber-pale/80", text: "text-amber-800", border: "border-brand-amber/30", dot: "bg-brand-amber" },
-  PPR: { bg: "bg-brand-amber-pale/80", text: "text-amber-800", border: "border-brand-amber/30", dot: "bg-brand-amber" },
-  DUPLICADO: { bg: "bg-brand-gray-100/80", text: "text-brand-gray-700", border: "border-brand-gray-200", dot: "bg-brand-gray-500" },
-  DOCUMENTO_INVALIDO: { bg: "bg-brand-red-subtle/80", text: "text-brand-red", border: "border-brand-red-pale", dot: "bg-brand-red" },
-  TIMEOUT_SRI: { bg: "bg-brand-amber-pale/80", text: "text-amber-800", border: "border-brand-amber/30", dot: "bg-brand-amber" },
-  RECHAZADO: { bg: "bg-brand-red-subtle/80", text: "text-brand-red", border: "border-brand-red-pale", dot: "bg-brand-red" },
-  FIRMADO: { bg: "bg-sky-50/80", text: "text-brand-sky", border: "border-sky-200", dot: "bg-brand-sky" },
-  PENDIENTE: { bg: "bg-brand-gray-100/70", text: "text-brand-gray-700", border: "border-brand-gray-200", dot: "bg-brand-gray-400" },
-}
+type Tono = { className: string; icon: LucideIcon }
 
-const STATUS_LABELS: Record<string, string> = {
-  PPR: "EN PROCESO",
-  DOCUMENTO_INVALIDO: "DOC. INVÁLIDO",
-  TIMEOUT_SRI: "TIMEOUT SRI",
-}
+const OK: Tono = { className: "bg-success-pale text-exito", icon: CircleCheck }
+const ESPERA: Tono = { className: "bg-aviso-pale text-aviso", icon: Clock3 }
+const RECHAZO: Tono = { className: "bg-error-pale text-acento", icon: CircleX }
+const NEUTRO: Tono = { className: "bg-brand-gray-100 text-brand-gray-700", icon: Info }
 
-export function statusClass(estado: string): string {
-  const style = STATUS_STYLES[estado] ?? STATUS_STYLES.PENDIENTE
-  return `${style.bg} ${style.text} ${style.border}`
+const ESTADOS: Record<string, { label: string; tono: Tono }> = {
+  AUTORIZADO: { label: "Autorizado", tono: OK },
+  PROCESADO: { label: "Procesado", tono: OK },
+  EN_PROCESO: { label: "En proceso", tono: ESPERA },
+  "EN PROCESO": { label: "En proceso", tono: ESPERA },
+  PPR: { label: "En proceso", tono: ESPERA },
+  TIMEOUT_SRI: { label: "Sin respuesta del SRI", tono: ESPERA },
+  PENDIENTE: { label: "Pendiente", tono: ESPERA },
+  FIRMADO: { label: "Firmado", tono: ESPERA },
+  ENVIADO: { label: "Enviado", tono: ESPERA },
+  NO_AUTORIZADO: { label: "No autorizado", tono: RECHAZO },
+  "NO AUTORIZADO": { label: "No autorizado", tono: RECHAZO },
+  RECHAZADO: { label: "Rechazado", tono: RECHAZO },
+  RECHAZADA: { label: "Rechazado", tono: RECHAZO },
+  DEVUELTA: { label: "Devuelto", tono: RECHAZO },
+  DOCUMENTO_INVALIDO: { label: "Documento inválido", tono: RECHAZO },
+  ERROR: { label: "Error de envío", tono: ESPERA },
+  DUPLICADO: { label: "Duplicado", tono: NEUTRO },
+  ANULADO: { label: "Anulado", tono: NEUTRO },
 }
 
 export function statusLabel(estado: string): string {
-  return STATUS_LABELS[estado] ?? estado
+  return ESTADOS[estado]?.label ?? estado
 }
 
 function StatusBadge({ estado, className }: { estado: string; className?: string }) {
-  const style = STATUS_STYLES[estado] ?? STATUS_STYLES.PENDIENTE
+  const { className: colores, icon: Icon } = ESTADOS[estado]?.tono ?? NEUTRO
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[10.5px] font-bold border transition-colors",
-        style.bg,
-        style.text,
-        style.border,
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] leading-[1.35] font-semibold whitespace-nowrap",
+        colores,
         className
       )}
     >
-      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", style.dot)} />
+      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />
       {statusLabel(estado)}
     </span>
   )

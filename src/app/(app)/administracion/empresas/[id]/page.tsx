@@ -164,7 +164,7 @@ export default function EditarEmpresaPage() {
                 )}
               </select>
               {selectedPlan ? (
-                <p className="text-[11px] text-brand-gray-400">
+                <p className="text-[11px] text-brand-gray-500">
                   Cupo: {selectedPlan.maxEmpresas} RUC(s). Los módulos visibles dependen de este plan
                   ∩ rol del usuario.
                 </p>
@@ -176,7 +176,7 @@ export default function EditarEmpresaPage() {
                 type="checkbox"
                 checked={activo}
                 onChange={(e) => setActivo(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30"
               />
               <span className="text-xs font-medium text-brand-gray-700">Empresa activa</span>
             </label>

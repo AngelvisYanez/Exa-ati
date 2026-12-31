@@ -10,8 +10,8 @@ export default function Kbd({ children, tone = "light", className }: {
       className={cn(
         "inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 font-sans text-[10px] font-semibold leading-none",
         tone === "light"
-          ? "border-pos-line-strong bg-white text-pos-muted"
-          : "border-white/40 bg-white/10 text-white",
+          ? "border-pos-line-strong bg-card text-pos-muted"
+          : "border-white/40 text-white",
         className,
       )}
     >

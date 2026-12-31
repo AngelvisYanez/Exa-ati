@@ -52,7 +52,7 @@ export default function TablePaginator({
     <div
       className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-brand-gray-200 bg-brand-gray-50/60 ${className}`}
     >
-      <div className="flex items-center gap-2 text-xs text-brand-gray-500">
+      <div className="flex items-center gap-2 text-xs text-brand-gray-600">
         <span className="font-medium whitespace-nowrap">
           {totalItems === 0
             ? "Sin resultados"
@@ -60,13 +60,13 @@ export default function TablePaginator({
         </span>
         <span className="text-brand-gray-300 hidden sm:inline">|</span>
         <label className="flex items-center gap-1.5 whitespace-nowrap">
-          <span className="text-[10px] font-bold uppercase tracking-wide text-brand-gray-400">
+          <span className="text-xs text-brand-gray-600">
             Por página
           </span>
           <select
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="text-xs font-semibold text-brand-gray-700 bg-white border border-brand-gray-200 rounded-lg px-2 py-1 outline-none focus:border-brand-red cursor-pointer"
+            className="text-xs font-semibold text-brand-gray-700 bg-card border border-brand-gray-200 rounded-lg px-2 py-1 outline-none focus:border-brand-red cursor-pointer"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>
@@ -82,7 +82,7 @@ export default function TablePaginator({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-brand-gray-200 bg-white text-brand-gray-600 hover:bg-brand-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-brand-gray-200 bg-card text-brand-gray-600 hover:bg-brand-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           aria-label="Página anterior"
         >
           ‹
@@ -90,7 +90,7 @@ export default function TablePaginator({
 
         {pageButtons().map((p, idx) =>
           p === "ellipsis" ? (
-            <span key={`e-${idx}`} className="px-1 text-brand-gray-400 text-xs">
+            <span key={`e-${idx}`} className="px-1 text-brand-gray-500 text-xs">
               …
             </span>
           ) : (
@@ -101,7 +101,7 @@ export default function TablePaginator({
               className={`min-w-[32px] px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer
                 ${p === safePage
                   ? "bg-brand-red text-white border-brand-red"
-                  : "bg-white text-brand-gray-600 border-brand-gray-200 hover:bg-brand-gray-50"
+                  : "bg-card text-brand-gray-600 border-brand-gray-200 hover:bg-brand-gray-50"
                 }`}
             >
               {p}
@@ -113,7 +113,7 @@ export default function TablePaginator({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
-          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-brand-gray-200 bg-white text-brand-gray-600 hover:bg-brand-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-brand-gray-200 bg-card text-brand-gray-600 hover:bg-brand-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           aria-label="Página siguiente"
         >
           ›

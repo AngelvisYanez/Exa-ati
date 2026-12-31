@@ -178,7 +178,7 @@ export default function NuevoContactoPage() {
                   </div>
                   {validacion && (
                     <span
-                      className={`text-xs font-semibold ${!validacion.valido ? "text-destructive" : validacion.advertencia ? "text-amber-800" : "text-success"}`}
+                      className={`text-xs font-semibold ${!validacion.valido ? "text-destructive" : validacion.advertencia ? "text-aviso" : "text-success"}`}
                       role="status"
                     >
                       {validacion.advertencia || validacion.mensaje}
@@ -231,7 +231,7 @@ export default function NuevoContactoPage() {
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
-                    className="size-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30"
+                    className="size-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30"
                     {...register("esCliente")}
                   />
                   <span className="text-xs font-medium text-brand-gray-700">Es Cliente</span>
@@ -239,7 +239,7 @@ export default function NuevoContactoPage() {
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
-                    className="size-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30"
+                    className="size-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30"
                     {...register("esProveedor")}
                   />
                   <span className="text-xs font-medium text-brand-gray-700">Es Proveedor</span>

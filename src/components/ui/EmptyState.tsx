@@ -29,7 +29,7 @@ function EmptyState({
       {icon && (
         <div
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-brand-gray-100 text-brand-gray-400",
+            "flex shrink-0 items-center justify-center rounded-full bg-brand-gray-100 text-brand-gray-500",
             compact ? "h-9 w-9" : "h-11 w-11"
           )}
         >

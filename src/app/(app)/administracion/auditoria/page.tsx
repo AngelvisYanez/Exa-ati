@@ -31,11 +31,11 @@ interface Filtros {
 
 const ACCION_COLOR: Record<string, string> = {
   CREATE: "bg-success-pale text-success border-success-light/40",
-  UPDATE: "bg-sky-50 text-brand-sky border-sky-200",
-  DELETE: "bg-brand-red-subtle text-brand-red border-brand-red-pale",
+  UPDATE: "bg-info-pale text-info border-brand-sky/25",
+  DELETE: "bg-brand-red-subtle text-acento border-brand-red-pale",
   LOGIN: "bg-purple-50 text-purple-700 border-brand-gray-200",
-  SYNC: "bg-amber-50 text-amber-700 border-amber-200",
-  EMITIR: "bg-sky-50 text-sky-700 border-sky-200",
+  SYNC: "bg-aviso-pale text-aviso border-brand-amber/40",
+  EMITIR: "bg-info-pale text-info border-brand-sky/25",
 };
 
 export default function AdminAuditoriaPage() {
@@ -193,7 +193,7 @@ export default function AdminAuditoriaPage() {
           </select>
 
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gray-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gray-500" />
             <Input
               value={emailFilter}
               onChange={(e) => setEmailFilter(e.target.value)}
@@ -219,7 +219,7 @@ export default function AdminAuditoriaPage() {
           />
         </ListToolbar>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : visible.length === 0 ? (
@@ -246,7 +246,7 @@ export default function AdminAuditoriaPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[12px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[9px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-2.5 px-3 font-semibold">Fecha</TableHead>
                     <TableHead className="py-2.5 px-3 font-semibold">Usuario</TableHead>
                     <TableHead className="py-2.5 px-3 font-semibold">Acción</TableHead>
@@ -279,7 +279,7 @@ export default function AdminAuditoriaPage() {
                             Éxito
                           </span>
                         ) : (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-brand-red-subtle text-brand-red border border-brand-red-pale">
+                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-brand-red-subtle text-acento border border-brand-red-pale">
                             Error
                           </span>
                         )}

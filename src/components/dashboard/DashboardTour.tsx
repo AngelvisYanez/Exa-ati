@@ -43,7 +43,7 @@ export default function DashboardTour({ user, hasModule, canManage, activeRuc, s
       action: activeRuc ? { href: link.href, label: `Abrir ${link.label}` } : undefined,
     })),
     {
-      title: "Organiza tu dashboard",
+      title: "Organiza tu inicio",
       icon: LayoutGrid,
       description: "Con «Personalizar widgets» eliges qué accesos y gráficos aparecen, los ordenas y cambias su ancho en escritorio."
         + (activeRuc ? "" : " Los widgets estarán disponibles al seleccionar una empresa."),
@@ -61,20 +61,20 @@ export default function DashboardTour({ user, hasModule, canManage, activeRuc, s
 
   return (
     <>
-      <Button ref={launcher} type="button" variant="outline" className="min-h-10" onClick={() => { setIndex(0); setOpen(true); }}>
+      <Button ref={launcher} type="button" variant="ghost" className="min-h-10" onClick={() => { setIndex(0); setOpen(true); }}>
         <BookOpen aria-hidden /> Ver guía
       </Button>
       {open && (
         <DashboardDialog title="Guía de inicio" onClose={() => finish()}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-brand-gray-700">
-            {name && <span className="rounded-md bg-brand-red-subtle px-2 py-1 font-semibold text-brand-red">{name}</span>}
+            {name && <span className="rounded-md bg-brand-red-subtle px-2 py-1 font-semibold text-acento">{name}</span>}
             <span className="tabular-nums">Paso {Math.min(index + 1, steps.length)} de {steps.length}</span>
           </div>
           <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-brand-gray-100" aria-hidden>
             <div className="h-full rounded-full bg-brand-red" style={{ width: `${(Math.min(index + 1, steps.length) / steps.length) * 100}%` }} />
           </div>
           <div className="rounded-lg border border-brand-gray-200 p-4" aria-live="polite" aria-atomic="true">
-            <Icon aria-hidden className="mb-2 size-6 text-brand-red" />
+            <Icon aria-hidden className="mb-2 size-6 text-acento" />
             <h3 className="text-lg font-semibold">{step.title}</h3>
             <p className="mt-2 text-sm leading-relaxed text-brand-gray-700">{step.description}</p>
             {"detail" in step && <p className="mt-2 text-sm leading-relaxed text-brand-gray-700">{step.detail}</p>}

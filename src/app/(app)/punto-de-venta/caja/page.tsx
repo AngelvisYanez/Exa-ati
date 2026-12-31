@@ -77,7 +77,7 @@ function AbrirCaja({ onAbierta }: { onAbierta: () => void }) {
   }
 
   return (
-    <form onSubmit={abrir} noValidate className="rounded-2xl border border-pos-line bg-white p-5">
+    <form onSubmit={abrir} noValidate className="rounded-2xl border border-pos-line bg-card p-5">
       <h2 className="text-lg font-bold">Abrir caja</h2>
       <p className="mt-1 mb-4 max-w-prose text-sm text-pos-muted">Mientras esté abierta, las ventas que hagas en el punto de venta se suman a tu turno. Sin caja abierta puedes vender igual, pero no se suman.</p>
       <MensajeError>{error}</MensajeError>
@@ -105,7 +105,7 @@ function Turno({ turno, onAccion }: { turno: TurnoAbierto; onAccion: (accion: Ac
       {turno.otrosCobros > 0 && <p className="text-sm text-pos-muted">Además cobraste {usd.format(turno.otrosCobros)} con tarjeta o transferencia. No está en el efectivo.</p>}
       {turno.rechazadas > 0 && <p role="status" className="rounded-2xl border border-pos-warn/30 bg-pos-warn-bg px-4 py-3 text-sm text-pos-warn">Hay {usd.format(turno.rechazadas)} en ventas que el SRI no autorizó. No se suman al efectivo: revisa esas facturas.</p>}
 
-      <div className="rounded-2xl border border-pos-line bg-white">
+      <div className="rounded-2xl border border-pos-line bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pos-line px-4 py-3">
           <h3 className="font-semibold">Movimientos</h3>
           <div className="flex gap-2">
@@ -193,7 +193,7 @@ function Historial({ turnos }: { turnos: TurnoCerrado[] }) {
   return (
     <section aria-labelledby="historial-titulo">
       <h2 id="historial-titulo" className="mb-2 font-semibold">Últimos cierres</h2>
-      <ul className="divide-y divide-pos-line rounded-2xl border border-pos-line bg-white">
+      <ul className="divide-y divide-pos-line rounded-2xl border border-pos-line bg-card">
         {turnos.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
             <span className="min-w-0">
@@ -201,7 +201,7 @@ function Historial({ turnos }: { turnos: TurnoCerrado[] }) {
               <span className="block text-xs break-words text-pos-muted">{t.usuario}{t.nota ? ` · ${t.nota}` : ""}</span>
             </span>
             <span className="text-right tabular-nums">
-              <span className={cn("block font-semibold", t.diferencia !== 0 && "text-pos-brand")}>{diferenciaTexto(t.diferencia)}</span>
+              <span className={cn("block font-semibold", t.diferencia !== 0 && "text-acento")}>{diferenciaTexto(t.diferencia)}</span>
               <span className="block text-xs text-pos-muted">Contado {usd.format(t.contado)} de {usd.format(t.esperado)}</span>
             </span>
           </li>

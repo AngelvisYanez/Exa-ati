@@ -183,12 +183,12 @@ export default function PresentarDeclaracionPage() {
         </main>
       ) : (
       <main className="ui-page flex-1">
-        <DateRangeFilter value={dateRange} onChange={setDateRange} className="bg-white border border-brand-gray-200 rounded-xl px-4 py-3" />
+        <DateRangeFilter value={dateRange} onChange={setDateRange} className="bg-card border border-brand-gray-200 rounded-xl px-4 py-3" />
         {error && (
-          <div className="bg-brand-red-subtle border border-brand-red-pale text-brand-red text-sm rounded-xl px-4 py-3">{error}</div>
+          <div className="bg-brand-red-subtle border border-brand-red-pale text-acento text-sm rounded-xl px-4 py-3">{error}</div>
         )}
         {loadingData ? (
-          <div className="bg-white border border-brand-gray-200 rounded-xl p-12 text-center text-sm text-brand-gray-500">
+          <div className="bg-card border border-brand-gray-200 rounded-xl p-12 text-center text-sm text-brand-gray-500">
             Calculando formulario 104A con comprobantes reales...
           </div>
         ) : (
@@ -206,14 +206,14 @@ export default function PresentarDeclaracionPage() {
                 <div key={s} className="flex items-center flex-1">
                   <div className="flex flex-col items-center gap-1 flex-1">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold transition-colors
-                      ${isActive ? "bg-brand-red text-white" : isDone ? "bg-success text-white" : "bg-brand-gray-100 text-brand-gray-400"}`}>
+                      ${isActive ? "bg-brand-red text-white" : isDone ? "bg-exito-solido text-white" : "bg-brand-gray-100 text-brand-gray-500"}`}>
                       {isDone ? (
                         <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                           <path d="M5 13l4 4L19 7" />
                         </svg>
                       ) : idx + 1}
                     </div>
-                    <span className={`text-[10px] font-semibold ${isActive ? "text-brand-red" : isDone ? "text-success" : "text-brand-gray-400"}`}>
+                    <span className={`text-[10px] font-semibold ${isActive ? "text-acento" : isDone ? "text-success" : "text-brand-gray-500"}`}>
                       {labels[s]}
                     </span>
                   </div>
@@ -235,28 +235,28 @@ export default function PresentarDeclaracionPage() {
             </div>
 
             {/* Datos del contribuyente */}
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
               <h2 className="text-[13px] font-bold text-brand-gray-700 uppercase tracking-wide">
                 Datos de {contribuyente || "Contribuyente"}
               </h2>
               <div className="grid grid-cols-2 gap-3 text-[13px]">
                 <div>
-                  <p className="text-brand-gray-400 text-[11px] font-medium">Nombre / Razón Social</p>
+                  <p className="text-brand-gray-500 text-[11px] font-medium">Nombre / Razón Social</p>
                   <p className="font-semibold text-brand-gray-900">{contribuyente}</p>
                 </div>
                 <div>
-                  <p className="text-brand-gray-400 text-[11px] font-medium">RUC</p>
+                  <p className="text-brand-gray-500 text-[11px] font-medium">RUC</p>
                   <p className="font-mono font-bold text-brand-gray-900">{activeRuc || "—"}</p>
                 </div>
                 <div className="col-span-2">
-                  <p className="text-brand-gray-400 text-[11px] font-medium">Régimen</p>
+                  <p className="text-brand-gray-500 text-[11px] font-medium">Régimen</p>
                   <p className="font-semibold text-brand-gray-900">{regimen || "—"}</p>
                 </div>
               </div>
             </div>
 
             {/* Ventas */}
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
               <h2 className="text-[13px] font-bold text-brand-gray-700 uppercase tracking-wide">Ventas del Período</h2>
               <div className="flex flex-col gap-2">
                 {[
@@ -276,7 +276,7 @@ export default function PresentarDeclaracionPage() {
             </div>
 
             {/* Compras */}
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
               <h2 className="text-[13px] font-bold text-brand-gray-700 uppercase tracking-wide">Compras / Crédito Tributario</h2>
               <div className="flex flex-col gap-2">
                 {[
@@ -296,14 +296,14 @@ export default function PresentarDeclaracionPage() {
             </div>
 
             {/* Resumen IVA */}
-            <div className={`rounded-xl border-2 p-5 flex items-center justify-between ${ivaAPagar >= 0 ? "bg-amber-50 border-amber-300" : "bg-success-pale border-success-light/50"}`}>
+            <div className={`rounded-xl border-2 p-5 flex items-center justify-between ${ivaAPagar >= 0 ? "bg-aviso-pale border-brand-amber/40" : "bg-success-pale border-success-light/50"}`}>
               <div>
                 <p className="text-[12px] font-bold uppercase tracking-wide text-brand-gray-600">
                   {ivaAPagar >= 0 ? "IVA a Pagar" : "Crédito Tributario a Favor"}
                 </p>
                 <p className="text-[11px] text-brand-gray-500 mt-0.5">Resultado del período {periodo}</p>
               </div>
-              <div className={`text-3xl font-extrabold ${ivaAPagar >= 0 ? "text-amber-700" : "text-success"}`}>
+              <div className={`text-3xl font-extrabold ${ivaAPagar >= 0 ? "text-aviso" : "text-success"}`}>
                 ${Math.abs(ivaAPagar).toFixed(2)}
               </div>
             </div>
@@ -327,7 +327,7 @@ export default function PresentarDeclaracionPage() {
             </div>
 
             {/* Validaciones automáticas */}
-            <div className="bg-white border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
+            <div className="bg-card border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-3">
               <h2 className="text-[13px] font-bold text-brand-gray-700 uppercase tracking-wide flex items-center gap-2">
                 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" className="text-success">
                   <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -351,8 +351,8 @@ export default function PresentarDeclaracionPage() {
             </div>
 
             {/* Resumen compacto */}
-            <div className="bg-brand-gray-900 text-white rounded-xl p-5 flex flex-col gap-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-brand-gray-400">Resumen de la declaración</p>
+            <div className="bg-panel-oscuro text-white rounded-xl p-5 flex flex-col gap-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-white/70">Resumen de la declaración</p>
               {[
                 { label: "Contribuyente", value: contribuyente },
                 { label: "RUC", value: activeRuc || "—" },
@@ -362,8 +362,8 @@ export default function PresentarDeclaracionPage() {
                 { label: "IVA a Pagar", value: `$${Math.max(0, ivaAPagar).toFixed(2)}`, highlight: true },
               ].map((r) => (
                 <div key={r.label} className="flex justify-between text-[13px]">
-                  <span className="text-brand-gray-400">{r.label}</span>
-                  <span className={`font-semibold ${r.highlight ? "text-amber-400 text-[15px] font-extrabold" : "text-white"}`}>{r.value}</span>
+                  <span className="text-white/70">{r.label}</span>
+                  <span className={`font-semibold ${r.highlight ? "text-brand-amber text-[15px] font-extrabold" : "text-white"}`}>{r.value}</span>
                 </div>
               ))}
             </div>
@@ -402,7 +402,7 @@ export default function PresentarDeclaracionPage() {
                 onClick={() => setModoPresentacion("ASISTIDO")}
                 className={`flex-1 py-2.5 px-3 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
                   modoPresentacion === "ASISTIDO"
-                    ? "bg-white text-brand-red shadow-sm"
+                    ? "bg-card text-acento shadow-sm"
                     : "text-brand-gray-500 hover:text-brand-gray-700"
                 }`}
               >
@@ -413,7 +413,7 @@ export default function PresentarDeclaracionPage() {
                 onClick={() => setModoPresentacion("OTP")}
                 className={`flex-1 py-2.5 px-3 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
                   modoPresentacion === "OTP"
-                    ? "bg-white text-brand-red shadow-sm"
+                    ? "bg-card text-acento shadow-sm"
                     : "text-brand-gray-500 hover:text-brand-gray-700"
                 }`}
               >
@@ -422,15 +422,15 @@ export default function PresentarDeclaracionPage() {
             </div>
 
             {modoPresentacion === "ASISTIDO" ? (
-              <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-[12px] text-brand-sky flex flex-col gap-2">
+              <div className="bg-info-pale border border-brand-sky/25 rounded-xl p-4 text-[12px] text-info flex flex-col gap-2">
                 <strong>Modo asistido</strong>
                 <p>Generamos el resumen con casilleros calculados desde tus comprobantes. Tú debes ingresar al portal SRI En Línea y presentar manualmente el Formulario 104.</p>
                 <p>No se simula un trámite oficial del SRI. Recibirás una referencia interna <code className="font-mono">ASISTIDO-…</code> para descargar la guía.</p>
               </div>
             ) : (
-              <div className="bg-white border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-4">
+              <div className="bg-card border border-brand-gray-200 rounded-xl p-5 flex flex-col gap-4">
                 <div className="flex items-center gap-3 pb-3 border-b border-brand-gray-100">
-                  <div className="w-10 h-10 bg-brand-gray-900 rounded-lg flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 bg-panel-oscuro rounded-lg flex items-center justify-center shrink-0">
                     <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="white" strokeWidth="2">
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                       <path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -453,20 +453,20 @@ export default function PresentarDeclaracionPage() {
                     className="border border-brand-gray-200 rounded-lg px-3 py-2.5 text-sm font-mono tracking-widest"
                   />
                 </label>
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[11px] text-amber-800">
+                <div className="bg-aviso-pale border border-brand-amber/40 rounded-lg p-3 text-[11px] text-aviso">
                   <strong>Nota:</strong> La presentación automática depende de la disponibilidad del portal SRI. Si falla, usa el modo asistido.
                 </div>
               </div>
             )}
 
-            <label className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 cursor-pointer">
+            <label className="flex items-start gap-3 bg-aviso-pale border border-brand-amber/40 rounded-xl p-4 cursor-pointer">
               <input
                 type="checkbox"
                 checked={accepted}
                 onChange={(e) => setAccepted(e.target.checked)}
                 className="mt-0.5 rounded"
               />
-              <span className="text-[12.5px] text-amber-800">
+              <span className="text-[12.5px] text-aviso">
                 {modoPresentacion === "ASISTIDO"
                   ? "Confirmo que revisé los datos y autorizo generar el resumen asistido para presentación manual en el SRI."
                   : "Confirmo que los datos son correctos y autorizo intentar la presentación en el portal SRI con el OTP ingresado."}
@@ -484,7 +484,7 @@ export default function PresentarDeclaracionPage() {
               className={`w-full font-bold text-[14px] py-3.5 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2
                 ${accepted && !(modoPresentacion === "OTP" && otp.replace(/\D/g, "").length < 6)
                   ? "bg-brand-red text-white hover:bg-brand-red-bright"
-                  : "bg-brand-gray-100 text-brand-gray-400 cursor-not-allowed"}
+                  : "bg-brand-gray-100 text-brand-gray-500 cursor-not-allowed"}
               `}
             >
               {loading ? (
@@ -523,35 +523,35 @@ export default function PresentarDeclaracionPage() {
               </p>
             </div>
 
-            <div className="bg-brand-gray-900 text-white rounded-2xl p-6 w-full flex flex-col gap-3 text-left">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-brand-gray-400">
+            <div className="bg-panel-oscuro text-white rounded-2xl p-6 w-full flex flex-col gap-3 text-left">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-white/70">
                 {exitoAsistido ? "Referencia interna" : "Comprobante de Presentación"}
               </p>
               <div className="flex justify-between text-[13px]">
-                <span className="text-brand-gray-400">{exitoAsistido ? "Referencia" : "No. Trámite SRI"}</span>
+                <span className="text-white/70">{exitoAsistido ? "Referencia" : "No. Trámite SRI"}</span>
                 <span className="font-mono font-extrabold text-white text-[15px]">{tramiteNum || "Pendiente de confirmación"}</span>
               </div>
               <div className="flex justify-between text-[13px]">
-                <span className="text-brand-gray-400">Período</span>
+                <span className="text-white/70">Período</span>
                 <span className="font-semibold text-white">{periodo}</span>
               </div>
               <div className="flex justify-between text-[13px]">
-                <span className="text-brand-gray-400">Estado</span>
-                <span className={`font-bold ${exitoAsistido ? "text-brand-sky" : "text-success-light"}`}>
+                <span className="text-white/70">Estado</span>
+                <span className={`font-bold ${exitoAsistido ? "text-info" : "text-success-light"}`}>
                   {exitoAsistido ? "BORRADOR / ASISTIDO" : "PRESENTADA AL SRI"}
                 </span>
               </div>
               <div className="flex justify-between text-[13px]">
-                <span className="text-brand-gray-400">Fecha y hora</span>
+                <span className="text-white/70">Fecha y hora</span>
                 <span className="font-semibold text-white">{new Date().toLocaleDateString("es-EC")} {new Date().toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" })}</span>
               </div>
               <div className="flex justify-between text-[13px]">
-                <span className="text-brand-gray-400">IVA pagado</span>
-                <span className="font-extrabold text-amber-400 text-[15px]">${Math.max(0, ivaAPagar).toFixed(2)}</span>
+                <span className="text-white/70">IVA pagado</span>
+                <span className="font-extrabold text-brand-amber text-[15px]">${Math.max(0, ivaAPagar).toFixed(2)}</span>
               </div>
             </div>
 
-            <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-[12px] text-brand-sky text-left w-full">
+            <div className="bg-info-pale border border-brand-sky/25 rounded-xl p-4 text-[12px] text-info text-left w-full">
               {exitoAsistido ? (
                 <>
                   <strong>Próximos pasos (modo asistido):</strong>

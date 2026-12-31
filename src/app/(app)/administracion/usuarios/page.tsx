@@ -33,8 +33,8 @@ const ROL_LABEL: Record<string, string> = {
 };
 
 const ROL_COLOR: Record<string, string> = {
-  USER: "bg-sky-50 text-brand-sky border-sky-200",
-  ADMIN: "bg-amber-50 text-amber-700 border-amber-200",
+  USER: "bg-info-pale text-info border-brand-sky/25",
+  ADMIN: "bg-aviso-pale text-aviso border-brand-amber/40",
   SUPERADMIN: "bg-purple-50 text-purple-700 border-brand-gray-200",
 };
 
@@ -151,7 +151,7 @@ export default function AdminUsuariosPage() {
           </select>
         </ListToolbar>
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : usuarios.length === 0 ? (
@@ -177,13 +177,13 @@ export default function AdminUsuariosPage() {
                       <>
                         <Link
                           href={`/administracion/usuarios/${u.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         <button
                           onClick={() => handleDelete(u.id, u.email)}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>
@@ -197,7 +197,7 @@ export default function AdminUsuariosPage() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Email</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Nombre</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Rol</TableHead>
@@ -222,24 +222,24 @@ export default function AdminUsuariosPage() {
                         <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
                           u.activo
                             ? "bg-success-pale text-success border border-success-light/40"
-                            : "bg-brand-red-subtle text-brand-red border border-brand-red-pale"
+                            : "bg-brand-red-subtle text-acento border border-brand-red-pale"
                         }`}>
                           {u.activo ? "Activo" : "Inactivo"}
                         </span>
                       </TableCell>
-                      <TableCell className="py-3 px-4 text-xs text-brand-gray-400">
+                      <TableCell className="py-3 px-4 text-xs text-brand-gray-500">
                         {u.createdAt ? new Date(u.createdAt).toLocaleDateString("es-EC") : "—"}
                       </TableCell>
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                         <Link
                           href={`/administracion/usuarios/${u.id}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         <button
                           onClick={() => handleDelete(u.id, u.email)}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" /> Eliminar
                         </button>

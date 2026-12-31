@@ -259,7 +259,7 @@ export default function EditarUsuarioPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-gray-400 hover:text-brand-gray-600 cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-gray-500 hover:text-brand-gray-600 cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="w-3.5 h-3.5" />
@@ -339,7 +339,7 @@ export default function EditarUsuarioPage() {
                     Plan de suscripción
                   </p>
                   {cuentaNombre ? (
-                    <p className="text-[11px] text-brand-gray-400 mt-0.5">
+                    <p className="text-[11px] text-brand-gray-500 mt-0.5">
                       Cuenta: {cuentaNombre}
                     </p>
                   ) : null}
@@ -351,7 +351,7 @@ export default function EditarUsuarioPage() {
                   <select
                     value={planCodigo}
                     onChange={(e) => setPlanCodigo(e.target.value)}
-                    className="h-8 rounded-lg border border-input bg-white px-2.5 text-sm"
+                    className="h-8 rounded-lg border border-input bg-card px-2.5 text-sm"
                   >
                     <option value="">— Sin cambiar —</option>
                     {planes.map((p) => (
@@ -371,7 +371,7 @@ export default function EditarUsuarioPage() {
                       onChange={(e) =>
                         setPlanPeriodo(e.target.value === "anual" ? "anual" : "mensual")
                       }
-                      className="h-8 rounded-lg border border-input bg-white px-2.5 text-sm"
+                      className="h-8 rounded-lg border border-input bg-card px-2.5 text-sm"
                     >
                       <option value="mensual">Mensual</option>
                       <option value="anual">Anual</option>
@@ -384,7 +384,7 @@ export default function EditarUsuarioPage() {
                     <select
                       value={planEstado}
                       onChange={(e) => setPlanEstado(e.target.value)}
-                      className="h-8 rounded-lg border border-input bg-white px-2.5 text-sm"
+                      className="h-8 rounded-lg border border-input bg-card px-2.5 text-sm"
                     >
                       <option value="activo">Activo</option>
                       <option value="gracia">Gracia</option>
@@ -419,7 +419,7 @@ export default function EditarUsuarioPage() {
                 type="checkbox"
                 checked={activo}
                 onChange={(e) => setActivo(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30"
               />
               <span className="text-xs font-medium text-brand-gray-700">Usuario activo</span>
             </label>

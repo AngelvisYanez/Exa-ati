@@ -24,9 +24,9 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/apiFetch";
 const ESTADO_COLORS: Record<string, string> = {
   AUTORIZADO: 'bg-success-pale text-success',
-  EN_PROCESO: 'bg-amber-100 text-amber-800',
-  FIRMADO: 'bg-sky-100 text-brand-sky',
-  RECHAZADO: 'bg-red-100 text-brand-red',
+  EN_PROCESO: 'bg-aviso-pale text-aviso',
+  FIRMADO: 'bg-info-pale text-info',
+  RECHAZADO: 'bg-error-pale text-acento',
   PENDIENTE: 'bg-brand-gray-100 text-brand-gray-600',
 };
 
@@ -124,8 +124,8 @@ export default function EcommerceDashboardPage() {
             </div>
           </Card>
           <Card className="p-4 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
-              <Clock className="w-5 h-5 text-amber-700" />
+            <div className="w-10 h-10 rounded-lg bg-aviso-pale flex items-center justify-center">
+              <Clock className="w-5 h-5 text-aviso" />
             </div>
             <div>
               <p className="text-xs text-brand-gray-500 font-bold uppercase">Pendientes</p>
@@ -133,8 +133,8 @@ export default function EcommerceDashboardPage() {
             </div>
           </Card>
           <Card className="p-4 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-lg bg-sky-100 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-brand-sky" />
+            <div className="w-10 h-10 rounded-lg bg-info-pale flex items-center justify-center">
+              <TrendingUp className="w-5 h-5 text-info" />
             </div>
             <div>
               <p className="text-xs text-brand-gray-500 font-bold uppercase">Total Ventas</p>
@@ -181,7 +181,7 @@ export default function EcommerceDashboardPage() {
             <EmptyState
               icon={<ShoppingCart className="w-5 h-5" />}
               title="No hay facturas eCommerce."
-              action={<Link href="/comercio/facturar" className="text-brand-red underline">Crear primera factura</Link>}
+              action={<Link href="/comercio/facturar" className="text-acento underline">Crear primera factura</Link>}
               compact
             />
           ) : view === "lista" ? (
@@ -203,7 +203,7 @@ export default function EcommerceDashboardPage() {
                     <TableCell className="p-3">
                       <div className="flex flex-col">
                         <span className="font-mono font-bold">{f.serie}-{f.secuencial}</span>
-                        <span className="text-[10px] text-brand-gray-400">{f.fecha_emision ? new Date(f.fecha_emision).toLocaleDateString('es-EC') : '—'}</span>
+                        <span className="text-[10px] text-brand-gray-500">{f.fecha_emision ? new Date(f.fecha_emision).toLocaleDateString('es-EC') : '—'}</span>
                       </div>
                     </TableCell>
                     <TableCell className="p-3 font-medium">{f.receptor_razon_social || '—'}</TableCell>

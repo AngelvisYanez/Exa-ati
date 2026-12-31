@@ -30,7 +30,7 @@ import {
 } from "./_lib/inventario";
 
 const RESUMEN_VACIO: Resumen = { total: 0, disponibles: 0, bajo: 0, agotado: 0 };
-const ESTILO_TOAST = { background: "#1C1917", color: "#FFFFFF", border: "none" } as const;
+const ESTILO_TOAST = { background: "#1C1917", color: "#FFFFFF", border: "1px solid rgb(255 255 255 / 0.15)" } as const;
 
 export default function InventarioPage() {
   const { hasSriLinked } = useAuth();
@@ -205,7 +205,7 @@ export default function InventarioPage() {
     return (
       <>
         <title>Inventario - EXA ATI</title>
-        <Topbar title="Inventario" />
+        <Topbar title="Inventario" hideTitle />
         <main className="ui-page flex-1">
           <EmptyState icon={<Package className="size-5" />} title="Vincula tu RUC del SRI en Configuración para gestionar productos." />
         </main>
@@ -219,7 +219,7 @@ export default function InventarioPage() {
   return (
     <>
       <title>Inventario - EXA ATI</title>
-      <Topbar title="Inventario" />
+      <Topbar title="Inventario" hideTitle />
       <main className={cn(posFont.className, "flex-1 bg-pos-bg px-4 py-6 text-pos-ink sm:px-6 lg:px-8")}>
         <div className="mx-auto flex max-w-[1400px] flex-col gap-5">
           <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -280,7 +280,7 @@ export default function InventarioPage() {
                     onChange={(e) => setTermino(e.target.value)}
                     placeholder="Buscar por código, nombre o código de barras…"
                     aria-label="Buscar por código, nombre o código de barras"
-                    className="h-11 w-full rounded-[10px] border border-pos-line-strong bg-white pr-3 pl-9 text-sm placeholder:text-pos-muted/80 focus:border-pos-brand focus:outline-none focus:ring-4 focus:ring-pos-brand/15"
+                    className="h-11 w-full rounded-[10px] border border-pos-line-strong bg-card pr-3 pl-9 text-sm placeholder:text-pos-muted/80 focus:border-pos-brand focus:outline-none focus:ring-4 focus:ring-pos-brand/15"
                   />
                 </div>
                 <div className="ml-auto flex items-center gap-3">
@@ -300,7 +300,7 @@ export default function InventarioPage() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-pos-line bg-white">
+              <div className="overflow-hidden rounded-2xl border border-pos-line bg-card">
                 {cargando ? (
                   <div className="p-6"><TableSkeleton rows={5} columns={6} /></div>
                 ) : errorCarga ? (
@@ -392,10 +392,10 @@ export default function InventarioPage() {
 }
 
 const TONOS = {
-  azul: { fondo: "#EFF6FF", texto: "#2563EB" },
-  verde: { fondo: "#F0FDF4", texto: "#16A34A" },
-  ambar: { fondo: "#FFF7ED", texto: "#D97706" },
-  rojo: { fondo: "#FBEAEA", texto: "#A3222A" },
+  azul: { fondo: "var(--info-pale)", texto: "var(--info)" },
+  verde: { fondo: "var(--pos-ok-bg)", texto: "var(--pos-ok)" },
+  ambar: { fondo: "var(--pos-warn-bg)", texto: "var(--pos-warn)" },
+  rojo: { fondo: "var(--error-pale)", texto: "var(--acento)" },
 } as const;
 
 function TarjetaResumen({
@@ -420,7 +420,7 @@ function TarjetaResumen({
       onClick={onClick}
       aria-pressed={activa}
       className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15",
+        "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15",
         activa ? "border-pos-brand shadow-[0_0_0_1px_var(--color-pos-brand)]" : "border-pos-line hover:border-pos-line-strong",
       )}
     >
@@ -462,7 +462,7 @@ function PasosIniciales({
             <span
               className={cn(
                 "flex size-7 items-center justify-center rounded-full text-xs font-bold",
-                p.hecho ? "bg-pos-ok text-white" : "bg-pos-brand-soft text-pos-brand",
+                p.hecho ? "bg-exito-solido text-white" : "bg-pos-brand-soft text-acento",
               )}
             >
               {i + 1}

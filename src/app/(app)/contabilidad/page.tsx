@@ -44,7 +44,7 @@ const sections = [
     title: "Plan de Cuentas",
     desc: "Administra el catálogo contable con estructura jerárquica",
     icon: BookOpen,
-    color: "bg-sky-50 text-brand-sky border-sky-200",
+    color: "bg-info-pale text-info border-brand-sky/25",
   },
   {
     href: "/contabilidad/impuestos",
@@ -65,14 +65,14 @@ const sections = [
     title: "Catálogos",
     desc: "Mantenimiento de tablas del sistema contable",
     icon: Library,
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    color: "bg-aviso-pale text-aviso border-brand-amber/40",
   },
   {
     href: "/cuentas-por-cobrar",
     title: "Cuentas por Cobrar",
     desc: "Controla facturas a crédito, saldos y pagos de clientes",
     icon: HandCoins,
-    color: "bg-sky-50 text-sky-700 border-sky-200",
+    color: "bg-info-pale text-info border-brand-sky/25",
   },
   {
     href: "/cuentas-por-pagar",
@@ -87,7 +87,7 @@ export default function ContabilidadPage() {
   return (
     <>
       <title>Contabilidad - EXA ATI</title>
-      <Topbar title="Contabilidad" />
+      <Topbar title="Contabilidad" hideTitle />
       <main className="ui-page flex-1">
         <PageHeader
           title="Módulo Contable"
@@ -108,7 +108,7 @@ export default function ContabilidadPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="text-xs text-brand-gray-500 leading-relaxed">{s.desc}</p>
-                    <div className="flex items-center gap-1 text-xs font-bold text-brand-red mt-3">
+                    <div className="flex items-center gap-1 text-xs font-bold text-acento mt-3">
                       Ingresar <ArrowRight className="w-3 h-3" />
                     </div>
                   </CardContent>

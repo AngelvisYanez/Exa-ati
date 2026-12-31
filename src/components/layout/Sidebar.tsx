@@ -3,7 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSidebar } from "@/contexts/SidebarContext";
@@ -21,8 +22,6 @@ import {
   Receipt,
   Bell,
   Settings,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   LogOut,
   Building2,
@@ -37,6 +36,10 @@ import {
   HandCoins,
   Wallet,
   CreditCard,
+  Contact,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
 } from "lucide-react";
 
 type NavLeaf = {
@@ -62,33 +65,26 @@ type NavGroup = {
 
 const navGroups: NavGroup[] = [
   {
-    group: "PRINCIPAL",
+    group: "",
     items: [
       {
         kind: "link",
         href: "/panel",
-        label: "Dashboard",
+        label: "Inicio",
         module: "dashboard",
-        icon: <LayoutGrid className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <LayoutGrid className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
         href: "/documentos",
         label: "Documentos",
         module: "documentos",
-        icon: <FileText className="w-[17px] h-[17px]" strokeWidth={1.8} />,
-      },
-      {
-        kind: "link",
-        href: "/comprobantes",
-        label: "Comprobantes",
-        module: "comprobantes",
-        icon: <Receipt className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <FileText className="size-[18px]" strokeWidth={1.8} />,
       },
     ],
   },
   {
-    group: "EMISIÓN",
+    group: "Emisión",
     items: [
       {
         kind: "link",
@@ -96,7 +92,7 @@ const navGroups: NavGroup[] = [
         label: "Emitir",
         module: "emitir",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <PlusCircle className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <PlusCircle className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -104,7 +100,7 @@ const navGroups: NavGroup[] = [
         label: "Cotizaciones",
         module: "emitir",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <ClipboardList className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <ClipboardList className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -112,15 +108,15 @@ const navGroups: NavGroup[] = [
         label: "Autorizaciones",
         module: "emitir",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <FileBadge className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <FileBadge className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
         href: "/punto-de-venta",
-        label: "Punto de Venta",
+        label: "Punto de venta",
         module: "pos",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <ShoppingCart className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <ShoppingCart className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -128,98 +124,36 @@ const navGroups: NavGroup[] = [
         label: "eCommerce",
         module: "ecommerce",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Store className="w-[17px] h-[17px]" strokeWidth={1.8} />,
-      },
-      {
-        kind: "link",
-        href: "/inventario",
-        label: "Inventario",
-        module: "inventario",
-        roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Package className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Store className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
         href: "/guias-remision",
-        label: "Guías de Remisión",
+        label: "Guías de remisión",
         module: "guias-remision",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Truck className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Truck className="size-[18px]" strokeWidth={1.8} />,
       },
     ],
   },
   {
-    group: "CONTABILIDAD",
+    group: "Finanzas",
     items: [
-      {
-        kind: "tree",
-        label: "Contabilidad",
-        icon: <Calculator className="w-[17px] h-[17px]" strokeWidth={1.8} />,
-        children: [
-          {
-            href: "/contabilidad",
-            label: "Resumen",
-            module: "contabilidad",
-          },
-          {
-            href: "/contabilidad/diario",
-            label: "Diario",
-            module: "contabilidad",
-            roles: ["SUPERADMIN", "ADMIN"],
-          },
-          {
-            href: "/contabilidad/balance",
-            label: "Balance",
-            module: "contabilidad",
-            roles: ["SUPERADMIN", "ADMIN"],
-          },
-          {
-            href: "/contabilidad/plan-cuentas",
-            label: "Plan de Cuentas",
-            module: "contabilidad",
-            roles: ["SUPERADMIN", "ADMIN"],
-          },
-          {
-            href: "/contabilidad/impuestos",
-            label: "Impuestos",
-            module: "contabilidad",
-            roles: ["SUPERADMIN", "ADMIN"],
-          },
-          {
-            href: "/contabilidad/posiciones-fiscales",
-            label: "Posiciones Fiscales",
-            module: "contabilidad",
-            roles: ["SUPERADMIN", "ADMIN"],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    group: "FINANZAS",
-    items: [
-      {
-        kind: "link",
-        href: "/contactos",
-        label: "Contactos",
-        module: "contactos",
-        icon: <Building2 className="w-[17px] h-[17px]" strokeWidth={1.8} />,
-      },
       {
         kind: "link",
         href: "/cuentas-por-cobrar",
-        label: "Cuentas por Cobrar",
+        label: "Cuentas por cobrar",
         module: "cuentas-por-cobrar",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <HandCoins className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <HandCoins className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
         href: "/cuentas-por-pagar",
-        label: "Cuentas por Pagar",
+        label: "Cuentas por pagar",
         module: "cuentas-por-pagar",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Wallet className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Wallet className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -227,7 +161,22 @@ const navGroups: NavGroup[] = [
         label: "Gastos",
         module: "cuentas-por-pagar",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Banknote className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Banknote className="size-[18px]" strokeWidth={1.8} />,
+      },
+      {
+        kind: "link",
+        href: "/contactos",
+        label: "Contactos",
+        module: "contactos",
+        icon: <Building2 className="size-[18px]" strokeWidth={1.8} />,
+      },
+      {
+        kind: "link",
+        href: "/inventario",
+        label: "Inventario",
+        module: "inventario",
+        roles: ["SUPERADMIN", "ADMIN"],
+        icon: <Package className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -235,25 +184,25 @@ const navGroups: NavGroup[] = [
         label: "Transportistas",
         module: "transportistas",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Truck className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Contact className="size-[18px]" strokeWidth={1.8} />,
       },
     ],
   },
   {
-    group: "DECLARACIONES",
+    group: "Impuestos y contabilidad",
     items: [
       {
         kind: "link",
         href: "/control-tributario",
-        label: "Control Tributario",
+        label: "Control tributario",
         module: "control-tributario",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <Landmark className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Landmark className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "tree",
         label: "Declaraciones",
-        icon: <ScrollText className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <ScrollText className="size-[18px]" strokeWidth={1.8} />,
         children: [
           {
             href: "/declaraciones",
@@ -281,15 +230,59 @@ const navGroups: NavGroup[] = [
           },
         ],
       },
-    ],
-  },
-  {
-    group: "NÓMINA",
-    items: [
+      {
+        kind: "link",
+        href: "/comprobantes",
+        label: "Declaraciones presentadas",
+        module: "comprobantes",
+        icon: <Receipt className="size-[18px]" strokeWidth={1.8} />,
+      },
+      {
+        kind: "tree",
+        label: "Contabilidad",
+        icon: <Calculator className="size-[18px]" strokeWidth={1.8} />,
+        children: [
+          {
+            href: "/contabilidad",
+            label: "Resumen",
+            module: "contabilidad",
+          },
+          {
+            href: "/contabilidad/diario",
+            label: "Diario",
+            module: "contabilidad",
+            roles: ["SUPERADMIN", "ADMIN"],
+          },
+          {
+            href: "/contabilidad/balance",
+            label: "Balance",
+            module: "contabilidad",
+            roles: ["SUPERADMIN", "ADMIN"],
+          },
+          {
+            href: "/contabilidad/plan-cuentas",
+            label: "Plan de cuentas",
+            module: "contabilidad",
+            roles: ["SUPERADMIN", "ADMIN"],
+          },
+          {
+            href: "/contabilidad/impuestos",
+            label: "Impuestos",
+            module: "contabilidad",
+            roles: ["SUPERADMIN", "ADMIN"],
+          },
+          {
+            href: "/contabilidad/posiciones-fiscales",
+            label: "Posiciones fiscales",
+            module: "contabilidad",
+            roles: ["SUPERADMIN", "ADMIN"],
+          },
+        ],
+      },
       {
         kind: "tree",
         label: "Nómina",
-        icon: <Users className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Users className="size-[18px]" strokeWidth={1.8} />,
         children: [
           {
             href: "/nomina/empleados",
@@ -314,21 +307,14 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    group: "INTELIGENCIA IA",
+    group: "",
     items: [
       {
         kind: "link",
         href: "/asistente",
         label: "Asistente IA",
         module: "chat",
-        icon: <MessageSquare className="w-[17px] h-[17px]" strokeWidth={1.8} />,
-      },
-      {
-        kind: "link",
-        href: "/suscripcion",
-        label: "Planes",
-        module: "configuracion",
-        icon: <CreditCard className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <MessageSquare className="size-[18px]" strokeWidth={1.8} />,
       },
       {
         kind: "link",
@@ -336,29 +322,26 @@ const navGroups: NavGroup[] = [
         label: "Auditoría IA",
         module: "auditoria-ia",
         roles: ["SUPERADMIN", "ADMIN"],
-        icon: <ShieldCheck className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <ShieldCheck className="size-[18px]" strokeWidth={1.8} />,
       },
-    ],
-  },
-  {
-    group: "CANALES",
-    items: [
       {
         kind: "link",
         href: "/notificaciones",
         label: "Notificaciones",
         module: "notificaciones",
-        icon: <Bell className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Bell className="size-[18px]" strokeWidth={1.8} />,
       },
-    ],
-  },
-  {
-    group: "ADMINISTRACIÓN",
-    items: [
+      {
+        kind: "link",
+        href: "/suscripcion",
+        label: "Planes",
+        module: "configuracion",
+        icon: <CreditCard className="size-[18px]" strokeWidth={1.8} />,
+      },
       {
         kind: "tree",
         label: "Administración",
-        icon: <Shield className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Shield className="size-[18px]" strokeWidth={1.8} />,
         children: [
           {
             href: "/administracion",
@@ -428,23 +411,18 @@ const navGroups: NavGroup[] = [
           },
           {
             href: "/administracion/pruebas",
-            label: "Pruebas Diagnóstico",
+            label: "Pruebas de diagnóstico",
             module: "admin",
             roles: ["ADMIN", "SUPERADMIN"],
           },
         ],
       },
-    ],
-  },
-  {
-    group: "SISTEMA",
-    items: [
       {
         kind: "link",
         href: "/configuracion",
         label: "Configuración",
         module: "configuracion",
-        icon: <Settings className="w-[17px] h-[17px]" strokeWidth={1.8} />,
+        icon: <Settings className="size-[18px]" strokeWidth={1.8} />,
       },
     ],
   },
@@ -488,6 +466,14 @@ function isRouteActive(
   return !hasDeeperMatch;
 }
 
+const itemBase =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors duration-150 md:min-h-9 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acento encogido:justify-center encogido:px-0";
+const itemInactivo = "text-sidebar-foreground hover:bg-sidebar-accent";
+const itemActivo = "bg-activo font-semibold text-acento";
+
+/** Encogido solo aplica en escritorio: en móvil el cajón muestra siempre las etiquetas. */
+const enEscritorio = () => window.matchMedia("(width >= 48rem)").matches;
+
 function SidebarTree({
   node,
   pathname,
@@ -505,8 +491,10 @@ function SidebarTree({
   );
   const [openOverride, setOpenOverride] = useState<boolean | null>(null);
   const [wasActive, setWasActive] = useState(containsActive);
-  const [flyoutOpen, setFlyoutOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [flyout, setFlyout] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const panelId = useId();
 
   // Al entrar a un módulo se resetea el override para auto-expandirlo
   if (wasActive !== containsActive) {
@@ -516,129 +504,105 @@ function SidebarTree({
   const open = openOverride ?? containsActive;
 
   useEffect(() => {
-    if (!flyoutOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setFlyoutOpen(false);
-      }
+    if (!flyout) return;
+    panel.current?.querySelector("a")?.focus({ preventScroll: true });
+    const cerrar = () => setFlyout(null);
+    const fuera = (e: Event) => {
+      const target = e.target as Node;
+      if (!panel.current?.contains(target) && !button.current?.contains(target)) cerrar();
     };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [flyoutOpen]);
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      cerrar();
+      button.current?.focus();
+    };
+    document.addEventListener("mousedown", fuera);
+    document.addEventListener("focusin", fuera);
+    document.addEventListener("scroll", fuera, true);
+    document.addEventListener("keydown", tecla);
+    window.addEventListener("resize", cerrar);
+    return () => {
+      document.removeEventListener("mousedown", fuera);
+      document.removeEventListener("focusin", fuera);
+      document.removeEventListener("scroll", fuera, true);
+      document.removeEventListener("keydown", tecla);
+      window.removeEventListener("resize", cerrar);
+    };
+  }, [flyout]);
 
-  if (collapsed) {
-    return (
-      <div ref={rootRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setFlyoutOpen((v) => !v)}
-          title={node.label}
-          aria-expanded={flyoutOpen}
-          className={`
-            w-full py-2.5 flex justify-center rounded-lg transition-all duration-150 cursor-pointer
-            ${
-              containsActive
-                ? "text-brand-red bg-brand-red-subtle"
-                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-            }
-          `}
-        >
-          {node.icon}
-        </button>
-        {flyoutOpen && (
-          <div className="absolute left-full ml-2 top-0 z-[60] min-w-[190px] bg-popover text-popover-foreground border border-sidebar-border rounded-lg shadow-lg p-1.5 flex flex-col gap-0.5 text-left">
-            <span className="px-2 pt-1 pb-1.5 text-[9px] font-bold uppercase tracking-widest text-muted-foreground whitespace-nowrap">
-              {node.label}
-            </span>
-            {node.children.map((leaf) => {
-              const isActive = isRouteActive(pathname, leaf.href, childHrefs);
-              return (
-                <Link
-                  key={leaf.href}
-                  href={leaf.href}
-                  onClick={() => {
-                    setFlyoutOpen(false);
-                    onNavigate();
-                  }}
-                  className={`
-                    rounded-md px-2 py-1.5 text-[12px] whitespace-nowrap transition-colors duration-150
-                    ${
-                      isActive
-                        ? "bg-brand-red text-white font-semibold"
-                        : "hover:bg-sidebar-accent font-medium"
-                    }
-                  `}
-                >
-                  {leaf.label}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
+  function toggle() {
+    if (!collapsed || !enEscritorio()) {
+      setOpenOverride(!open);
+      return;
+    }
+    if (flyout || !button.current) {
+      setFlyout(null);
+      return;
+    }
+    const { top, bottom } = button.current.getBoundingClientRect();
+    const left = (button.current.closest("aside") ?? button.current).getBoundingClientRect().right + 8;
+    // Se abre hacia el lado con más espacio para no salirse de la pantalla.
+    setFlyout(top < window.innerHeight / 2
+      ? { left, top }
+      : { left, bottom: window.innerHeight - bottom });
   }
+
+  const links = (className: string, onClick: () => void) =>
+    node.children.map((leaf) => {
+      const active = isRouteActive(pathname, leaf.href, childHrefs);
+      return (
+        <Link
+          key={leaf.href}
+          href={leaf.href}
+          onClick={onClick}
+          aria-current={active ? "page" : undefined}
+          className={`flex items-center rounded-lg px-2.5 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acento ${className} ${active ? itemActivo : itemInactivo}`}
+        >
+          {leaf.label}
+        </Link>
+      );
+    });
 
   return (
     <div className="flex flex-col">
       <button
+        ref={button}
         type="button"
-        onClick={() => setOpenOverride(!open)}
-        aria-expanded={open}
-        className={`
-          flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-all duration-150 w-full cursor-pointer
-          ${
-            containsActive
-              ? "text-sidebar-foreground font-semibold bg-sidebar-accent/60"
-              : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground font-medium"
-          }
-        `}
+        onClick={toggle}
+        title={collapsed ? node.label : undefined}
+        aria-label={node.label}
+        aria-expanded={collapsed ? Boolean(flyout) : open}
+        aria-controls={flyout ? panelId : undefined}
+        className={`${itemBase} cursor-pointer hover:bg-sidebar-accent ${containsActive ? "font-semibold text-acento encogido:bg-activo" : "text-sidebar-foreground"}`}
       >
         <span className="shrink-0">{node.icon}</span>
-        <span className="text-[12.5px] truncate flex-1 text-left">
-          {node.label}
-        </span>
+        <span className="min-w-0 flex-1 truncate encogido:hidden">{node.label}</span>
         <ChevronDown
-          className={`
-            w-3 h-3 shrink-0 text-muted-foreground transition-transform duration-200 ease-in-out
-            ${open ? "rotate-180" : ""}
-          `}
-          strokeWidth={2.2}
+          aria-hidden
+          className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 encogido:hidden ${open ? "rotate-180" : ""}`}
         />
       </button>
 
-      {/* Panel deslizante de hijos */}
-      <div
-        className={`
-          grid transition-[grid-template-rows,opacity] duration-200 ease-in-out
-          ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}
-        `}
-      >
-        <div className="overflow-hidden">
-          <div className="ml-[18px] border-l border-sidebar-border pl-2 mt-0.5 mb-1 flex flex-col gap-0.5">
-            {node.children.map((leaf) => {
-              const isActive = isRouteActive(pathname, leaf.href, childHrefs);
-              return (
-                <Link
-                  key={leaf.href}
-                  href={leaf.href}
-                  onClick={onNavigate}
-                  className={`
-                    rounded-md px-2 py-1.5 text-[12px] truncate transition-all duration-150
-                    ${
-                      isActive
-                        ? "bg-brand-red text-white font-semibold shadow-xs hover:bg-brand-red-mid"
-                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground font-medium"
-                    }
-                  `}
-                >
-                  {leaf.label}
-                </Link>
-              );
-            })}
-          </div>
+      {open && (
+        <div className="mt-0.5 mb-1 ml-[19px] flex flex-col gap-0.5 border-l border-sidebar-border pl-2 encogido:hidden">
+          {links("min-h-11 md:min-h-8", onNavigate)}
         </div>
-      </div>
+      )}
+
+      {flyout && createPortal(
+        <div
+          ref={panel}
+          id={panelId}
+          role="group"
+          aria-label={node.label}
+          style={flyout}
+          className="fixed z-[60] flex max-h-[calc(100dvh-1rem)] min-w-52 flex-col gap-0.5 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+        >
+          <span className="px-2.5 pt-1 pb-1.5 text-[13px] font-semibold text-muted-foreground">{node.label}</span>
+          {links("min-h-9 shrink-0 whitespace-nowrap", () => { setFlyout(null); onNavigate(); })}
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
@@ -647,6 +611,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { logout, user } = useAuth();
   const { collapsed, setCollapsed, mobileOpen, setMobileOpen } = useSidebar();
+  const [plegados, setPlegados] = useState<string[]>([]);
 
   const authUser: AuthUser = user
     ? { rol: user.rol, modulos: user.modulos ?? null }
@@ -658,6 +623,13 @@ export default function Sidebar() {
   };
 
   const closeMobile = () => setMobileOpen(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileOpen(false); };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [mobileOpen, setMobileOpen]);
 
   const allowedNavGroups = navGroups
     .map((group) => ({
@@ -679,125 +651,116 @@ export default function Sidebar() {
     }))
     .filter((group) => group.items.length > 0);
 
-  const sidebarWidth = collapsed ? "w-14" : "w-60";
-
   return (
     <>
       <aside
+        aria-label="Menú principal"
         className={`
-          ${sidebarWidth} bg-sidebar border-r border-sidebar-border
-          h-screen flex flex-col fixed top-0 left-0 z-50
-          transition-all duration-200 ease-in-out select-none
-          md:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
+          fixed top-0 left-0 z-[60] flex h-dvh w-[min(300px,85vw)] flex-col border-r border-sidebar-border bg-sidebar select-none
+          transition-[width,translate,visibility] duration-200 ease-out motion-reduce:transition-none
+          md:visible md:z-50 md:w-(--sidebar-w) md:translate-x-0
+          ${mobileOpen ? "translate-x-0" : "invisible -translate-x-full"}
         `}
       >
-        {/* HEADER: logo + collapse */}
-        <div className="h-14 flex items-center justify-center px-3 border-b border-sidebar-border shrink-0 relative">
-          {collapsed ? (
-            <Image
-              src="/favicon.png"
-              alt="exa — Asistente Tributario Inteligente"
-              width={28}
-              height={28}
-              priority
-              className="size-7 object-contain"
-            />
-          ) : (
-            <BrandLogo
-              variant="onLight"
-              priority
-              className="h-8 w-auto max-w-[168px] object-contain object-left"
-            />
-          )}
+        <div className="flex shrink-0 items-center justify-between gap-2 py-2 pr-3 pl-5 encogido:flex-col encogido:gap-1 encogido:px-3">
+          <span className="flex h-11 items-center encogido:hidden">
+            <BrandLogo variant="onLight" priority className="h-auto w-[156px] dark:hidden" />
+            <BrandLogo variant="onDark" className="hidden h-auto w-[156px] dark:block" />
+          </span>
+          <span className="hidden h-11 items-center encogido:flex">
+            <Image src="/exa-mark.png" alt="EXA ATI" width={34} height={34} className="h-auto w-[34px] dark:brightness-200" />
+          </span>
           <button
+            type="button"
             onClick={() => setCollapsed(!collapsed)}
-            className="hidden md:flex absolute -right-3 top-1/2 -translate-y-1/2 w-5 h-7 bg-sidebar border border-sidebar-border rounded-r-md text-muted-foreground hover:text-sidebar-foreground items-center justify-center transition-colors duration-150 cursor-pointer shadow-sm z-10"
-            title={collapsed ? "Expandir menú" : "Colapsar menú"}
+            className="hidden size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acento md:flex"
+            title={collapsed ? "Abrir menú" : "Encoger menú"}
+            aria-label={collapsed ? "Abrir menú" : "Encoger menú"}
           >
-            {collapsed ? (
-              <ChevronRight className="w-2.5 h-2.5" strokeWidth={2.5} />
-            ) : (
-              <ChevronLeft className="w-2.5 h-2.5" strokeWidth={2.5} />
-            )}
+            {collapsed ? <PanelLeftOpen aria-hidden className="size-5" strokeWidth={1.8} /> : <PanelLeftClose aria-hidden className="size-5" strokeWidth={1.8} />}
+          </button>
+          <button
+            type="button"
+            onClick={closeMobile}
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent md:hidden"
+            aria-label="Cerrar menú"
+          >
+            <X aria-hidden className="size-5" />
           </button>
         </div>
 
-        <nav className="flex-1 py-2 flex flex-col overflow-y-auto overflow-x-hidden">
-          {allowedNavGroups.map((group, gi) => (
-            <div key={gi} className="flex flex-col">
-              {!collapsed && (
-                <span className="px-4 pt-4 pb-1 text-[9px] font-bold text-muted-foreground tracking-widest uppercase">
-                  {group.group}
-                </span>
-              )}
-              {collapsed && gi > 0 && <div className="mx-3 my-2 h-px bg-sidebar-border" />}
+        <nav aria-label="Principal" className="flex flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto pr-0.5 pb-3 pl-3 [scrollbar-gutter:stable] encogido:px-3 encogido:[scrollbar-gutter:auto] encogido:[scrollbar-width:none]!">
+          {allowedNavGroups.map((group, gi) => {
+            const plegado = plegados.includes(group.group);
+            return (
+              <div key={gi} className={`flex flex-col gap-0.5 ${gi > 0 ? "border-t border-brand-gray-100 pt-2.5" : ""}`}>
+                {group.group && (
+                  <button
+                    type="button"
+                    aria-expanded={!plegado}
+                    onClick={() => setPlegados((lista) => plegado ? lista.filter((g) => g !== group.group) : [...lista, group.group])}
+                    className="flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-2.5 text-left text-[13px] font-semibold text-muted-foreground hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acento encogido:hidden"
+                  >
+                    {group.group}
+                    <ChevronDown aria-hidden className={`size-4 transition-transform duration-200 ${plegado ? "-rotate-90" : ""}`} />
+                  </button>
+                )}
+                <div className={`flex-col gap-0.5 encogido:flex ${plegado ? "hidden" : "flex"}`}>
+                  {group.items.map((item) => {
+                    if (item.kind === "tree") {
+                      return (
+                        <SidebarTree
+                          key={item.label}
+                          node={item}
+                          pathname={pathname ?? null}
+                          collapsed={collapsed}
+                          onNavigate={closeMobile}
+                        />
+                      );
+                    }
 
-              <div className="flex flex-col gap-0.5 px-1.5">
-                {group.items.map((item) => {
-                  if (item.kind === "tree") {
+                    const isActive = isRouteActive(pathname, item.href, [item.href]);
                     return (
-                      <SidebarTree
-                        key={item.label}
-                        node={item}
-                        pathname={pathname ?? null}
-                        collapsed={collapsed}
-                        onNavigate={closeMobile}
-                      />
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={closeMobile}
+                        title={collapsed ? item.label : undefined}
+                        aria-label={item.label}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`${itemBase} ${isActive ? itemActivo : itemInactivo}`}
+                      >
+                        <span className="shrink-0">{item.icon}</span>
+                        <span className="min-w-0 truncate encogido:hidden">{item.label}</span>
+                      </Link>
                     );
-                  }
-
-                  const isActive = isRouteActive(pathname, item.href, [item.href]);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={closeMobile}
-                      title={collapsed ? item.label : undefined}
-                      className={`
-                        flex items-center gap-2.5 rounded-lg transition-all duration-150 group relative
-                        ${collapsed ? "px-0 py-2.5 justify-center" : "px-2.5 py-2"}
-                        ${isActive
-                          ? "bg-brand-red text-white font-semibold shadow-xs hover:bg-brand-red-mid"
-                          : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground font-medium"
-                        }
-                      `}
-                    >
-                      <span className="shrink-0">{item.icon}</span>
-                      {!collapsed && (
-                        <span className="text-[12.5px] font-medium truncate flex-1">{item.label}</span>
-                      )}
-                      {collapsed && (
-                        <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 bg-popover text-popover-foreground text-xs font-medium px-2 py-1 rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
-                          {item.label}
-                        </div>
-                      )}
-                    </Link>
-                  );
-                })}
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
 
-        <div className="shrink-0 border-t border-sidebar-border p-2">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className={`flex items-center gap-2.5 rounded-lg transition-all duration-150 w-full cursor-pointer text-sidebar-foreground/70 hover:text-brand-red hover:bg-brand-red-subtle
-              ${collapsed ? "justify-center px-0 py-2.5" : "px-2.5 py-2"}
-            `}
-            title="Cerrar sesión"
-          >
-            <LogOut className="w-4 h-4 shrink-0" strokeWidth={2} />
-            {!collapsed && <span className="text-[12.5px] font-medium">Cerrar sesión</span>}
-          </button>
+        <div className="safe-area-bottom shrink-0 border-t border-sidebar-border">
+          <div className="px-3 py-2">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={`${itemBase} ${itemInactivo} cursor-pointer`}
+              title={collapsed ? "Cerrar sesión" : undefined}
+              aria-label="Cerrar sesión"
+            >
+              <LogOut aria-hidden className="size-[18px] shrink-0" strokeWidth={1.8} />
+              <span className="encogido:hidden">Cerrar sesión</span>
+            </button>
+          </div>
         </div>
       </aside>
 
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 bg-black/30 z-40 md:hidden"
+          className="fixed inset-0 z-[55] bg-black/40 md:hidden"
         />
       )}
     </>

@@ -277,7 +277,7 @@ export default function DiarioPage() {
                 {" · "}
                 <span className="font-mono">Haber: ${totalHaber.toFixed(2)}</span>
                 {" · "}
-                <Badge className={cuadra ? "bg-success-pale text-success" : "bg-red-100 text-brand-red"}>
+                <Badge className={cuadra ? "bg-success-pale text-success" : "bg-error-pale text-acento"}>
                   {cuadra ? "Cuadrado" : "Descuadrado"}
                 </Badge>
               </div>

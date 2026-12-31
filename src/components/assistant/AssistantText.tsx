@@ -19,7 +19,7 @@ export function AssistantText({ children, onNavigate }: { children: string; onNa
           ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children, start }) => <ol start={start} className="list-decimal space-y-1 pl-5">{children}</ol>,
           a: ({ href, children }) => href && moduleLink(href)
-            ? <Link href={href} onClick={onNavigate} className="font-semibold text-brand-red underline">{children}</Link>
+            ? <Link href={href} onClick={onNavigate} className="font-semibold text-acento underline">{children}</Link>
             : <>{children}</>,
           pre: ({ children }) => <pre className="overflow-x-auto">{children}</pre>,
           table: ({ children }) => <div tabIndex={0} role="region" aria-label="Tabla de la respuesta" className="overflow-x-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-red"><table className="w-full border-collapse text-left tabular-nums">{children}</table></div>,

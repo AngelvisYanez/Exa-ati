@@ -19,7 +19,7 @@ const initialWaMessages: WaMessage[] = [];
 
 const estadoConfig: Record<string, { label: string; color: string; bg: string }> = {
   DESCONECTADO: { label: "Desconectado", color: "text-brand-gray-600", bg: "bg-brand-gray-100" },
-  VINCULANDO: { label: "Falta escanear", color: "text-amber-700", bg: "bg-amber-50" },
+  VINCULANDO: { label: "Falta escanear", color: "text-aviso", bg: "bg-aviso-pale" },
   CONECTADO: { label: "Conectado", color: "text-success", bg: "bg-success-pale" },
 };
 
@@ -424,7 +424,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
 
   if (!sriClient.isAuthenticated()) {
     return (
-      <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
+      <div className="bg-aviso-pale border border-brand-amber/40 text-aviso text-sm rounded-xl px-4 py-3">
         Inicia sesión para configurar acceso móvil y WhatsApp.
       </div>
     );
@@ -433,7 +433,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
   return (
     <div className="flex flex-col gap-5">
       {actionMsg && (
-        <div className="bg-sky-50 border border-sky-200 text-brand-sky text-sm rounded-xl px-4 py-3">
+        <div className="bg-info-pale border border-brand-sky/25 text-info text-sm rounded-xl px-4 py-3">
           {actionMsg}
         </div>
       )}
@@ -441,7 +441,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
         <div className="flex flex-col gap-5">
           {/* Acceso móvil */}
-          <section className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+          <section className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-[13px] font-bold text-brand-gray-700 uppercase tracking-wide">
@@ -458,20 +458,20 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                   El código sirve una sola vez y vence en 10 minutos. No lo compartas: abre tu sesión en el celular.
                 </p>
                 {mobileUrl && (
-                  <p className="text-[11px] font-mono text-brand-gray-400 bg-brand-gray-50 border border-brand-gray-100 rounded-lg px-3 py-2 break-all">
+                  <p className="text-[11px] font-mono text-brand-gray-500 bg-brand-gray-50 border border-brand-gray-100 rounded-lg px-3 py-2 break-all">
                     {mobileUrl}
                   </p>
                 )}
               </div>
-              <div className="shrink-0 bg-brand-gray-50 border border-brand-gray-200 rounded-xl p-3">
+              <div className="tema-claro shrink-0 bg-white border border-brand-gray-200 rounded-xl p-3">
                 {loadingMobile ? (
-                  <div className="w-40 h-40 flex items-center justify-center text-xs text-brand-gray-400">
+                  <div className="w-40 h-40 flex items-center justify-center text-xs text-brand-gray-500">
                     Generando QR…
                   </div>
                 ) : mobileQr ? (
                   <img src={mobileQr} alt="QR acceso móvil" className="w-40 h-40 block" />
                 ) : (
-                  <div className="w-40 h-40 flex items-center justify-center text-xs text-brand-gray-400 text-center px-3">
+                  <div className="w-40 h-40 flex items-center justify-center text-xs text-brand-gray-500 text-center px-3">
                     No se pudo generar el QR
                   </div>
                 )}
@@ -480,7 +480,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
           </section>
 
           {/* WhatsApp */}
-          <section className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+          <section className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-brand-gray-100 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-[13px] font-bold text-brand-gray-700 uppercase tracking-wide">
@@ -502,7 +502,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                 )}
 
                 {!servicioDisponible && waEstado !== "DESCONECTADO" && (
-                  <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  <p className="text-sm text-aviso bg-aviso-pale border border-brand-amber/40 rounded-xl px-4 py-3">
                     El servicio de WhatsApp no responde. No recibirás avisos hasta que se recupere.
                   </p>
                 )}
@@ -541,7 +541,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                         Cancelar vinculación
                       </button>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-brand-gray-200 shrink-0">
+                    <div className="tema-claro bg-white p-3 rounded-xl border border-brand-gray-200 shrink-0">
                       {waQr ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={waQr} alt="Código QR para vincular WhatsApp" className="w-56 h-56 block" />
@@ -556,7 +556,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
 
                 {waEstado === "CONECTADO" && (
                   <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between bg-success-pale border border-emerald-100 rounded-xl px-4 py-3">
+                    <div className="flex items-center justify-between bg-success-pale border border-success-light/40 rounded-xl px-4 py-3">
                       <div>
                         <p className="text-[10px] text-success font-semibold uppercase">Número vinculado</p>
                         <p className="text-sm font-bold text-success font-mono mt-0.5">{waNumero}</p>
@@ -564,7 +564,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                     </div>
 
                     {!canalActivo && (
-                      <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                      <p className="text-sm text-aviso bg-aviso-pale border border-brand-amber/40 rounded-xl px-4 py-3">
                         El canal WhatsApp está apagado: no recibirás avisos hasta que lo actives en la pestaña Notificaciones.
                       </p>
                     )}
@@ -586,7 +586,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                               key={opcion.tipo}
                               className={`text-center text-sm font-semibold px-3 py-2 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-red/30 ${
                                 tipoSel === opcion.tipo
-                                  ? "border-brand-red bg-brand-red/5 text-brand-red"
+                                  ? "border-brand-red bg-brand-red/5 text-acento"
                                   : "border-brand-gray-200 text-brand-gray-600 hover:bg-brand-gray-50"
                               }`}
                             >
@@ -648,7 +648,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                             </button>
                           </div>
                           {listasError ? (
-                            <p role="alert" className="text-xs text-brand-red">{listasError}</p>
+                            <p role="alert" className="text-xs text-acento">{listasError}</p>
                           ) : !listas && cargandoListas ? (
                             <p role="status" className="text-xs text-brand-gray-500">
                               {tipoSel === "grupo" ? "Leyendo los grupos de tu WhatsApp…" : "Leyendo los canales de tu WhatsApp…"}
@@ -669,7 +669,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                               }}
                               aria-invalid={!!destinoError}
                               aria-describedby={destinoError ? "wa-destino-error wa-destino-ayuda" : "wa-destino-ayuda"}
-                              className="min-w-0 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 bg-white focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+                              className="min-w-0 border border-brand-gray-200 rounded-lg px-3 py-2 text-sm text-brand-gray-700 bg-card focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
                             >
                               <option value="" disabled>
                                 {tipoSel === "grupo" ? "Elige un grupo" : "Elige un canal"}
@@ -683,7 +683,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                       )}
 
                       {destinoError && (
-                        <p id="wa-destino-error" role="alert" className="text-xs text-brand-red">{destinoError}</p>
+                        <p id="wa-destino-error" role="alert" className="text-xs text-acento">{destinoError}</p>
                       )}
                       <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
                         <p id="wa-destino-ayuda" className="text-xs text-brand-gray-500">{resumenDestino}</p>
@@ -702,7 +702,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                       {avisos.map((aviso) => (
                         <label
                           key={aviso.codigo}
-                          className={`flex items-start gap-2.5 text-sm ${aviso.incluido ? "text-brand-gray-700 cursor-pointer" : "text-brand-gray-400 cursor-not-allowed"}`}
+                          className={`flex items-start gap-2.5 text-sm ${aviso.incluido ? "text-brand-gray-700 cursor-pointer" : "text-brand-gray-500 cursor-not-allowed"}`}
                         >
                           <input
                             type="checkbox"
@@ -771,7 +771,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                           </button>
                         </div>
                         {limiteError && (
-                          <p id="wa-limite-error" role="alert" className="text-xs text-brand-red">{limiteError}</p>
+                          <p id="wa-limite-error" role="alert" className="text-xs text-acento">{limiteError}</p>
                         )}
                         <p id="wa-limite-ayuda" className="text-xs text-brand-gray-500">
                           Tu plan permite hasta {topeDiario} al día{cupoMensual ? ` y ${cupoMensual} al mes` : ""}. Al llegar al límite, los demás avisos del día no salen por WhatsApp, pero siguen en Notificaciones.
@@ -800,7 +800,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                       <button
                         onClick={handleDisconnectWa}
                         disabled={loadingWa}
-                        className="border border-brand-red-pale text-brand-red text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-red-subtle cursor-pointer disabled:opacity-50"
+                        className="border border-brand-red-pale text-acento text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-red-subtle cursor-pointer disabled:opacity-50"
                       >
                         Desvincular
                       </button>
@@ -814,17 +814,17 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
         </div>
 
         {/* Vista previa chat */}
-        <section className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden flex flex-col h-fit xl:sticky xl:top-6">
+        <section className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden flex flex-col h-fit xl:sticky xl:top-6">
           <div className="px-4 py-3 border-b border-brand-gray-100 bg-[#075e54] text-white">
             <p className="text-xs font-bold">Asistente IA</p>
             <p className="text-[10px] text-white/70">Prueba el asistente aquí. No responde por WhatsApp.</p>
           </div>
           <div
             ref={waBodyRef}
-            className="flex-1 min-h-[280px] max-h-[360px] overflow-y-auto px-3 py-3 flex flex-col gap-2 bg-[#e5ddd5]"
+            className="flex-1 min-h-[280px] max-h-[360px] overflow-y-auto px-3 py-3 flex flex-col gap-2 bg-[#e5ddd5] tema-claro"
           >
             {waMessages.length === 0 && !waTyping && (
-              <div className="self-center text-center text-[11px] text-brand-gray-500 px-4 py-8">
+              <div className="self-center text-center text-[11px] text-brand-gray-700 px-4 py-8">
                 Envía un mensaje o una notificación de prueba para iniciar la conversación.
               </div>
             )}
@@ -835,7 +835,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                   key={msg.id}
                   className={`max-w-[90%] px-2.5 py-1.5 rounded-lg text-xs leading-relaxed shadow-sm ${
                     isIn
-                      ? "self-start bg-white rounded-tl-none text-brand-gray-800"
+                      ? "self-start bg-card rounded-tl-none text-brand-gray-800"
                       : "self-end bg-[#dcf8c6] rounded-tr-none text-brand-gray-800"
                   }`}
                 >
@@ -847,12 +847,12 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                   ) : (
                     msg.text
                   )}
-                  <span className="text-[9px] text-brand-gray-400 float-right ml-2 mt-1">{msg.time}</span>
+                  <span className="text-[9px] text-brand-gray-500 float-right ml-2 mt-1">{msg.time}</span>
                 </div>
               );
             })}
             {waTyping && (
-              <div className="self-start bg-white rounded-lg px-3 py-2 text-xs text-brand-gray-400">
+              <div className="self-start bg-card rounded-lg px-3 py-2 text-xs text-brand-gray-500">
                 escribiendo…
               </div>
             )}
@@ -862,7 +862,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
                   <button
                     key={q}
                     onClick={() => handleWaSend(q)}
-                    className="bg-white hover:bg-brand-gray-50 text-[#075e54] text-[11px] font-semibold py-2 rounded-lg border border-brand-gray-200 cursor-pointer"
+                    className="bg-card hover:bg-brand-gray-50 text-[#075e54] text-[11px] font-semibold py-2 rounded-lg border border-brand-gray-200 cursor-pointer"
                   >
                     {q}
                   </button>
@@ -870,7 +870,7 @@ export default function WhatsAppMobilePanel({ permitido, onChange }: WhatsAppMob
               </div>
             )}
           </div>
-          <div className="p-2 border-t border-brand-gray-100 flex gap-2 bg-white">
+          <div className="p-2 border-t border-brand-gray-100 flex gap-2 bg-card">
             <input
               className="flex-1 border border-brand-gray-200 rounded-full px-3 py-2 text-xs outline-none focus:border-brand-red"
               placeholder="Escribe al asistente…"

@@ -97,7 +97,7 @@ function Cobro({
     >
       <div className="rounded-2xl bg-pos-bg px-4 py-3 text-center">
         <p className="text-[11px] font-bold uppercase tracking-wider text-pos-muted">Total a cobrar · {etiquetaPago}</p>
-        <p className="mt-1 text-4xl font-extrabold text-pos-brand tabular-nums" aria-live="polite">{formatoUSD(total)}</p>
+        <p className="mt-1 text-4xl font-extrabold text-acento tabular-nums" aria-live="polite">{formatoUSD(total)}</p>
       </div>
 
       {efectivo ? (
@@ -113,7 +113,7 @@ function Cobro({
               value={recibido}
               onChange={(e) => setRecibido(e.target.value.replace(/[^\d.,]/g, ""))}
               placeholder="0.00"
-              className="h-[60px] w-full rounded-xl border border-pos-line-strong bg-white pl-9 pr-4 text-right text-3xl font-bold text-pos-ink tabular-nums outline-none focus-visible:border-pos-brand focus-visible:ring-3 focus-visible:ring-pos-brand/15"
+              className="h-[60px] w-full rounded-xl border border-pos-line-strong bg-card pl-9 pr-4 text-right text-3xl font-bold text-pos-ink tabular-nums outline-none focus-visible:border-pos-brand focus-visible:ring-3 focus-visible:ring-pos-brand/15"
             />
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -122,7 +122,7 @@ function Cobro({
                 key={m.label}
                 type="button"
                 onClick={() => setRecibido(m.monto.toFixed(2))}
-                className="h-11 rounded-xl border border-pos-line-strong bg-white text-sm font-semibold text-pos-ink tabular-nums hover:bg-pos-bg"
+                className="h-11 rounded-xl border border-pos-line-strong bg-card text-sm font-semibold text-pos-ink tabular-nums hover:bg-pos-bg"
               >
                 {m.label}
               </button>
@@ -131,7 +131,7 @@ function Cobro({
           <div
             role="status"
             className={`flex items-center justify-between rounded-xl px-4 py-3 ${
-              recibido.trim() === "" ? "bg-pos-bg text-pos-muted" : vuelto >= 0 ? "bg-pos-ok-bg text-pos-ok" : "bg-red-50 text-red-700"
+              recibido.trim() === "" ? "bg-pos-bg text-pos-muted" : vuelto >= 0 ? "bg-pos-ok-bg text-pos-ok" : "bg-error-pale text-acento"
             }`}
           >
             <span className="text-sm font-bold uppercase tracking-wide">
@@ -209,7 +209,7 @@ function Cobro({
         ref={efectivo ? undefined : (inicialRef as React.RefObject<HTMLButtonElement>)}
         type="submit"
         disabled={!puedeConfirmar}
-        className="flex h-14 items-center justify-center gap-2.5 rounded-[14px] bg-pos-ok text-base font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-ok/30 disabled:cursor-not-allowed disabled:bg-pos-line-strong disabled:text-pos-muted"
+        className="flex h-14 items-center justify-center gap-2.5 rounded-[14px] bg-exito-solido text-base font-bold text-white transition-colors hover:bg-exito-solido focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-ok/30 disabled:cursor-not-allowed disabled:bg-pos-line-strong disabled:text-pos-muted"
       >
         {emitiendo ? (
           <>
@@ -263,7 +263,7 @@ function Exito({ resultado: r, formaPago, onNuevaVenta, onImprimir }: {
           </>
         ) : (
           <>
-            <p className={`font-semibold ${rechazada ? "text-red-700" : "text-pos-warn"}`}>
+            <p className={`font-semibold ${rechazada ? "text-acento" : "text-pos-warn"}`}>
               {rechazada ? `SRI: ${r.estado}` : `Autorización pendiente (${r.estado})`}
             </p>
             <p className="mt-1 break-all font-mono text-xs text-pos-muted">Clave: {r.claveAcceso}</p>
@@ -282,7 +282,7 @@ function Exito({ resultado: r, formaPago, onNuevaVenta, onImprimir }: {
         <button
           type="button"
           onClick={onImprimir}
-          className="flex h-12 items-center justify-center gap-2 rounded-xl border border-pos-line-strong bg-white text-sm font-semibold text-pos-ink hover:bg-pos-panel"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl border border-pos-line-strong bg-card text-sm font-semibold text-pos-ink hover:bg-pos-panel"
         >
           <Printer aria-hidden className="size-4" /> Imprimir ticket
         </button>

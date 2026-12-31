@@ -109,7 +109,7 @@ function AdminRolesContent() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={5} columns={6} />
           ) : visible.length === 0 ? (
@@ -136,14 +136,14 @@ function AdminRolesContent() {
                       <>
                         <Link
                           href={`/administracion/roles/${encodeURIComponent(r.codigo)}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         {!r.esSistema && (
                           <button
                             onClick={() => handleDelete(r.codigo, r.nombre)}
-                            className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" /> Eliminar
                           </button>
@@ -158,7 +158,7 @@ function AdminRolesContent() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Código</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Nombre</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Tipo</TableHead>
@@ -177,7 +177,7 @@ function AdminRolesContent() {
                       <TableCell className="py-3 px-4">
                         <div className="font-medium text-brand-gray-800">{r.nombre}</div>
                         {r.descripcion ? (
-                          <div className="text-[11px] text-brand-gray-400 mt-0.5 line-clamp-1">
+                          <div className="text-[11px] text-brand-gray-500 mt-0.5 line-clamp-1">
                             {r.descripcion}
                           </div>
                         ) : null}
@@ -187,7 +187,7 @@ function AdminRolesContent() {
                           className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
                             r.esSistema
                               ? "bg-violet-50 text-violet-700 border-violet-200"
-                              : "bg-sky-50 text-brand-sky border-sky-200"
+                              : "bg-info-pale text-info border-brand-sky/25"
                           }`}
                         >
                           {r.esSistema ? "Sistema" : "Custom"}
@@ -204,7 +204,7 @@ function AdminRolesContent() {
                           className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
                             r.activo
                               ? "bg-success-pale text-success border border-success-light/40"
-                              : "bg-brand-red-subtle text-brand-red border border-brand-red-pale"
+                              : "bg-brand-red-subtle text-acento border border-brand-red-pale"
                           }`}
                         >
                           {r.activo ? "Activo" : "Inactivo"}
@@ -213,14 +213,14 @@ function AdminRolesContent() {
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                         <Link
                           href={`/administracion/roles/${encodeURIComponent(r.codigo)}`}
-                          className="inline-flex items-center gap-1 text-brand-red hover:text-brand-red-bright text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
+                          className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-gray-200 hover:bg-brand-gray-50 px-2 py-1 rounded-lg transition-colors mr-1"
                         >
                           <Edit className="w-3 h-3" /> Editar
                         </Link>
                         {!r.esSistema && (
                           <button
                             onClick={() => handleDelete(r.codigo, r.nombre)}
-                            className="inline-flex items-center gap-1 text-red-500 hover:text-brand-red text-xs font-semibold border border-red-100 hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 text-acento hover:text-acento text-xs font-semibold border border-brand-red-pale hover:bg-brand-red-subtle px-2 py-1 rounded-lg transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" /> Eliminar
                           </button>

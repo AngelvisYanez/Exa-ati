@@ -36,12 +36,12 @@ export default function BankAccountsAdmin() {
   const field = (key: "banco" | "titular" | "identificacion" | "numeroCuenta", label: string) => <label className="text-xs font-medium text-brand-gray-700">{label}<input required className={`${inputClass} mt-1`} value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} /></label>;
   return <section className="mt-8 space-y-4">
     <div><h2 className="text-lg font-bold text-brand-gray-800">Cuentas para transferencias</h2><p className="text-xs text-brand-gray-500">Puedes publicar varias cuentas. Solo las activas se muestran a los suscriptores.</p></div>
-    <div className="grid gap-3 md:grid-cols-2">{rows.map(row => <div key={row.id} className="rounded-xl border border-brand-gray-200 bg-white p-4 text-sm">
+    <div className="grid gap-3 md:grid-cols-2">{rows.map(row => <div key={row.id} className="rounded-xl border border-brand-gray-200 bg-card p-4 text-sm">
       <div className="flex justify-between gap-3"><strong>{row.banco}</strong><span>{row.activo ? "Activa" : "Inactiva"}</span></div>
       <p>{row.titular} · {row.tipoCuenta.toLowerCase()}</p><p className="font-mono">{row.numeroCuenta}</p><p className="text-xs text-brand-gray-500">Identificación: {row.identificacion}</p>
-      <div className="mt-3 flex gap-3 text-xs"><button type="button" className="text-brand-red underline" onClick={() => { setEditing(row.id); setForm({ banco: row.banco, titular: row.titular, identificacion: row.identificacion, tipoCuenta: row.tipoCuenta, numeroCuenta: row.numeroCuenta, activo: row.activo, orden: row.orden }); }}>Editar</button><button type="button" className="text-brand-red underline" onClick={() => void remove(row.id)}>Eliminar</button></div>
+      <div className="mt-3 flex gap-3 text-xs"><button type="button" className="text-acento underline" onClick={() => { setEditing(row.id); setForm({ banco: row.banco, titular: row.titular, identificacion: row.identificacion, tipoCuenta: row.tipoCuenta, numeroCuenta: row.numeroCuenta, activo: row.activo, orden: row.orden }); }}>Editar</button><button type="button" className="text-acento underline" onClick={() => void remove(row.id)}>Eliminar</button></div>
     </div>)}</div>
-    <form onSubmit={save} className="grid gap-3 rounded-xl border border-brand-gray-200 bg-white p-4 md:grid-cols-2">
+    <form onSubmit={save} className="grid gap-3 rounded-xl border border-brand-gray-200 bg-card p-4 md:grid-cols-2">
       <h3 className="font-bold md:col-span-2">{editing ? "Editar cuenta" : "Agregar cuenta bancaria"}</h3>
       {field("banco", "Banco")}{field("titular", "Titular")}{field("identificacion", "RUC o identificación")}{field("numeroCuenta", "Número de cuenta")}
       <label className="text-xs font-medium">Tipo de cuenta<select className={`${inputClass} mt-1`} value={form.tipoCuenta} onChange={e => setForm({ ...form, tipoCuenta: e.target.value as Account["tipoCuenta"] })}><option value="AHORROS">Ahorros</option><option value="CORRIENTE">Corriente</option></select></label>

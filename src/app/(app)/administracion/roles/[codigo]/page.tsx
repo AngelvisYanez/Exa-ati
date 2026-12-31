@@ -192,7 +192,7 @@ function EditarRolContent() {
                     type="checkbox"
                     checked={activo}
                     onChange={(e) => setActivo(e.target.checked)}
-                    className="w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30"
+                    className="w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30"
                   />
                   <span className="text-xs font-medium text-brand-gray-700">Rol activo</span>
                 </label>
@@ -204,7 +204,7 @@ function EditarRolContent() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-sm font-bold text-brand-gray-800">Módulos asignados</h2>
-                <p className="text-[10px] text-brand-gray-400">
+                <p className="text-[10px] text-brand-gray-500">
                   {selected.size} de {allModulos.length} seleccionados
                   {codigo === "SUPERADMIN" ? " · SUPERADMIN siempre tiene todos" : ""}
                 </p>
@@ -217,14 +217,14 @@ function EditarRolContent() {
                 return (
                   <div key={grupo}>
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider">
+                      <h3 className="text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider">
                         {grupo}
                       </h3>
                       {codigo !== "SUPERADMIN" && (
                         <button
                           type="button"
                           onClick={() => toggleGroup(mods, !allOn)}
-                          className="text-[10px] font-semibold text-brand-red hover:text-brand-red-bright cursor-pointer"
+                          className="text-[10px] font-semibold text-acento hover:text-acento cursor-pointer"
                         >
                           {allOn ? "Quitar grupo" : "Todo el grupo"}
                         </button>
@@ -245,13 +245,13 @@ function EditarRolContent() {
                             checked={selected.has(m.codigo)}
                             onChange={() => toggle(m.codigo)}
                             disabled={codigo === "SUPERADMIN"}
-                            className="mt-0.5 w-4 h-4 rounded border-brand-gray-300 text-brand-red focus:ring-brand-red/30"
+                            className="mt-0.5 w-4 h-4 rounded border-brand-gray-300 text-acento focus:ring-brand-red/30"
                           />
                           <span className="min-w-0">
                             <span className="block text-xs font-semibold text-brand-gray-800">
                               {m.nombre}
                             </span>
-                            <span className="block text-[10px] text-brand-gray-400 font-mono">
+                            <span className="block text-[10px] text-brand-gray-500 font-mono">
                               {m.codigo} · {m.ruta}
                             </span>
                           </span>

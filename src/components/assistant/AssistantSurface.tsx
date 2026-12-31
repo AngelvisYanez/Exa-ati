@@ -23,7 +23,7 @@ const threadTitle = (messages: { role: string; content: string; archivo?: string
   const first = messages.find(({ role }) => role === 'user');
   return (first?.archivo ?? first?.content)?.slice(0, 64) || 'Conversación nueva';
 };
-const linkClass = 'font-semibold text-brand-red underline';
+const linkClass = 'font-semibold text-acento underline';
 
 export function AssistantSurface({ onClose, initialQuestion }: { onClose?: () => void; initialQuestion?: string }) {
   const assistant = useAssistant();
@@ -105,7 +105,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
     <section aria-labelledby={headingId} className="flex h-full min-h-0 flex-col overflow-hidden bg-card text-foreground">
       {onClose ? (
         <header className="flex min-h-14 shrink-0 items-center gap-3 px-4 pt-2 sm:px-5">
-          <Bot aria-hidden="true" className="size-5 shrink-0 text-brand-red" />
+          <Bot aria-hidden="true" className="size-5 shrink-0 text-acento" />
           <div className="min-w-0 flex-1">
             <h2 id={headingId} className="text-base leading-tight font-semibold">Asistente EXA-ATI</h2>
             <p className="truncate text-xs text-muted-foreground">{mode === 'operational' ? company : 'Ayuda con EXA-ATI'}</p>
@@ -126,7 +126,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
               <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-3.5 right-3 size-4 text-muted-foreground" />
             </div>
             <button type="button" aria-label="Nueva conversación" title="Nueva conversación" className={quietButton} disabled={busy || !messages.length} onClick={() => { assistant.selectConversation('new'); setDraft(''); if (!isTouch()) composer.current?.focus(); }}><MessageSquarePlus aria-hidden="true" className="size-4" /><span className="hidden sm:inline">Nueva</span></button>
-            <button type="button" className={quietButton} disabled={busy || !capabilities.length || !!proposal} onClick={() => setShowActions(true)}><ListChecks className="size-4 text-brand-red" aria-hidden="true" />Acciones</button>
+            <button type="button" className={quietButton} disabled={busy || !capabilities.length || !!proposal} onClick={() => setShowActions(true)}><ListChecks className="size-4 text-acento" aria-hidden="true" />Acciones</button>
           </div>
         </div>
       )}
@@ -151,7 +151,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           {messages.map(({ role, content, archivo, href, results }, index) => role === 'user' ? (
             <div key={index} ref={index === lastQuestionIndex ? lastQuestion : undefined} className="ml-auto w-fit max-w-[85%] scroll-mt-4 rounded-2xl rounded-br-md bg-brand-red-subtle px-4 py-2.5">
               <span className="sr-only">Tú</span>
-              {archivo && <p className="mb-1 flex items-center gap-2 text-sm font-medium"><FileText aria-hidden="true" className="size-4 shrink-0 text-brand-red" /><span className="min-w-0 break-words">{archivo}</span></p>}
+              {archivo && <p className="mb-1 flex items-center gap-2 text-sm font-medium"><FileText aria-hidden="true" className="size-4 shrink-0 text-acento" /><span className="min-w-0 break-words">{archivo}</span></p>}
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{content}</p>
             </div>
           ) : (
@@ -161,14 +161,14 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
               {results?.map((result, position) => <AssistantResultCard key={`${result.title}-${position}`} result={result} busy={busy || !!proposal} onAction={({ name, args, label }) => void assistant.runAction(name, args, label)} onNavigate={onClose} />)}
               <div className="-ml-2 flex flex-wrap items-center gap-x-2">
                 {content && !(proposal && index === messages.length - 1) && <CopyButton text={content} />}
-                {!results?.length && href && downloadLink(href) && <a href={href} download className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-red hover:underline">Descargar archivo</a>}
-                {!results?.length && href && moduleLink(href) && <Link href={href} onClick={onClose} className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand-red hover:underline">{mode === 'public' ? 'Ver información' : 'Abrir módulo'}<ArrowUpRight aria-hidden="true" className="size-4" /></Link>}
+                {!results?.length && href && downloadLink(href) && <a href={href} download className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-acento hover:underline">Descargar archivo</a>}
+                {!results?.length && href && moduleLink(href) && <Link href={href} onClick={onClose} className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-acento hover:underline">{mode === 'public' ? 'Ver información' : 'Abrir módulo'}<ArrowUpRight aria-hidden="true" className="size-4" /></Link>}
               </div>
             </div>
           ))}
           {proposal && (
             <section aria-label="Confirmación de operación" className="rounded-xl border border-brand-red/40 bg-card p-4">
-              {proposal.position && proposal.total && <p className="mb-1 text-xs font-semibold text-brand-red">Paso {proposal.position} de {proposal.total}</p>}
+              {proposal.position && proposal.total && <p className="mb-1 text-xs font-semibold text-acento">Paso {proposal.position} de {proposal.total}</p>}
               <h3 className="font-semibold">{proposal.title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{proposal.company}{proposal.ruc ? ` · RUC ${proposal.ruc}` : ''}</p>
               <ul className="my-3 divide-y divide-border border-y border-border text-sm">{proposal.details.map((detail, index) => <li key={index} className="break-words py-2 first-letter:uppercase">{detail}</li>)}</ul>
@@ -184,7 +184,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
           </p>}
           {error ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm">
-              <p className="py-2 font-medium text-brand-red">{error}</p>
+              <p className="py-2 font-medium text-acento">{error}</p>
               {assistant.canRetry && !busy && <button type="button" className={quietButton} onClick={assistant.retry}><RotateCcw aria-hidden="true" className="size-4" />Reintentar</button>}
             </div>
           ) : providerIssue && <p role="status" className="text-sm text-muted-foreground">{providerIssue}</p>}
@@ -198,7 +198,7 @@ function AssistantContent({ onClose, initialQuestion }: { onClose?: () => void; 
             {archivo ? (
               <div role="group" aria-label="Archivo elegido" className="border-b border-border px-4 py-1.5">
                 <div className="flex items-center gap-2 text-sm">
-                  <FileText aria-hidden="true" className="size-4 shrink-0 text-brand-red" />
+                  <FileText aria-hidden="true" className="size-4 shrink-0 text-acento" />
                   <span className="min-w-0 flex-1 truncate font-medium">{archivo.name}</span>
                   <button type="button" aria-label="Quitar archivo" title="Quitar archivo" className={`${quietButton} -mr-2`} onClick={() => setArchivo(null)}><X aria-hidden="true" className="size-4" /></button>
                 </div>

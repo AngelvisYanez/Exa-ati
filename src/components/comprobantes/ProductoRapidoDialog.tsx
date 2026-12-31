@@ -240,7 +240,7 @@ export default function ProductoRapidoDialog({
         </div>
         <div>
           <p id={`${baseId}-cat`} className="text-[13px] text-brand-gray-700">
-            Categoría <span className="text-brand-red">*</span>
+            Categoría <span className="text-acento">*</span>
           </p>
           {cargandoCategorias ? (
             <p className="mt-1 text-[13px] text-brand-gray-500">Cargando categorías…</p>
@@ -258,7 +258,7 @@ export default function ProductoRapidoDialog({
                     onClick={() => elegirCategoria(categoria.id)}
                     className={cn(
                       "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium",
-                      activa ? "border-transparent" : "border-brand-gray-200 bg-white text-brand-gray-700 hover:bg-brand-gray-50",
+                      activa ? "border-transparent" : "border-brand-gray-200 bg-card text-brand-gray-700 hover:bg-brand-gray-50",
                     )}
                     style={activa ? { background: col.fondo, color: col.texto, boxShadow: `inset 0 0 0 1.5px ${col.punto}` } : undefined}
                   >
@@ -271,7 +271,7 @@ export default function ProductoRapidoDialog({
                 <button
                   type="button"
                   onClick={() => setNuevaCategoria("")}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-brand-gray-300 px-3 text-[13px] font-medium text-brand-gray-500 hover:border-brand-red hover:text-brand-red"
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-brand-gray-300 px-3 text-[13px] font-medium text-brand-gray-500 hover:border-brand-red hover:text-acento"
                 >
                   <Plus className="size-3.5" aria-hidden /> Nueva
                 </button>
@@ -363,7 +363,7 @@ export default function ProductoRapidoDialog({
           )}
         </div>
         {error && (
-          <p role="alert" className="text-[13px] text-brand-red">{error}</p>
+          <p role="alert" className="text-[13px] text-acento">{error}</p>
         )}
         <div className="mt-1 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCerrar} className={boton.secundario}>

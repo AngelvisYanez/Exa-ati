@@ -9,31 +9,31 @@ import { FileText, Users, BarChart3, Shield, FolderTree, Receipt, ArrowRight } f
 const sections = [
   {
     href: "/control-tributario/mensual",
-    title: "Declaraci\u00f3n Mensual",
+    title: "Declaración Mensual",
     desc: "Formularios 104/103 - IVA y Retenciones",
     icon: FileText,
-    color: "bg-sky-50 text-brand-sky border-sky-200",
+    color: "bg-info-pale text-info border-brand-sky/25",
   },
   {
     href: "/control-tributario/planillas-iess",
     title: "Planillas IESS",
-    desc: "Aportes patronales, d\u00e9cimos y fondos de reserva",
+    desc: "Aportes patronales, décimos y fondos de reserva",
     icon: Users,
     color: "bg-success-pale text-success border-success-light/40",
   },
   {
     href: "/control-tributario/resumen-ir",
     title: "Resumen Anual IR",
-    desc: "Impuesto a la Renta - Conciliaci\u00f3n tributaria",
+    desc: "Impuesto a la Renta - Conciliación tributaria",
     icon: BarChart3,
     color: "bg-violet-50 text-violet-700 border-violet-200",
   },
   {
     href: "/control-tributario/obligaciones",
     title: "Obligaciones",
-    desc: "Sem\u00e1foro de cumplimiento tributario",
+    desc: "Semáforo de cumplimiento tributario",
     icon: Shield,
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    color: "bg-aviso-pale text-aviso border-brand-amber/40",
   },
   {
     href: "/control-tributario/documentos",
@@ -55,7 +55,7 @@ export default function ControlTributarioPage() {
   return (
     <>
       <title>Control Tributario - EXA ATI</title>
-      <Topbar title="Control Tributario" />
+      <Topbar title="Control Tributario" hideTitle />
       <main className="ui-page flex-1">
         <PageHeader
           title="Control Tributario"
@@ -76,7 +76,7 @@ export default function ControlTributarioPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="text-xs text-brand-gray-500">{s.desc}</p>
-                    <div className="flex items-center gap-1 mt-3 text-xs font-medium text-brand-red">
+                    <div className="flex items-center gap-1 mt-3 text-xs font-medium text-acento">
                       Ingresar <ArrowRight className="w-3 h-3" />
                     </div>
                   </CardContent>

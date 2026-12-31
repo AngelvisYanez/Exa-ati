@@ -164,7 +164,7 @@ export default function CompraFoto({ foto, categorias, onClose, onVolver, onDelS
                       </Campo>
                       {lineas.length > 1 && (
                         <button type="button" onClick={() => setLineas(lineas.filter((x) => x.clave !== l.clave))} aria-label={`Quitar la línea ${i + 1}`}
-                          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-pos-muted hover:bg-pos-bg hover:text-pos-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40"><Trash2 className="size-4" aria-hidden /></button>
+                          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-pos-muted hover:bg-pos-bg hover:text-acento focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40"><Trash2 className="size-4" aria-hidden /></button>
                       )}
                     </div>
                     <Campo id={`${id}-c`} titulo="Cantidad en la factura">
@@ -190,7 +190,7 @@ export default function CompraFoto({ foto, categorias, onClose, onVolver, onDelS
                     <CrearProducto linea={{ ...l, linea: i + 1 }} categorias={categorias} onCancelar={() => setCreando(null)}
                       onCreado={(nuevo) => { setProductos((previos) => [...previos, nuevo]); editar(l.clave, { destino: nuevo.id }); setCreando(null); }} />
                   ) : !l.destino && (
-                    <button type="button" onClick={() => setCreando(l.clave)} className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-pos-brand hover:underline"><Plus className="size-4" aria-hidden /> Crear producto</button>
+                    <button type="button" onClick={() => setCreando(l.clave)} className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-acento hover:underline"><Plus className="size-4" aria-hidden /> Crear producto</button>
                   )}
                 </li>
               );

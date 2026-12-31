@@ -151,10 +151,10 @@ export default function PuntoEmisionSelect({
           ))}
         </select>
         <p className="text-[11px] leading-snug text-brand-gray-500">
-          <Link href="/autorizaciones" className="font-medium text-brand-red hover:underline">Autorizaciones</Link>
+          <Link href="/autorizaciones" className="font-medium text-acento hover:underline">Autorizaciones</Link>
           {" "}define establecimientos, ambiente y puntos.
         </p>
-        {error && <p className="text-sm text-orange-900" role="alert">{error}</p>}
+        {error && <p className="text-sm text-aviso" role="alert">{error}</p>}
       </div>
       {onSecuencial && (
         <div className="flex flex-col gap-1">
@@ -173,7 +173,7 @@ export default function PuntoEmisionSelect({
       {onFechaEmision && (
         <div className="flex flex-col gap-1">
           <Label htmlFor={`fecha-emision-${tipo}`} className="text-[13px] text-brand-gray-700">
-            Fecha <span className="text-brand-red">*</span>
+            Fecha <span className="text-acento">*</span>
           </Label>
           <Input
             id={`fecha-emision-${tipo}`}

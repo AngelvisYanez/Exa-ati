@@ -107,7 +107,7 @@ function NuevoMetodoContent() {
                 type="checkbox"
                 checked={usoOperativo}
                 onChange={(e) => setUsoOperativo(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento"
               />
               <span className="text-xs font-medium text-brand-gray-700">Uso operativo (CxC/CxP)</span>
             </label>
@@ -116,7 +116,7 @@ function NuevoMetodoContent() {
                 type="checkbox"
                 checked={usoSuscripcion}
                 onChange={(e) => setUsoSuscripcion(e.target.checked)}
-                className="w-4 h-4 rounded border-brand-gray-300 text-brand-red"
+                className="w-4 h-4 rounded border-brand-gray-300 text-acento"
               />
               <span className="text-xs font-medium text-brand-gray-700">
                 Uso suscripción (canales de cobro)

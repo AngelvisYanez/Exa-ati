@@ -31,10 +31,10 @@ export function AssistantSuggestions({ capabilities, currentModule, busy, onRun,
   return (
     <ul className="-mx-3 grid gap-1 @lg:grid-cols-2">
       {contextual.map((capability) => <li key={`${capability.name}:${capability.label}`}>
-        <button type="button" disabled={busy} className={itemClass} onClick={() => onPick(capability)}><ListChecks aria-hidden="true" className="size-4 shrink-0 text-brand-red" />{capability.label}</button>
+        <button type="button" disabled={busy} className={itemClass} onClick={() => onPick(capability)}><ListChecks aria-hidden="true" className="size-4 shrink-0 text-acento" />{capability.label}</button>
       </li>)}
       {available.slice(0, MAX - contextual.length).map(({ name, text, icon: Icon, args = {} }) => <li key={name}>
-        <button type="button" disabled={busy} className={itemClass} onClick={() => onRun(name, args, text)}><Icon aria-hidden="true" className="size-4 shrink-0 text-brand-red" />{text}</button>
+        <button type="button" disabled={busy} className={itemClass} onClick={() => onRun(name, args, text)}><Icon aria-hidden="true" className="size-4 shrink-0 text-acento" />{text}</button>
       </li>)}
       <li className="@lg:col-span-2"><button type="button" disabled={busy} className={`${itemClass} text-muted-foreground`} onClick={onShowAll}><ListChecks aria-hidden="true" className="size-4 shrink-0" />Ver todas las acciones</button></li>
     </ul>

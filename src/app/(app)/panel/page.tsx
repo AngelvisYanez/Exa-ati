@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronDown, Clock3, Download, FilePlus, MessageSquare, Receipt, Send, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronDown, ChevronRight, CircleX, Clock3, Download, CirclePlus, MessageSquare, Receipt, Send, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import Topbar from "@/components/layout/Topbar";
 import { formatDateRangeLabel, getQuickPeriods } from "@/components/DateRangeFilter";
 import FlowComparisonChart from "@/components/charts/FlowComparisonChart";
@@ -13,31 +13,41 @@ import DocumentDistributionChart from "@/components/charts/DocumentDistributionC
 import DashboardTour from "@/components/dashboard/DashboardTour";
 import DashboardWidgets, { type DashboardWidget } from "@/components/dashboard/DashboardWidgets";
 import { dashboardPlan } from "@/components/dashboard/dashboard-plan";
-import { KpiCard } from "@/components/dashboard/StatCard";
+import ListaComprobantes from "@/components/documentos/ListaComprobantes";
+import { FranjaCifras } from "@/components/ui/FranjaCifras";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { useAuth } from "@/contexts/AuthContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { StatusBadge, statusLabel } from "@/components/ui/StatusBadge";
+import { statusLabel } from "@/components/ui/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCount, formatCurrency } from "@/lib/chartTheme";
+import { contraparte, fechaEmision, tipoComprobante } from "@/lib/documentos-resumen";
 import { isPlanBlocked } from "@/lib/subscription-access";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const documentTypes: Record<string, string> = { "01": "Factura", "04": "Nota de crédito", "05": "Nota de débito", "07": "Retención" };
 const issueLinks = [
   { href: "/emitir?tipo=07", label: "Emitir retención" },
   { href: "/emitir?tipo=04", label: "Emitir nota de crédito" },
   { href: "/emitir?tipo=05", label: "Emitir nota de débito" },
 ];
-const headerType = "[&_h1]:text-[1.75rem] [&_h1]:leading-tight [&_h1]:font-semibold sm:[&_h1]:text-[2rem]";
-const controlSize = "min-h-10 px-3.5 text-sm font-semibold";
-const disclosure = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red [&::-webkit-details-marker]:hidden";
+const headerType = "sm:items-center [&_h1]:text-[1.75rem] [&_h1]:leading-tight [&_h1]:font-semibold [&_h1]:text-brand-gray-900";
+const controlSize = "min-h-11 px-4 text-sm font-semibold";
+const disclosure = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento [&::-webkit-details-marker]:hidden";
+
+const facturas = (total: number) => `${formatCount(total)} ${total === 1 ? "factura" : "facturas"}`;
+
+/** "Diciembre 2026" */
+function mesYAnio(desde: string) {
+  const mes = new Date(`${desde}T12:00:00`).toLocaleDateString("es-EC", { month: "long" });
+  return `${mes[0].toUpperCase()}${mes.slice(1)} ${desde.slice(0, 4)}`;
+}
 
 function DashboardSection({ title, children, action, description }: { title: string; children: ReactNode; action?: ReactNode; description?: string }) {
   return (
-    <section className="min-w-0 rounded-xl border border-brand-gray-200 bg-white p-4 sm:p-5" aria-label={title}>
+    <section className="h-full min-w-0 rounded-xl border border-brand-gray-200 bg-card p-4 sm:p-5" aria-label={title}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div>
           <h2 className="text-base leading-6 font-semibold tracking-tight text-brand-gray-900 lg:text-lg">{title}</h2>
@@ -65,7 +75,7 @@ export default function Dashboard() {
   if (isLoading || !activeRuc) {
     return (
       <>
-        <Topbar title="Dashboard" period="" />
+        <Topbar title="Inicio" hideTitle />
         <main className="ui-page flex-1">
           <PageHeader title="Inicio" className={headerType}
             actions={showGuide && <DashboardTour key={scope} user={user} scope={scope} hasModule={hasModule} canManage={canManage} activeRuc={false} />} />
@@ -76,7 +86,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <EmptyState
-              className="rounded-xl border border-brand-gray-200 bg-white"
+              className="rounded-xl border border-brand-gray-200 bg-card"
               icon={<Building2 aria-hidden className="size-5" />}
               title={hasSriLinked ? "Selecciona una empresa" : "Aún no tienes un RUC activo"}
               description={hasSriLinked
@@ -112,18 +122,36 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
   const [exporting, setExporting] = useState(false);
   const dashboard = useDashboardData(activeRuc, period);
   const {
-    loading, isConnected, loadError, certWarning, taxSummary, totalVentas,
+    loading, loadError, certWarning, taxSummary, totalVentas,
     totalCompras, ventasCount, comprasCount, retencionesCount, noAuthCount,
     recentDocs, syncStatus, enProcesoCount, pprCount, weeklyTrend,
   } = dashboard;
   const company = dashboard.razonSocialEmisor || rucList.find(({ ruc }) => ruc === activeRuc)?.razonSocial;
   const formattedPeriod = formatDateRangeLabel(period);
-  const lastSyncLabel = syncStatus?.lastSyncAt ? new Date(syncStatus.lastSyncAt).toLocaleString("es-EC", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-  }) : null;
   const pending = (enProcesoCount ?? 0) + (pprCount ?? 0);
   const partialTotal = dashboard.totalCount !== null && dashboard.totalCount > dashboard.loadedCount ? dashboard.totalCount : null;
   const iva = taxSummary.ivaAPagar;
+  const mes = new Date(`${period.from}T12:00:00`).toLocaleDateString("es-EC", { month: "long" });
+  const noAutorizados = dashboard.sinAutorizar.noAutorizados;
+  // Lo más grave primero.
+  const avisos = [
+    noAutorizados > 0 && {
+      id: "rechazados", icon: CircleX, tono: "text-acento",
+      texto: `${formatCount(noAutorizados)} ${noAutorizados === 1 ? "comprobante no autorizado" : "comprobantes no autorizados"} en ${mes}`,
+      accion: "Ver comprobantes",
+      href: documentsHref === "/documentos" ? `/documentos?estado=NO_AUTORIZADO&desde=${period.from}&hasta=${period.to}` : null,
+    },
+    pending > 0 && {
+      id: "espera", icon: Clock3, tono: "text-aviso",
+      texto: `${formatCount(pending)} ${pending === 1 ? "comprobante" : "comprobantes"} en espera del SRI`,
+      accion: "Ver pendientes",
+      href: documentsHref === "/documentos" ? "/documentos?estado=EN_PROCESO" : null,
+    },
+    certWarning && {
+      id: "firma", icon: TriangleAlert, tono: "text-aviso", texto: certWarning.replace(/\.$/, ""),
+      accion: "Revisar firma", href: hasModule("configuracion") ? "/configuracion" : null,
+    },
+  ].filter((aviso) => aviso !== false && aviso !== null && aviso !== "");
   const hasWeeklyActivity = weeklyTrend.some(({ ventas, compras }) => ventas || compras);
 
   function openAssistant(event: FormEvent) {
@@ -149,10 +177,10 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
           { header: "Estado SRI", key: "estado", width: 18 },
         ],
         data: recentDocs.map((doc) => ({
-          tipo: documentTypes[doc.tipoComprobante] ?? doc.tipoComprobante,
-          nombre: doc.emisor?.ruc === activeRuc ? doc.receptorRazonSocial || "Consumidor final" : doc.emisor?.razonSocial || "Proveedor",
+          tipo: tipoComprobante(doc),
+          nombre: contraparte(doc, activeRuc).nombre,
           secuencial: doc.secuencial || "—",
-          fecha: doc.fechaEmision?.slice(0, 10) || "—",
+          fecha: fechaEmision(doc),
           monto: doc.importeTotal,
           estado: statusLabel(doc.estado),
         })),
@@ -166,14 +194,14 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
 
   const widgets: DashboardWidget[] = [];
   if (plan.links.length) widgets.push({
-    id: "accesos", title: "Accesos rápidos",
+    id: "accesos", title: "Accesos rápidos", visible: false,
     content: (
       <DashboardSection title="Accesos rápidos">
         <ul className="grid gap-2 sm:grid-cols-2">
           {plan.links.slice(0, 6).map(({ href, label, icon: Icon }) => (
             <li key={href}>
-              <Link href={href} className="flex min-h-11 items-center gap-2 rounded-lg border border-brand-gray-200 px-3 py-2 text-sm font-medium hover:border-brand-red/40 hover:bg-brand-red-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red">
-                <Icon className="size-4 shrink-0 text-brand-red" aria-hidden />
+              <Link href={href} className="flex min-h-11 items-center gap-2 rounded-lg border border-brand-gray-200 px-3 py-2 text-sm font-medium hover:border-brand-red/40 hover:bg-brand-red-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento">
+                <Icon className="size-4 shrink-0 text-acento" aria-hidden />
                 <span className="min-w-0 flex-1">{label}</span>
                 <ArrowUpRight className="size-3.5 shrink-0 text-brand-gray-600" aria-hidden />
               </Link>
@@ -184,7 +212,7 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
     ),
   });
   if (plan.ati) widgets.push({
-    id: "plan", title: "Cupos del plan",
+    id: "plan", title: "Cupos del plan", visible: false,
     content: (
       <DashboardSection title="Cupos del plan" description={plan.name}>
         <dl className="space-y-2 text-sm">
@@ -195,9 +223,9 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
     ),
   });
   widgets.push({
-    id: "actividad", title: "Actividad por semana",
+    id: "actividad", title: "Ventas y compras por semana", wide: !showTax,
     content: (
-      <DashboardSection title="Actividad por semana">
+      <DashboardSection title="Ventas y compras por semana">
         {loading ? <Skeleton className="h-52 rounded-lg" /> : loadError
           ? <p className="py-8 text-sm text-brand-gray-600">El gráfico estará disponible al cargar el período.</p>
           : <>
@@ -219,7 +247,7 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
     ),
   });
   if (documentsHref) widgets.push({
-    id: "documentos", title: "Comprobantes recientes",
+    id: "documentos", title: "Comprobantes recientes", wide: true,
     content: (
       <DashboardSection title="Comprobantes recientes" action={
         <div className="flex flex-wrap items-center gap-2">
@@ -228,7 +256,7 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
               <Download aria-hidden /> {exporting ? "Exportando…" : "Exportar Excel"}
             </Button>
           )}
-          <Link href={documentsHref} className={buttonVariants({ variant: "ghost", className: controlSize })}>Ver documentos <ArrowRight aria-hidden /></Link>
+          <Link href={documentsHref} className={cn(buttonVariants({ variant: "ghost", className: controlSize }))}>Ver documentos <ArrowRight aria-hidden /></Link>
         </div>
       }>
         {loading ? <Skeleton className="h-36 rounded-lg" /> : loadError ? (
@@ -236,50 +264,32 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
         ) : recentDocs.length === 0 ? (
           <EmptyState compact icon={<Receipt aria-hidden className="size-5" />} title="Sin comprobantes en este período" />
         ) : (
-          <ul className="divide-y divide-brand-gray-100">
-            {recentDocs.map((doc) => (
-              <li key={doc.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,42%)] items-start gap-3 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,32%)] sm:gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm leading-5 font-semibold text-brand-gray-900 [overflow-wrap:anywhere]">
-                    {doc.emisor?.ruc === activeRuc ? doc.receptorRazonSocial || "Consumidor final" : doc.emisor?.razonSocial || "Proveedor"}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs leading-5 text-brand-gray-600">
-                    <span>{documentTypes[doc.tipoComprobante] ?? doc.tipoComprobante}</span>
-                    {doc.secuencial && <span className="font-mono [overflow-wrap:anywhere]">{doc.secuencial}</span>}
-                    {doc.fechaEmision && <time className="tabular-nums" dateTime={doc.fechaEmision.slice(0, 10)}>{doc.fechaEmision.slice(0, 10)}</time>}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm leading-5 font-semibold text-brand-gray-900 tabular-nums [overflow-wrap:anywhere]">{formatCurrency(doc.importeTotal)}</p>
-                  <StatusBadge estado={doc.estado} className="mt-1.5 max-w-full text-left leading-4 font-semibold whitespace-normal [overflow-wrap:anywhere]" />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="-mx-4 -mb-4 sm:-mx-5 sm:-mb-5 sm:px-1.5 sm:pb-1.5"><ListaComprobantes docs={recentDocs} activeRuc={activeRuc} /></div>
         )}
       </DashboardSection>
     ),
   });
   if (showTax) widgets.push({
-    id: "iva", title: "IVA estimado",
+    id: "iva", title: "IVA estimado", narrow: true,
     content: (
-      <DashboardSection title="IVA estimado" description="Calculado sobre los comprobantes cargados del período.">
+      <DashboardSection title="IVA estimado">
         {loading ? <Skeleton className="h-20 rounded-lg" /> : loadError
           ? <p className="text-sm text-brand-gray-600">Estimación no disponible.</p>
           : <>
-              <p className="text-sm font-medium text-brand-gray-600">{iva > 0 ? "A pagar" : iva < 0 ? "Crédito" : "Sin saldo"}</p>
+              <p className="text-sm font-medium text-brand-gray-600">{iva > 0 ? "A pagar" : iva < 0 ? "Saldo a favor" : "Sin saldo"}</p>
               <p className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-brand-gray-900 tabular-nums [overflow-wrap:anywhere]">{formatCurrency(Math.abs(iva))}</p>
               <dl className="mt-3 space-y-2 border-t border-brand-gray-200 pt-3 text-[0.8125rem] leading-5 text-brand-gray-700">
                 <div className="flex justify-between gap-2"><dt>IVA de ventas</dt><dd className="tabular-nums">{formatCurrency(taxSummary.totalVentasIva)}</dd></div>
                 <div className="flex justify-between gap-2"><dt>IVA de compras deducibles</dt><dd className="tabular-nums">{formatCurrency(taxSummary.totalComprasIva)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Retenciones</dt><dd className="tabular-nums">{formatCurrency(taxSummary.totalRetencionesImporte)}</dd></div>
               </dl>
             </>}
-        <Link href={hasModule("control-tributario") ? "/control-tributario" : "/declaraciones"} className={buttonVariants({ variant: "outline", className: `mt-4 ${controlSize}` })}>Revisar IVA <ArrowRight aria-hidden /></Link>
+        <Link href={hasModule("control-tributario") ? "/control-tributario" : "/declaraciones"} className={cn(buttonVariants({ variant: "outline", className: `mt-4 ${controlSize}` }))}>Revisar IVA <ArrowRight aria-hidden /></Link>
       </DashboardSection>
     ),
   });
   if (canAsk) widgets.push({
-    id: "asistente", title: "Asistente IA",
+    id: "asistente", title: "Asistente IA", visible: false,
     content: (
       <DashboardSection title="Asistente IA">
         <form className="space-y-2" onSubmit={openAssistant}>
@@ -293,22 +303,22 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
               }
             }}
             placeholder="¿Cuánto vendí este mes?"
-            className="block w-full resize-y rounded-lg border border-brand-gray-300 bg-white px-3 py-2.5 text-base leading-6 text-brand-gray-900 placeholder:text-brand-gray-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-red sm:text-sm" />
+            className="block w-full resize-y rounded-lg border border-brand-gray-300 bg-card px-3 py-2.5 text-base leading-6 text-brand-gray-900 placeholder:text-brand-gray-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acento sm:text-sm" />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" className={controlSize} disabled={!chatQuery.trim()}><Send aria-hidden /> Consultar</Button>
-            <Link href="/asistente" className={buttonVariants({ variant: "ghost", className: controlSize })}><MessageSquare aria-hidden /> Abrir asistente</Link>
+            <Link href="/asistente" className={cn(buttonVariants({ variant: "ghost", className: controlSize }))}><MessageSquare aria-hidden /> Abrir asistente</Link>
           </div>
         </form>
       </DashboardSection>
     ),
   });
   if (canIssue) widgets.push({
-    id: "emitir", title: "Otras emisiones",
+    id: "emitir", title: "Otras emisiones", visible: false,
     content: (
       <DashboardSection title="Otras emisiones">
         <ul className="divide-y divide-brand-gray-100">
           {issueLinks.map(({ href, label }) => <li key={href}>
-            <Link href={href} className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-medium text-brand-gray-800 hover:bg-brand-gray-50 hover:text-brand-red focus-visible:outline-2 focus-visible:outline-brand-red">
+            <Link href={href} className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-medium text-brand-gray-800 hover:bg-brand-gray-50 hover:text-acento focus-visible:outline-2 focus-visible:outline-acento">
               {label}<ArrowRight aria-hidden className="size-4 shrink-0 text-brand-gray-600" />
             </Link>
           </li>)}
@@ -339,85 +349,84 @@ function DashboardOverview({ activeRuc, canManage, scope }: { activeRuc: string;
       </DashboardSection>,
     },
   );
-  const featuredWidget = user?.planCodigo === "ati-total" ? "asistente" : user?.planCodigo === "ati-basico" ? "actividad" : "accesos";
-  const recommendedWidgets = widgets.filter(({ id }) => id === featuredWidget).concat(widgets.filter(({ id }) => id !== featuredWidget));
+  const principales = ["actividad", "iva", "documentos"];
+  const orden = (id: string) => principales.includes(id) ? principales.indexOf(id) : principales.length;
+  const recommendedWidgets = [...widgets].sort((a, b) => orden(a.id) - orden(b.id));
 
   return (
     <>
-      <Topbar title="Dashboard" period="" lastSyncLabel={lastSyncLabel} syncPendientes={syncStatus?.counts.pendientes}
-        isConnected={isConnected} enProcesoCount={documentsHref === "/documentos" ? enProcesoCount ?? 0 : 0}
+      <Topbar title="Inicio" hideTitle lastSyncAt={syncStatus?.lastSyncAt} syncPendientes={documentsHref === "/documentos" ? syncStatus?.counts.pendientes : 0}
+        enProcesoCount={documentsHref === "/documentos" ? enProcesoCount ?? 0 : 0}
         pprCount={documentsHref === "/documentos" ? pprCount ?? 0 : 0} />
       <main className="ui-page flex-1">
         <PageHeader
           title="Inicio"
           className={headerType}
-          description={<span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5"><span className="font-medium text-brand-gray-800">{company || "Empresa activa"}</span><span className="font-mono text-xs text-brand-gray-600">RUC {activeRuc}</span></span>}
-          actions={<div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" className={controlSize} onClick={() => setEditingWidgets(true)}>
-              <SlidersHorizontal aria-hidden /> Personalizar widgets
-            </Button>
-            {user && (user.rol === "SUPERADMIN" || !isPlanBlocked(user.planEstado)) && (
-              <DashboardTour user={user} scope={scope} hasModule={hasModule} canManage={canManage} activeRuc />
-            )}
-            {canIssue && <Link href="/emitir?tipo=01" className={buttonVariants({ className: controlSize })}><FilePlus aria-hidden /> Emitir factura</Link>}
+          description={<span className="md:hidden">{company || "Empresa activa"}</span>}
+          actions={<div className="flex flex-wrap gap-2.5">
+            <div className="relative max-w-full">
+              <CalendarDays aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2" />
+              <label htmlFor="dashboard-mes" className="sr-only">Período</label>
+              <select id="dashboard-mes" value={periodKey} onChange={(event) => setPeriodKey(event.target.value)}
+                className="min-h-11 max-w-full cursor-pointer appearance-none rounded-lg border border-brand-gray-200 bg-card py-2 pr-9 pl-10 text-base font-semibold text-brand-gray-900 hover:bg-brand-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento sm:text-sm">
+                {periods.map((option) => <option key={option.key} value={option.key}>{mesYAnio(option.from)}</option>)}
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-brand-gray-600" />
+            </div>
+            {canIssue && <Link href="/emitir?tipo=01" className={cn(buttonVariants({ className: controlSize }))}><CirclePlus aria-hidden className="size-[17px]" /> Emitir factura</Link>}
           </div>}
         />
 
-        <section aria-labelledby="dashboard-periodo" aria-busy={loading} className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 id="dashboard-periodo" className="text-base leading-6 font-semibold tracking-tight text-brand-gray-900 lg:text-lg">Resumen del período</h2>
-            <div className="relative max-w-full">
-              <CalendarDays aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-gray-600" />
-              <label htmlFor="dashboard-mes" className="sr-only">Período del dashboard</label>
-              <select id="dashboard-mes" value={periodKey} onChange={(event) => setPeriodKey(event.target.value)}
-                className="min-h-11 max-w-full cursor-pointer appearance-none rounded-lg border border-brand-gray-200 bg-white py-2 pr-8 pl-9 text-base font-medium text-brand-gray-900 hover:border-brand-gray-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red sm:text-sm">
-                {periods.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-              </select>
-              <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-brand-gray-600" />
-            </div>
-          </div>
+        <div aria-busy={loading} className="space-y-3">
           {loadError ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div className="ui-banner-warning flex flex-wrap items-center justify-between gap-3 text-sm">
               <p role="alert">No se pudieron cargar los comprobantes de este período.</p>
               <Button variant="outline" className={controlSize} onClick={dashboard.retry}>Reintentar</Button>
             </div>
           ) : loading ? (
-            <div role="status" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <div role="status">
               <span className="sr-only">Cargando indicadores…</span>
-              {["ventas", "compras", "retenciones", "sin-autorizar"].map((metric) => <Skeleton key={metric} className="min-h-28 rounded-xl" />)}
+              <Skeleton className="h-52 rounded-xl xl:h-[108px]" />
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-              <KpiCard label="Ventas" value={formatCurrency(totalVentas)} count={ventasCount} />
-              <KpiCard label="Compras" value={formatCurrency(totalCompras)} count={comprasCount} />
-              <KpiCard label="Retenciones" value={formatCount(retencionesCount)} />
-              <KpiCard label="Sin autorizar" value={formatCount(noAuthCount)} />
-            </div>
+            <FranjaCifras label={`Resumen de ${formattedPeriod}`} cifras={[
+              { label: "Ventas", value: formatCurrency(totalVentas), detail: facturas(ventasCount) },
+              { label: "Compras", value: formatCurrency(totalCompras), detail: facturas(comprasCount) },
+              { label: "Retenciones", value: formatCount(retencionesCount), detail: formatCurrency(taxSummary.totalRetencionesImporte) },
+              { label: "Sin autorizar", value: formatCount(noAuthCount), detail: dashboard.sinAutorizar.texto },
+            ]} />
           )}
-          {partialTotal !== null && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {partialTotal !== null && <p role="status" className="ui-banner-warning text-sm">
             Resumen parcial de {formatCount(dashboard.loadedCount)} de {formatCount(partialTotal)} comprobantes.
           </p>}
-        </section>
+        </div>
 
-        {(certWarning || pending > 0) && (
-          <section aria-label="Pendientes" className="divide-y divide-amber-200 rounded-xl border border-amber-200 bg-amber-50 text-amber-950">
-            {certWarning && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <p className="flex items-center gap-2 text-sm"><AlertTriangle aria-hidden className="size-4 shrink-0 text-amber-700" />{certWarning}</p>
-                {hasModule("configuracion") && <Link href="/configuracion" className={buttonVariants({ variant: "outline", className: controlSize })}>Revisar firma</Link>}
-              </div>
-            )}
-            {pending > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <p className="flex items-start gap-2 text-sm leading-5"><Clock3 aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-800" /><span><strong className="tabular-nums">{formatCount(pending)}</strong> {pending === 1 ? "comprobante en espera del SRI" : "comprobantes en espera del SRI"}</span></p>
-                {documentsHref === "/documentos" && <Link href="/documentos?estado=EN_PROCESO" className={buttonVariants({ variant: "outline", className: controlSize })}>Ver pendientes <ArrowRight aria-hidden /></Link>}
-              </div>
-            )}
+        {avisos.length > 0 && (
+          <section aria-label="Avisos" className="rounded-xl border border-brand-gray-200 bg-card px-4 py-1.5 sm:px-5">
+            <ul>
+              {avisos.map(({ id, icon: Icon, tono, texto, accion, href }) => (
+                <li key={id} className="flex items-center gap-3 border-t border-brand-gray-100 first:border-t-0">
+                  <Icon aria-hidden className={`size-5 shrink-0 ${tono}`} strokeWidth={1.8} />
+                  <p className="min-w-0 flex-1 py-2.5 text-[15px] leading-snug font-medium text-brand-gray-900">{texto}</p>
+                  {href && <Link href={href} className="flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-lg text-sm font-semibold text-acento hover:underline focus-visible:outline-2 focus-visible:outline-acento">
+                    {accion}<ChevronRight aria-hidden className="size-4" />
+                  </Link>}
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
         <DashboardWidgets widgets={recommendedWidgets} preferenceKey={`exa:dashboard:widgets:v1:${scope}`}
           editing={editingWidgets} onClose={() => setEditingWidgets(false)} />
+        <div className="flex flex-wrap justify-end gap-2">
+          {user && (user.rol === "SUPERADMIN" || !isPlanBlocked(user.planEstado)) && (
+            <DashboardTour user={user} scope={scope} hasModule={hasModule} canManage={canManage} activeRuc />
+          )}
+          <Button type="button" variant="ghost" className="min-h-10" onClick={() => setEditingWidgets(true)}>
+            <SlidersHorizontal aria-hidden /> Personalizar widgets
+          </Button>
+        </div>
       </main>
     </>
   );

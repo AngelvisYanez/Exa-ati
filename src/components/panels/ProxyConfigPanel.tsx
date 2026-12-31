@@ -304,7 +304,7 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
       {gestionarPool && (<>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Server className="w-5 h-5 text-brand-red" />
+          <Server className="w-5 h-5 text-acento" />
           <h2 className="text-lg font-bold text-brand-gray-800">Gestión de Proxies</h2>
         </div>
         <div className="flex gap-2 items-center">
@@ -356,27 +356,27 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
       <div className="grid grid-cols-4 gap-4 mb-4">
         <div className="bg-brand-gray-50 border border-brand-gray-200 rounded-lg p-4">
           <p className="text-xs font-semibold text-brand-gray-500 uppercase tracking-wide">Total Proxies</p>
-          <p className="text-2xl font-bold text-brand-red mt-1">{stats.total}</p>
+          <p className="text-2xl font-bold text-acento mt-1">{stats.total}</p>
         </div>
         <div className="bg-success-pale border border-success-light/40 rounded-lg p-4">
           <p className="text-xs font-semibold text-success uppercase tracking-wide">Disponibles</p>
           <p className="text-2xl font-bold text-success mt-1">{stats.available}</p>
         </div>
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-          <p className="text-xs font-semibold text-amber-600 uppercase tracking-wide">En Uso</p>
-          <p className="text-2xl font-bold text-amber-700 mt-1">{stats.inUse}</p>
+        <div className="bg-aviso-pale border border-brand-amber/40 rounded-lg p-4">
+          <p className="text-xs font-semibold text-aviso uppercase tracking-wide">En Uso</p>
+          <p className="text-2xl font-bold text-aviso mt-1">{stats.inUse}</p>
         </div>
-        <div className={`border rounded-lg p-4 ${testingAll ? "bg-sky-50 border-sky-200" : "bg-brand-gray-50 border-brand-gray-200"}`}>
+        <div className={`border rounded-lg p-4 ${testingAll ? "bg-info-pale border-brand-sky/25" : "bg-brand-gray-50 border-brand-gray-200"}`}>
           <p className="text-xs font-semibold text-brand-gray-500 uppercase tracking-wide">Salud</p>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="text-xl font-bold text-success">{healthCounts.alive}</span>
-            <span className="text-xs text-brand-gray-400">vivos</span>
-            <span className="text-xl font-bold text-red-500">{healthCounts.dead}</span>
-            <span className="text-xs text-brand-gray-400">caídos</span>
+            <span className="text-xs text-brand-gray-500">vivos</span>
+            <span className="text-xl font-bold text-acento">{healthCounts.dead}</span>
+            <span className="text-xs text-brand-gray-500">caídos</span>
             {healthCounts.unknown > 0 && (
               <>
-                <span className="text-xl font-bold text-brand-gray-400">?</span>
-                <span className="text-xs text-brand-gray-400">sin probar</span>
+                <span className="text-xl font-bold text-brand-gray-500">?</span>
+                <span className="text-xs text-brand-gray-500">sin probar</span>
               </>
             )}
           </div>
@@ -459,13 +459,13 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
                           <div className="font-mono text-xs font-semibold text-brand-gray-800">
                             {p.proxy_host}:{p.proxy_port}
                           </div>
-                          {p.proxy_user && <div className="text-[10px] text-brand-gray-400 mt-0.5">Auth: {p.proxy_user}</div>}
+                          {p.proxy_user && <div className="text-[10px] text-brand-gray-500 mt-0.5">Auth: {p.proxy_user}</div>}
                         </TableCell>
                         <TableCell className="px-5 py-3 font-medium text-brand-gray-600">{p.pais}</TableCell>
                         <TableCell className="px-5 py-3">
                           <button
                             onClick={() => handleToggleProxy(p.id, Boolean(p.activo))}
-                            className={`relative w-9 h-5 rounded-full transition-colors shrink-0 cursor-pointer ${p.activo ? "bg-success" : "bg-brand-gray-200"}`}
+                            className={`relative w-9 h-5 rounded-full transition-colors shrink-0 cursor-pointer ${p.activo ? "bg-exito-solido" : "bg-brand-gray-200"}`}
                           >
                             <div
                               className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${
@@ -476,7 +476,7 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
                         </TableCell>
                         <TableCell className="px-5 py-3">
                           {isTesting ? (
-                            <Badge variant="outline" className="bg-sky-50 text-brand-sky border-sky-200 text-[10px] animate-pulse">
+                            <Badge variant="outline" className="bg-info-pale text-info border-brand-sky/25 text-[10px] animate-pulse">
                               Probando...
                             </Badge>
                           ) : !testResult ? (
@@ -488,7 +488,7 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
                               Vivo
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="bg-brand-red-subtle text-brand-red border-brand-red-pale text-[10px]">
+                            <Badge variant="outline" className="bg-brand-red-subtle text-acento border-brand-red-pale text-[10px]">
                               Caído
                             </Badge>
                           )}
@@ -497,14 +497,14 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
                           {testResult && testResult.alive ? (
                             <span className="text-xs font-mono text-success">{testResult.latency} ms</span>
                           ) : testResult && !testResult.alive ? (
-                            <span className="text-xs text-red-400">—</span>
+                            <span className="text-xs text-acento">—</span>
                           ) : (
                             <span className="text-xs text-brand-gray-300">—</span>
                           )}
                         </TableCell>
                         <TableCell className="px-5 py-3">
                           {p.en_uso ? (
-                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]">
+                            <Badge variant="outline" className="bg-aviso-pale text-aviso border-brand-amber/40 text-[10px]">
                               En Uso
                             </Badge>
                           ) : (
@@ -520,7 +520,7 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
                               size="icon"
                               onClick={() => handleTestProxy(p.id)}
                               disabled={isTesting}
-                              className="text-brand-gray-500 hover:text-brand-red hover:bg-brand-gray-100 h-8 w-8"
+                              className="text-brand-gray-500 hover:text-acento hover:bg-brand-gray-100 h-8 w-8"
                               title="Probar proxy"
                             >
                               <Play className={`w-4 h-4 ${isTesting ? "animate-pulse" : ""}`} />
@@ -529,7 +529,7 @@ export default function ProxyConfigPanel({ gestionarPool }: { gestionarPool: boo
                               variant="ghost"
                               size="icon"
                               onClick={() => handleRemoveProxy(p.id)}
-                              className="text-red-500 hover:text-brand-red hover:bg-brand-red-subtle h-8 w-8"
+                              className="text-acento hover:text-acento hover:bg-brand-red-subtle h-8 w-8"
                               title="Eliminar Proxy"
                             >
                               <Trash2 className="w-4 h-4" />

@@ -8,7 +8,7 @@ import type { ChecklistEstado } from "./useChecklist";
 
 interface ResumenPanelProps {
   ariaLabel: string;
-  /** Rótulo de la cabecera oscura, p. ej. "FACTURA". */
+  /** Rótulo de la cabecera, p. ej. "FACTURA". */
   tipo: string;
   numero: string;
   ambiente: string;
@@ -28,11 +28,11 @@ export function ResumenPanel({ ariaLabel, tipo, numero, ambiente, sujeto, childr
   const Icono = sujeto.icono ?? UserRound;
   return (
     <section className={cn("overflow-hidden", tarjeta)} aria-label={ariaLabel}>
-      <div className="bg-brand-gray-800 px-5 py-4 text-white">
+      <div className="border-b border-brand-gray-200 px-5 py-4 text-brand-gray-900">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70">{tipo}</p>
-            <p className="mt-1 font-mono text-sm tabular-nums">{numero}</p>
+            <p className="text-sm font-semibold first-letter:uppercase">{tipo.toLocaleLowerCase("es")}</p>
+            <p className="mt-0.5 font-mono text-[13px] text-brand-gray-600 tabular-nums">{numero}</p>
           </div>
           <span className={cn(
             "rounded-full px-2.5 py-1 text-[11px] font-semibold",
@@ -44,7 +44,7 @@ export function ResumenPanel({ ariaLabel, tipo, numero, ambiente, sujeto, childr
       </div>
       <div className="px-5 py-4">
         <div className="flex items-start gap-2 border-b border-brand-gray-100 pb-3">
-          <Icono className="mt-0.5 size-4 shrink-0 text-brand-gray-400" aria-hidden />
+          <Icono className="mt-0.5 size-4 shrink-0 text-brand-gray-500" aria-hidden />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-brand-gray-900">{sujeto.nombre.trim() || sujeto.sinNombre}</p>
             <p className="font-mono text-xs text-brand-gray-500">
@@ -74,8 +74,8 @@ export function ResumenFila({ label, valor }: { label: string; valor: number }) 
 export function ResumenTotal({ label, valor, detalle }: { label: string; valor: number; detalle?: ReactNode }) {
   return (
     <div className="mt-4 border-t border-brand-gray-100 pt-3">
-      <p className="text-[11px] font-semibold tracking-wide text-brand-gray-500 uppercase">{label}</p>
-      <p className="text-3xl font-semibold tracking-tight text-brand-red tabular-nums">{money(valor)}</p>
+      <p className="text-sm text-brand-gray-600">{label}</p>
+      <p className="text-3xl font-semibold tracking-tight text-brand-gray-900 tabular-nums">{money(valor)}</p>
       {detalle && <p className="mt-1 text-xs text-brand-gray-500">{detalle}</p>}
     </div>
   );
@@ -98,12 +98,12 @@ export function ChecklistEmision({ n, checklist, titulo = "Antes de emitir", chi
         <span className="text-xs font-medium text-brand-gray-500 tabular-nums">{checklist.completados}{` de ${checklist.total}`}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-gray-100" aria-hidden>
-        <div className="h-full rounded-full bg-success transition-[width] duration-200" style={{ width: `${checklist.progreso}%` }} />
+        <div className="h-full rounded-full bg-exito-solido transition-[width] duration-200" style={{ width: `${checklist.progreso}%` }} />
       </div>
       <ul className="mt-3 space-y-2">
         {checklist.items.map((item) => (
           <li key={item.label} className="flex items-start gap-2 text-[13px]">
-            <span className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full", item.ok ? "bg-success text-white" : "bg-brand-gray-200 text-transparent")}>
+            <span className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full", item.ok ? "bg-exito-solido text-white" : "bg-brand-gray-200 text-transparent")}>
               <Check className="size-3" aria-hidden />
             </span>
             <span className={item.ok ? "text-brand-gray-700" : "text-brand-gray-500"}>{item.label}</span>

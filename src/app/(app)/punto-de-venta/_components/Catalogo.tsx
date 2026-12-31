@@ -7,12 +7,12 @@ import Kbd from "./Kbd";
 import { formatoUSD, iniciales, type ProductoPos } from "../_lib/pos-calc";
 
 const PALETA = [
-  "bg-sky-100 text-sky-800",
+  "bg-info-pale text-info",
   "bg-rose-100 text-rose-800",
   "bg-orange-100 text-orange-800",
-  "bg-amber-100 text-amber-800",
+  "bg-aviso-pale text-aviso",
   "bg-lime-100 text-lime-800",
-  "bg-emerald-100 text-emerald-800",
+  "bg-success-pale text-exito",
   "bg-violet-100 text-violet-800",
   "bg-stone-100 text-stone-700",
 ];
@@ -114,7 +114,7 @@ export default function Catalogo({
             }
           }}
           placeholder="Escanea el código o escribe el producto…"
-          className="h-[60px] w-full rounded-[14px] border border-pos-line-strong bg-white pl-14 pr-28 text-lg text-pos-ink shadow-sm outline-none placeholder:text-pos-muted/70 focus-visible:border-pos-brand focus-visible:ring-3 focus-visible:ring-pos-brand/15 [&::-webkit-search-cancel-button]:hidden"
+          className="h-[60px] w-full rounded-[14px] border border-pos-line-strong bg-card pl-14 pr-28 text-lg text-pos-ink shadow-sm outline-none placeholder:text-pos-muted/70 focus-visible:border-pos-brand focus-visible:ring-3 focus-visible:ring-pos-brand/15 [&::-webkit-search-cancel-button]:hidden"
         />
         <span className="pointer-events-none absolute right-4 top-1/2 flex -translate-y-1/2 gap-1.5" aria-hidden>
           <Kbd>F2</Kbd>
@@ -151,13 +151,13 @@ export default function Catalogo({
         {cargando ? (
           <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]" aria-busy>
             {Array.from({ length: 8 }, (_, i) => (
-              <div key={i} className="h-[124px] animate-pulse rounded-[14px] border border-pos-line bg-white" />
+              <div key={i} className="h-[124px] animate-pulse rounded-[14px] border border-pos-line bg-card" />
             ))}
           </div>
         ) : error ? (
-          <p role="alert" className="rounded-[14px] border border-pos-line bg-white p-6 text-sm text-pos-muted">{error}</p>
+          <p role="alert" className="rounded-[14px] border border-pos-line bg-card p-6 text-sm text-pos-muted">{error}</p>
         ) : visibles.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-[14px] border border-dashed border-pos-line-strong bg-white/60 p-10 text-center">
+          <div className="flex flex-col items-center gap-2 rounded-[14px] border border-dashed border-pos-line-strong bg-card/60 p-10 text-center">
             <PackageSearch aria-hidden className="size-8 text-pos-muted" />
             <p className="text-base font-semibold text-pos-ink">
               {productos.length === 0
@@ -196,13 +196,13 @@ function ChipCategoria({ nombre, punto, conteo, activa, onClick }: {
       aria-pressed={activa}
       className={`flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-pos-brand/25 ${
         activa
-          ? "border-pos-ink bg-pos-ink text-white"
-          : "border-pos-line bg-white text-pos-ink hover:border-pos-line-strong"
+          ? "border-pos-ink bg-pos-ink text-card"
+          : "border-pos-line bg-card text-pos-ink hover:border-pos-line-strong"
       }`}
     >
       {punto && <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: punto }} />}
       {nombre}
-      <span className={`text-xs font-medium tabular-nums ${activa ? "text-white/70" : "text-pos-muted"}`}>{conteo}</span>
+      <span className={`text-xs font-medium tabular-nums ${activa ? "text-card/80" : "text-pos-muted"}`}>{conteo}</span>
     </button>
   );
 }
@@ -218,7 +218,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ producto: p, cantidad, o
       type="button"
       onClick={() => onAgregar(p)}
       aria-label={`Agregar ${p.nombre}, ${formatoUSD(p.precioUnitario)}${enTicket ? `, ${cantidad} en el ticket` : ""}`}
-      className={`relative flex h-[124px] w-full flex-col rounded-[14px] border bg-white p-3 text-left transition-[border-color,box-shadow,transform] active:scale-[0.98] hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-pos-brand/25 ${
+      className={`relative flex h-[124px] w-full flex-col rounded-[14px] border bg-card p-3 text-left transition-[border-color,box-shadow,transform] active:scale-[0.98] hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-pos-brand/25 ${
         enTicket ? "border-pos-brand bg-pos-brand/[0.03]" : "border-pos-line hover:border-pos-line-strong"
       }`}
     >
@@ -235,9 +235,9 @@ const TarjetaProducto = memo(function TarjetaProducto({ producto: p, cantidad, o
         <span className="text-lg font-bold leading-none text-pos-ink tabular-nums">{formatoUSD(p.precioUnitario)}</span>
         <span className="flex flex-col items-end gap-1">
           {p.ivaPorcentaje === 0 && (
-            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">IVA 0%</span>
+            <span className="rounded bg-info-pale px-1.5 py-0.5 text-[10px] font-semibold text-info">IVA 0%</span>
           )}
-          <span className={`text-[11px] tabular-nums ${p.stock <= 0 ? "font-semibold text-pos-brand" : "text-pos-muted"}`}>
+          <span className={`text-[11px] tabular-nums ${p.stock <= 0 ? "font-semibold text-acento" : "text-pos-muted"}`}>
             Stock {p.stock % 1 === 0 ? p.stock : p.stock.toFixed(2)}
           </span>
         </span>

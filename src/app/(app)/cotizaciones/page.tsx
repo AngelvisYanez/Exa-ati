@@ -34,7 +34,7 @@ export default function CotizacionesPage() {
       <Campo id={id} titulo="Buscar por cliente, identificación o número" className="sm:max-w-md">
         <input id={id} type="search" value={termino} onChange={(e) => setTermino(e.target.value)} className={campoClase} />
       </Campo>
-      <div className="overflow-hidden rounded-2xl border border-pos-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-pos-line bg-card">
         {cargando ? <div className="p-6"><TableSkeleton rows={5} columns={4} /></div> : error ? (
           <EmptyState icon={<AlertTriangle className="size-5" />} title="No se pudieron cargar las cotizaciones" description={error}
             action={<button type="button" onClick={recargar} className={botonSecundario}>Reintentar</button>} />

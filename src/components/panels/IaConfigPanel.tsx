@@ -172,7 +172,7 @@ export default function IaConfigPanel() {
                     aria-label={labels[agent]}
                     disabled={busy || (!selected && !configured[agent])}
                     onClick={() => void toggle(agent)}
-                    className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${selected ? "bg-success" : "bg-brand-gray-200"}`}
+                    className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${selected ? "bg-exito-solido" : "bg-brand-gray-200"}`}
                   >
                     <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${selected ? "left-[22px]" : "left-0.5"}`} />
                   </button>
@@ -238,7 +238,7 @@ export default function IaConfigPanel() {
                   value={model}
                   disabled={busy}
                   onChange={(event) => setModel(event.target.value)}
-                  className="h-8 w-full rounded-lg border border-input bg-white px-2.5 text-sm font-normal text-brand-gray-800"
+                  className="h-8 w-full rounded-lg border border-input bg-card px-2.5 text-sm font-normal text-brand-gray-800"
                 >
                   <option value="">Predeterminado del servidor</option>
                   {model && !IA_MODELS[direct].includes(model) && <option value={model}>{model} (guardado)</option>}

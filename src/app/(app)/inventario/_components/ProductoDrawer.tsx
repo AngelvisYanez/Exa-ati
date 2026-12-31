@@ -18,7 +18,7 @@ import Drawer from "./Drawer";
 import { INVENTARIO_FEATURES, leerError, type Categoria, type Producto } from "../_lib/inventario";
 
 export const campoClase =
-  "h-11 w-full rounded-[10px] border border-pos-line-strong bg-white px-3 text-sm text-pos-ink placeholder:text-pos-muted/70 transition-[border-color,box-shadow] focus:border-pos-brand focus:outline-none focus:ring-4 focus:ring-pos-brand/15 disabled:bg-pos-bg disabled:text-pos-muted";
+  "h-11 w-full rounded-[10px] border border-pos-line-strong bg-card px-3 text-sm text-pos-ink placeholder:text-pos-muted/70 transition-[border-color,box-shadow] focus:border-pos-brand focus:outline-none focus:ring-4 focus:ring-pos-brand/15 disabled:bg-pos-bg disabled:text-pos-muted";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -241,7 +241,7 @@ export default function ProductoDrawer({
   const vistaPrevia = (
     <div className="border-b border-pos-line bg-pos-bg px-6 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-pos-muted">Así se verá en el Punto de venta</p>
-      <div className="mt-2 flex items-center gap-3 rounded-2xl border border-pos-line bg-white p-3">
+      <div className="mt-2 flex items-center gap-3 rounded-2xl border border-pos-line bg-card p-3">
         <span
           aria-hidden
           className="flex size-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
@@ -265,7 +265,7 @@ export default function ProductoDrawer({
 
   const pie = (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className={cn("text-sm", completo ? "text-pos-muted" : "font-medium text-pos-brand")} aria-live="polite">
+      <p className={cn("text-sm", completo ? "text-pos-muted" : "font-medium text-acento")} aria-live="polite">
         {completo ? (editando ? "Listo para guardar los cambios." : "Listo para guardar.") : `Falta: ${faltan.join(", ")}`}
       </p>
       <div className="flex flex-wrap justify-end gap-2">
@@ -296,7 +296,7 @@ export default function ProductoDrawer({
     >
       <div className="flex flex-col gap-7">
         {errorGeneral && (
-          <p role="alert" className="rounded-[10px] border border-pos-brand/30 bg-pos-brand-soft px-3 py-2 text-sm text-pos-brand">
+          <p role="alert" className="rounded-[10px] border border-pos-brand/30 bg-pos-brand-soft px-3 py-2 text-sm text-acento">
             {errorGeneral}
           </p>
         )}
@@ -351,7 +351,7 @@ export default function ProductoDrawer({
                       onClick={() => elegirCategoria(c.id)}
                       className={cn(
                         "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15",
-                        activa ? "border-transparent" : "border-pos-line-strong bg-white text-pos-ink hover:bg-pos-bg",
+                        activa ? "border-transparent" : "border-pos-line-strong bg-card text-pos-ink hover:bg-pos-bg",
                       )}
                       style={activa ? { background: col.fondo, color: col.texto, boxShadow: `inset 0 0 0 1.5px ${col.punto}` } : undefined}
                     >
@@ -364,7 +364,7 @@ export default function ProductoDrawer({
                   <button
                     type="button"
                     onClick={() => setNuevaCategoria("")}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-pos-line-strong px-3 text-sm font-medium text-pos-muted transition-colors hover:border-pos-brand hover:text-pos-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-pos-line-strong px-3 text-sm font-medium text-pos-muted transition-colors hover:border-pos-brand hover:text-acento focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15"
                   >
                     <Plus className="size-3.5" aria-hidden /> Nueva categoría
                   </button>
@@ -434,7 +434,7 @@ export default function ProductoDrawer({
                   </button>
                 </div>
                 {errorCodigo && (
-                  <p id={`${ids}-codigo-error`} role="alert" className="mt-1.5 text-xs font-medium text-pos-brand">{errorCodigo}</p>
+                  <p id={`${ids}-codigo-error`} role="alert" className="mt-1.5 text-xs font-medium text-acento">{errorCodigo}</p>
                 )}
               </div>
               <div>
@@ -467,8 +467,8 @@ export default function ProductoDrawer({
                     className={cn(
                       "h-9 min-w-16 cursor-pointer rounded-full border px-4 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15",
                       form.tarifa === t
-                        ? "border-pos-brand bg-pos-brand-soft text-pos-brand"
-                        : "border-pos-line-strong bg-white text-pos-ink hover:bg-pos-bg",
+                        ? "border-pos-brand bg-pos-brand-soft text-acento"
+                        : "border-pos-line-strong bg-card text-pos-ink hover:bg-pos-bg",
                     )}
                   >
                     {t}%
@@ -508,7 +508,7 @@ export default function ProductoDrawer({
                     onClick={() => cambiar("incluyeIva", op.valor)}
                     className={cn(
                       "cursor-pointer rounded-[8px] px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-brand/40",
-                      form.incluyeIva === op.valor ? "bg-white text-pos-ink shadow-sm" : "text-pos-muted hover:text-pos-ink",
+                      form.incluyeIva === op.valor ? "bg-card text-pos-ink shadow-sm" : "text-pos-muted hover:text-pos-ink",
                     )}
                   >
                     {op.texto}
@@ -527,8 +527,8 @@ export default function ProductoDrawer({
                 <dd className="mt-0.5 font-semibold tabular-nums">{usd.format(calculo.iva)}</dd>
               </div>
               <div className="bg-pos-brand-soft px-3 py-3">
-                <dt className="text-xs text-pos-brand">Precio al público</dt>
-                <dd className="mt-0.5 text-lg font-extrabold tabular-nums text-pos-brand">{usd.format(calculo.pvp)}</dd>
+                <dt className="text-xs text-acento">Precio al público</dt>
+                <dd className="mt-0.5 text-lg font-extrabold tabular-nums text-acento">{usd.format(calculo.pvp)}</dd>
               </div>
             </dl>
             {form.incluyeIva && calculo.base > 0 && (
@@ -644,7 +644,7 @@ export default function ProductoDrawer({
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={() => setConfirmandoBaja(true)} className={cn(botonSecundario, "shrink-0 text-pos-brand")}>
+              <button type="button" onClick={() => setConfirmandoBaja(true)} className={cn(botonSecundario, "shrink-0 text-acento")}>
                 Desactivar
               </button>
             )}
@@ -658,7 +658,7 @@ export default function ProductoDrawer({
 const etiqueta = "mb-1.5 block text-sm font-medium text-pos-ink";
 const ayuda = "mt-1.5 text-xs text-pos-muted";
 export const botonSecundario =
-  "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-pos-line-strong bg-white px-4 text-sm font-semibold text-pos-ink transition-colors hover:bg-pos-bg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-pos-line-strong bg-card px-4 text-sm font-semibold text-pos-ink transition-colors hover:bg-pos-bg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15 disabled:cursor-not-allowed disabled:opacity-50";
 export const botonPrimario =
   "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-pos-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-pos-brand-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/25 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -669,7 +669,7 @@ function Seccion({ numero, titulo, completa, children }: { numero: number; titul
         <span
           className={cn(
             "flex size-6 items-center justify-center rounded-full text-xs font-bold tabular-nums transition-colors",
-            completa ? "bg-pos-ok text-white" : "bg-pos-bg text-pos-muted ring-1 ring-pos-line-strong",
+            completa ? "bg-exito-solido text-white" : "bg-pos-bg text-pos-muted ring-1 ring-pos-line-strong",
           )}
         >
           {numero}
@@ -691,10 +691,10 @@ function TarjetaTipo({ activa, icono, titulo, detalle, onClick }: { activa: bool
       onClick={onClick}
       className={cn(
         "flex cursor-pointer items-center gap-3 rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pos-brand/15",
-        activa ? "border-pos-brand bg-pos-brand-soft" : "border-pos-line-strong bg-white hover:bg-pos-bg",
+        activa ? "border-pos-brand bg-pos-brand-soft" : "border-pos-line-strong bg-card hover:bg-pos-bg",
       )}
     >
-      <span className={cn("flex size-10 items-center justify-center rounded-xl", activa ? "bg-white text-pos-brand" : "bg-pos-bg text-pos-muted")}>
+      <span className={cn("flex size-10 items-center justify-center rounded-xl", activa ? "bg-card text-acento" : "bg-pos-bg text-pos-muted")}>
         {icono}
       </span>
       <span>

@@ -19,8 +19,8 @@ import { apiFetch } from "@/lib/apiFetch";
 const ESTADO_COLORS: Record<string, string> = {
   AUTORIZADO: "bg-success-pale text-success",
   EN_PROCESO: "bg-brand-amber-pale text-brand-amber",
-  FIRMADO: "bg-brand-sky/15 text-brand-sky",
-  RECHAZADO: "bg-brand-red-subtle text-brand-red",
+  FIRMADO: "bg-brand-sky/15 text-info",
+  RECHAZADO: "bg-brand-red-subtle text-acento",
   PENDIENTE: "bg-brand-gray-100 text-brand-gray-600",
   DEVUELTA: "bg-brand-amber-pale text-brand-amber",
   ANULADO: "bg-brand-gray-100 text-brand-gray-600",

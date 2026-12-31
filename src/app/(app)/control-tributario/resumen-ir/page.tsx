@@ -38,7 +38,7 @@ export default function ResumenIRPage() {
       const json = await res.json();
       setItems(json.data || []);
     } catch {
-      toast.error("Error al cargar res\u00famenes IR");
+      toast.error("Error al cargar resúmenes IR");
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function ResumenIRPage() {
           <h1 className="text-xl font-bold text-brand-gray-800">Resumen Anual Impuesto a la Renta</h1>
           <div className="flex gap-2">
             <Input
-              placeholder="A\u00f1o (YYYY)"
+              placeholder="Año (YYYY)"
               value={anio}
               onChange={(e) => setAnio(e.target.value)}
               className="w-28"
@@ -70,11 +70,11 @@ export default function ResumenIRPage() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-brand-gray-400">Cargando...</p>
+          <p className="text-sm text-brand-gray-500">Cargando...</p>
         ) : items.length === 0 ? (
           <Card>
             <CardContent className="p-0">
-              <EmptyState title="No hay res\u00famenes de IR registrados." />
+              <EmptyState title="No hay resúmenes de IR registrados." />
             </CardContent>
           </Card>
         ) : (
@@ -83,7 +83,7 @@ export default function ResumenIRPage() {
               <Card key={item.id} className="border-brand-gray-200">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold">
-                    A\u00f1o {item.anio}
+                    Año {item.anio}
                   </CardTitle>
                   <p className="text-xs text-brand-gray-500">RUC: {item.ruc}</p>
                 </CardHeader>

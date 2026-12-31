@@ -126,7 +126,7 @@ function AdminPlanesContent() {
           onViewChange={setView}
         />
 
-        <div className="bg-white border border-brand-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-card border border-brand-gray-200 rounded-xl overflow-hidden">
           {loading ? (
             <TableSkeleton rows={4} columns={7} />
           ) : visible.length === 0 ? (
@@ -164,7 +164,7 @@ function AdminPlanesContent() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0 text-brand-red hover:text-brand-red"
+                            className="h-8 w-8 p-0 text-acento hover:text-acento"
                             onClick={() => handleDelete(p.codigo, p.nombre)}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -180,7 +180,7 @@ function AdminPlanesContent() {
             <div className="overflow-x-auto">
               <Table className="w-full text-left border-collapse text-[13px]">
                 <TableHeader>
-                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-400 uppercase tracking-wider bg-brand-gray-50/50">
+                  <TableRow className="border-b border-brand-gray-100 text-[10px] font-bold text-brand-gray-500 uppercase tracking-wider bg-brand-gray-50/50">
                     <TableHead className="py-3 px-4 font-semibold">Plan</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Precio / mes</TableHead>
                     <TableHead className="py-3 px-4 font-semibold">Empresas</TableHead>
@@ -195,7 +195,7 @@ function AdminPlanesContent() {
                     <TableRow key={p.codigo} className="hover:bg-brand-gray-50/40 transition-colors">
                       <TableCell className="py-3 px-4">
                         <div className="font-medium text-brand-gray-800">{p.nombre}</div>
-                        <div className="text-[11px] font-mono text-brand-gray-400 mt-0.5">
+                        <div className="text-[11px] font-mono text-brand-gray-500 mt-0.5">
                           {p.codigo}
                           {p.esSistema ? " · sistema" : ""}
                         </div>
@@ -203,7 +203,7 @@ function AdminPlanesContent() {
                       <TableCell className="py-3 px-4 font-semibold text-brand-gray-800">
                         {formatMoney(p.precioMensual, p.moneda)}
                         {p.precioAnual != null ? (
-                          <div className="text-[10px] font-normal text-brand-gray-400">
+                          <div className="text-[10px] font-normal text-brand-gray-500">
                             {formatMoney(p.precioAnual, p.moneda)} / año
                           </div>
                         ) : null}
@@ -233,7 +233,7 @@ function AdminPlanesContent() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 w-8 p-0 text-brand-red hover:text-brand-red"
+                              className="h-8 w-8 p-0 text-acento hover:text-acento"
                               onClick={() => handleDelete(p.codigo, p.nombre)}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
