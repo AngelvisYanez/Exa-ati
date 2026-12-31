@@ -139,7 +139,7 @@ export async function POST(req: Request) {
     });
 
     const detallesParsed = buildDetalles(dto.detalles || []);
-    const totales = calculateTotales(detallesParsed);
+    const totales = calculateTotales(detallesParsed, dto.propina || 0);
 
     const facturaXmlData = {
       infoTributaria: {
@@ -295,7 +295,7 @@ function buildDetalles(dtoDetalles: any[]): any[] {
   });
 }
 
-function calculateTotales(detalles: any[]) {
+function calculateTotales(detalles: any[], propina = 0) {
   let totalSinImpuestos = new Decimal(0);
   let totalDescuento = new Decimal(0);
   const impuestosMap = new Map<string, any>();
@@ -336,6 +336,7 @@ function calculateTotales(detalles: any[]) {
     totalSinImpuestos: totalSinImpuestos.toDecimalPlaces(2).toNumber(),
     totalDescuento: totalDescuento.toDecimalPlaces(2).toNumber(),
     totalConImpuestos,
-    importeTotal: totalSinImpuestos.plus(totalImpuestos).toDecimalPlaces(2).toNumber(),
+    // El importe total del SRI incluye la propina (ficha técnica, «VALOR TOTAL»).
+    importeTotal: totalSinImpuestos.plus(totalImpuestos).plus(new Decimal(propina).toDecimalPlaces(2)).toDecimalPlaces(2).toNumber(),
   };
 }

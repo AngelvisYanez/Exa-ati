@@ -42,7 +42,7 @@ export async function fetchTenantComprobantes(
   return db.queryAll<any>(
     `SELECT clave_acceso, tipo, serie, secuencial, emisor_ruc, emisor_razon_social,
             receptor_identificacion, subtotal_sin_impuesto, total_sin_impuesto, total_iva,
-            importe_total, categoria, estado, fecha_emision
+            importe_total, propina, categoria, estado, fecha_emision
      FROM comprobantes
      WHERE ${conditions.join(' AND ')}
      ORDER BY fecha_emision DESC`,
@@ -216,7 +216,8 @@ function iva(row: ComprobanteTaxRow): number {
   const explicit = parseFloat(String(row.total_iva ?? ''));
   if (!Number.isNaN(explicit) && explicit > 0) return explicit;
   const total = parseFloat(String(row.importe_total ?? 0)) || 0;
-  return Math.max(0, total - subtotal(row));
+  const propina = parseFloat(String(row.propina ?? 0)) || 0;
+  return Math.max(0, Math.round((total - subtotal(row) - propina) * 100) / 100);
 }
 
 export async function runAudit(

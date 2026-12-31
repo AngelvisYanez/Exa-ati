@@ -9,6 +9,7 @@ export interface ComprobanteTaxRow {
   subtotal_sin_impuesto?: number | string;
   total_iva?: number | string;
   importe_total?: number | string;
+  propina?: number | string | null;
   categoria?: string;
   estado?: string;
   clave_acceso?: string;
@@ -28,7 +29,8 @@ function iva(row: ComprobanteTaxRow): number {
   const explicit = parseFloat(String(row.total_iva ?? ''));
   if (!Number.isNaN(explicit) && explicit > 0) return explicit;
   const total = parseFloat(String(row.importe_total ?? 0)) || 0;
-  return Math.max(0, total - subtotal(row));
+  const propina = parseFloat(String(row.propina ?? 0)) || 0;
+  return Math.max(0, Math.round((total - subtotal(row) - propina) * 100) / 100);
 }
 
 export function calculateTaxSummary(comprobantes: ComprobanteTaxRow[], userRuc: string) {

@@ -3,7 +3,7 @@
  * la pantalla de emisión con sus datos y el usuario la emite.
  */
 import { randomUUID } from 'crypto';
-import { COD_IVA, calcTotal, tarifaIva, type DetalleItem } from '@/components/emitir/factura-calculos';
+import { COD_IVA, calcTotal, codigoIvaVigente, tarifaIva, type DetalleItem } from '@/components/emitir/factura-calculos';
 import { BrandPdf } from '@/services/pdf/layout';
 import { hoyEcuador } from './assistant-insights';
 import { CatalogoInvalido } from './catalogo-productos';
@@ -72,7 +72,7 @@ export async function obtenerCotizacion(tenantId: string, id: string, hoy = hoyE
   return {
     ...desdeFila(fila, hoy), tipoIdentificacion: fila.cliente_tipo_id, email: fila.cliente_email, direccion: fila.cliente_direccion, notas: fila.notas,
     subtotal: Number(fila.subtotal), descuento: Number(fila.descuento), iva: Number(fila.iva),
-    lineas: lineas.map((l) => ({ codigoPrincipal: l.codigo, descripcion: l.descripcion, cantidad: Number(l.cantidad), precioUnitario: Number(l.precio), descuento: Number(l.descuento), iva: l.iva })),
+    lineas: lineas.map((l) => ({ codigoPrincipal: l.codigo, descripcion: l.descripcion, cantidad: Number(l.cantidad), precioUnitario: Number(l.precio), descuento: Number(l.descuento), iva: codigoIvaVigente(l.iva) })),
   };
 }
 
@@ -104,7 +104,7 @@ async function leerLineas(tenantId: string, value: unknown): Promise<DetalleItem
       cantidad: Number(item.cantidad),
       precioUnitario: item.precioUnitario === undefined ? Number(producto.precio_unitario) : Number(item.precioUnitario),
       descuento: Number(item.descuento ?? 0),
-      iva: item.iva === undefined ? codigoIva(Number(producto.iva_porcentaje)) : String(item.iva),
+      iva: item.iva === undefined ? codigoIva(Number(producto.iva_porcentaje)) : codigoIvaVigente(String(item.iva)),
     };
     const valida = linea.cantidad > 0 && linea.cantidad <= CANTIDAD_MAX && redondear(linea.cantidad, 6) > 0
       && linea.precioUnitario > 0 && linea.precioUnitario <= CANTIDAD_MAX && redondear(linea.precioUnitario, 6) > 0

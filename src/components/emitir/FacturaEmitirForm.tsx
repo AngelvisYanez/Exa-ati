@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import {
   BORRADOR_DISPONIBLE,
   COD_IVA,
+  codigoIvaDe,
   FORMA_PAGO,
   ID_CONSUMIDOR_FINAL,
   NOMBRE_CONSUMIDOR_FINAL,
@@ -153,7 +154,7 @@ export default function FacturaEmitirForm(props: FacturaEmitirFormProps) {
   const totales = calcTotal(detalles);
   const desglose = desgloseFactura(detalles, propina);
   const revision = revisarFactura({
-    emisorRuc, fechaEmision, ambiente, tipoId, identificacion, razonSocial, detalles, formaPago,
+    emisorRuc, fechaEmision, ambiente, tipoId, identificacion, razonSocial, detalles, formaPago, propina,
   });
   const esConsumidor = tipoId === "07";
 
@@ -213,7 +214,7 @@ export default function FacturaEmitirForm(props: FacturaEmitirFormProps) {
             codigoPrincipal: producto.codigo,
             descripcion: producto.nombre,
             precioUnitario: parseFloat(producto.precio_unitario) || 0,
-            iva: producto.iva_porcentaje === 5 ? "3" : producto.iva_porcentaje === 15 ? "2" : "0",
+            iva: codigoIvaDe(Number(producto.iva_porcentaje)),
           }
         : linea
     ))));
@@ -465,7 +466,7 @@ export default function FacturaEmitirForm(props: FacturaEmitirFormProps) {
             <p className="mt-1">El monto de una factura a consumidor final no puede superar {money(TOPE_CONSUMIDOR_FINAL)}.</p>
             {revision.consumidorFinalExcedido && (
               <p className="mt-2 font-semibold" role="alert">
-                Esta factura suma {money(totales.total)} y supera el tope. Usa RUC, cédula o pasaporte.
+                Esta factura suma {money(desglose.total)} y supera el tope. Usa RUC, cédula o pasaporte.
               </p>
             )}
           </div>
@@ -607,7 +608,7 @@ export default function FacturaEmitirForm(props: FacturaEmitirFormProps) {
         {revision.advertenciaBancarizacion && (
           <p role="status" className={cn("mt-3 flex gap-2 rounded-lg border px-3 py-2 text-[13px]", tono.aviso)}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>El total es de {money(totales.total)}, igual o mayor a {money(UMBRAL_BANCARIZACION)}. Efectivo (SRI 01) no usa el sistema financiero. Conviene transferencia, depósito o tarjeta.</span>
+            <span>El total es de {money(desglose.total)}, igual o mayor a {money(UMBRAL_BANCARIZACION)}. Efectivo (SRI 01) no usa el sistema financiero. Conviene transferencia, depósito o tarjeta.</span>
           </p>
         )}
         <div className="mt-3 flex flex-col gap-3 rounded-lg border border-brand-gray-200 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -628,7 +629,7 @@ export default function FacturaEmitirForm(props: FacturaEmitirFormProps) {
               </span>
               <span>
                 <span className="block text-sm font-semibold text-brand-gray-900">Propina / servicio 10%</span>
-                <span className="block text-xs text-brand-gray-500">Sobre el subtotal sin impuestos. Se envía en el campo propina, sin IVA.</span>
+                <span className="block text-xs text-brand-gray-500">Sobre el subtotal sin impuestos. Se suma al total y no lleva IVA.</span>
               </span>
             </button>
           </div>

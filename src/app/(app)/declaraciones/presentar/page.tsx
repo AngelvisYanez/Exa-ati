@@ -74,9 +74,9 @@ export default function PresentarDeclaracionPage() {
         const rets = docs.filter((d) => d.tipoComprobante === "07");
 
         setVentasSub(ventas.reduce((s, d) => s + (d.subtotal || 0), 0));
-        setVentasIva(ventas.reduce((s, d) => s + ((d.importeTotal || 0) - (d.subtotal || 0)), 0));
+        setVentasIva(ventas.reduce((s, d) => s + ((d.importeTotal || 0) - (d.subtotal || 0) - (d.propina || 0)), 0));
         setComprasSub(compras.reduce((s, d) => s + (d.subtotal || 0), 0));
-        setComprasIva(compras.reduce((s, d) => s + ((d.importeTotal || 0) - (d.subtotal || 0)), 0));
+        setComprasIva(compras.reduce((s, d) => s + ((d.importeTotal || 0) - (d.subtotal || 0) - (d.propina || 0)), 0));
         setRetenciones(rets.reduce((s, d) => s + (d.importeTotal || 0), 0));
       } catch (err: any) {
         setError(err.message || "Error al cargar datos tributarios");

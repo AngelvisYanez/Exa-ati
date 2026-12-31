@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { calcularPosTotals } from "@/services/sri-api/pos";
+import { codigoPorcentajeIva as codigoEcommerce } from "@/services/sri-api/ecommerce";
+import { calcularPosTotals, codigoPorcentajeIva as codigoPos } from "@/services/sri-api/pos";
+import { xmlBuilder } from "@/services/sri-api/xml-builder";
 import {
   ID_CONSUMIDOR_FINAL,
   NOMBRE_CONSUMIDOR_FINAL,
@@ -7,9 +9,11 @@ import {
   UMBRAL_BANCARIZACION,
   buildFacturaDatos,
   calcTotal,
+  codigoIvaDe,
   desgloseFactura,
   propinaDiezPorciento,
   revisarFactura,
+  tarifaIva,
   type DetalleItem,
 } from "@/components/emitir/factura-calculos";
 
@@ -27,7 +31,7 @@ const base = {
 };
 
 const dosLineas: DetalleItem[] = [
-  { codigoPrincipal: "SRV-01", descripcion: "Asesoría contable mensual", cantidad: 1, precioUnitario: 100, descuento: 10, iva: "2" },
+  { codigoPrincipal: "SRV-01", descripcion: "Asesoría contable mensual", cantidad: 1, precioUnitario: 100, descuento: 10, iva: "4" },
   { codigoPrincipal: "SRV-02", descripcion: "Trámite sin IVA", cantidad: 2, precioUnitario: 25, descuento: 0, iva: "0" },
 ];
 
@@ -35,8 +39,8 @@ const dosLineas: DetalleItem[] = [
 function legacyBuild(detalles: DetalleItem[], extra: Partial<typeof base> = {}) {
   const input = { ...base, ...extra, detalles };
   const COD_IVA = [
-    { value: "2", tarifa: 15 },
-    { value: "3", tarifa: 5 },
+    { value: "4", tarifa: 15 },
+    { value: "5", tarifa: 5 },
     { value: "0", tarifa: 0 },
     { value: "6", tarifa: 0 },
     { value: "7", tarifa: 0 },
@@ -113,7 +117,7 @@ describe("payload de factura", () => {
     expect(actual.totalSinImpuestos).toBe(140);
     expect(actual.totalDescuento).toBe(10);
     expect(actual.totalConImpuestos).toEqual([
-      { codigo: "2", codigoPorcentaje: "2", baseImponible: 90, tarifa: 15, valor: 13.5 },
+      { codigo: "2", codigoPorcentaje: "4", baseImponible: 90, tarifa: 15, valor: 13.5 },
       { codigo: "2", codigoPorcentaje: "0", baseImponible: 50, tarifa: 0, valor: 0 },
     ]);
     expect(actual.pagos).toEqual([{ formaPago: "20", total: 153.5 }]);
@@ -121,20 +125,60 @@ describe("payload de factura", () => {
     expect(actual.propina).toBeUndefined();
   });
 
-  it("la propina viaja aparte y no altera el importe ni el pago", () => {
+  it("la propina se suma al importe total y al pago, como pide el SRI", () => {
     const propina = propinaDiezPorciento(calcTotal(dosLineas).sinImp);
     expect(propina).toBe(14);
     const actual = buildFacturaDatos({ ...base, detalles: dosLineas, propina });
-    const anterior = legacyBuild(dosLineas, { propina });
-    expect(JSON.parse(JSON.stringify(actual))).toEqual(JSON.parse(JSON.stringify(anterior)));
-    expect(actual.importeTotal).toBe(153.5);
+    expect(actual.importeTotal).toBe(167.5);
     expect(actual.propina).toBe(14);
-    expect(actual.pagos[0].total).toBe(153.5);
+    expect(actual.pagos[0].total).toBe(167.5);
+    expect(actual.totalSinImpuestos).toBe(140);
     const vista = desgloseFactura(dosLineas, propina);
     expect(vista.total).toBe(actual.importeTotal);
     expect(vista.iva15).toBe(13.5);
     expect(vista.subtotal0).toBe(50);
     expect(vista.propina).toBe(14);
+  });
+
+  it("cuadra al centavo con facturas autorizadas por el SRI que llevan propina", () => {
+    const una = (precioUnitario: number, iva: string) => [{ ...dosLineas[0], cantidad: 1, precioUnitario, descuento: 0, iva }];
+    expect(buildFacturaDatos({ ...base, detalles: una(44.59, "4"), propina: 4.46 }).importeTotal).toBe(55.74);
+    expect(buildFacturaDatos({ ...base, detalles: una(191.6, "0"), propina: 19.16 }).importeTotal).toBe(210.76);
+  });
+
+  it("con propina, el XML y el punto de venta dan el mismo total", () => {
+    for (let centavos = 1; centavos <= 1500; centavos += 7) {
+      const linea = { ...dosLineas[0], cantidad: 3, precioUnitario: centavos / 100, descuento: 0, iva: "4" };
+      const propina = propinaDiezPorciento(calcTotal([linea]).sinImp);
+      const ticket = calcularPosTotals([{ codigo: "A", descripcion: "A", cantidad: 3, precioUnitario: centavos / 100, ivaPorcentaje: 15 }], 0, propina);
+      expect(desgloseFactura([linea], propina).total, `${centavos}`).toBe(ticket.total);
+    }
+    const datos = buildFacturaDatos({ ...base, detalles: dosLineas, propina: 14 });
+    const xml = xmlBuilder.buildFactura({ infoTributaria: {}, infoFactura: datos, detalles: datos.detalles } as never);
+    expect(xml).toMatch(/<propina>14\.00<\/propina>\s*<importeTotal>167\.50<\/importeTotal>/);
+    expect(xml).toMatch(/<pago>[\s\S]*<total>167\.50<\/total>/);
+  });
+
+  it("usa los códigos de IVA de la tabla 17 del SRI en todas las emisiones", () => {
+    for (const [tarifa, codigo] of [[15, "4"], [5, "5"], [0, "0"]] as const) {
+      expect(codigoIvaDe(tarifa)).toBe(codigo);
+      expect(tarifaIva(codigo)).toBe(tarifa);
+      expect(codigoPos(tarifa)).toBe(codigo);
+      expect(codigoEcommerce(tarifa)).toBe(codigo);
+    }
+    const datos = buildFacturaDatos({ ...base, detalles: [{ ...dosLineas[0], iva: "4" }, { ...dosLineas[1], iva: "5" }] });
+    const xml = xmlBuilder.buildFactura({ infoTributaria: {}, infoFactura: datos, detalles: datos.detalles } as never);
+    expect([...xml.matchAll(/<codigoPorcentaje>(\d+)<\/codigoPorcentaje>/g)].map((m) => m[1])).toEqual(["4", "5", "4", "5"]);
+  });
+
+  it("el tope de consumidor final cuenta la propina", () => {
+    const revisar = (propina: number) => revisarFactura({
+      emisorRuc: "1790012345001", fechaEmision: "2026-07-24", ambiente: "1", tipoId: "07",
+      identificacion: "9999999999999", razonSocial: "CONSUMIDOR FINAL", formaPago: "01", propina,
+      detalles: [{ ...dosLineas[0], cantidad: 1, precioUnitario: 48, descuento: 0, iva: "0" }],
+    });
+    expect(revisar(2).consumidorFinalExcedido).toBe(false);
+    expect(revisar(2.01).consumidorFinalExcedido).toBe(true);
   });
 
   it("el plazo a crédito se agrega al pago con los mismos campos", () => {
@@ -186,11 +230,11 @@ describe("reglas de la pantalla", () => {
 
   it("el total cuadra con el IVA redondeado y con el punto de venta", () => {
     const linea = (precioUnitario: number, iva: string, cantidad = 1): DetalleItem => ({ codigoPrincipal: "A", descripcion: "A", cantidad, precioUnitario, descuento: 0, iva });
-    expect(calcTotal([linea(12.5, "2")])).toEqual({ sinImp: 12.5, desc: 0, conIVA: 1.88, total: 14.38 });
+    expect(calcTotal([linea(12.5, "4")])).toEqual({ sinImp: 12.5, desc: 0, conIVA: 1.88, total: 14.38 });
     for (let centavos = 1; centavos <= 3000; centavos++) {
-      const lineas = [linea(centavos / 100, "2"), linea(centavos / 70, "3", 3), linea(1.111111, "0")];
+      const lineas = [linea(centavos / 100, "4"), linea(centavos / 70, "5", 3), linea(1.111111, "0")];
       const { total, conIVA } = calcTotal(lineas);
-      const ticket = calcularPosTotals(lineas.map((l) => ({ codigo: "A", descripcion: "A", cantidad: l.cantidad, precioUnitario: l.precioUnitario, ivaPorcentaje: { "2": 15, "3": 5, "0": 0 }[l.iva] ?? 0 })));
+      const ticket = calcularPosTotals(lineas.map((l) => ({ codigo: "A", descripcion: "A", cantidad: l.cantidad, precioUnitario: l.precioUnitario, ivaPorcentaje: { "4": 15, "5": 5, "0": 0 }[l.iva] ?? 0 })));
       expect(total, `${centavos}`).toBe(ticket.total);
       expect(conIVA, `${centavos}`).toBe(ticket.totalIVA);
     }
@@ -221,7 +265,7 @@ describe("reglas de la pantalla", () => {
   });
 
   it("ignora la fila vacía de carga y sigue permitiendo emitir", () => {
-    const vacia: DetalleItem = { codigoPrincipal: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0, iva: "2" };
+    const vacia: DetalleItem = { codigoPrincipal: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0, iva: "4" };
     const revision = revisarFactura({
       ...listo,
       formaPago: "20",

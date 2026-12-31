@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { TIPOS_SIN_CONSUMIDOR_FINAL } from "@/components/comprobantes/identificacion";
-import { COD_IVA, calcTotal, type DetalleItem } from "@/components/emitir/factura-calculos";
+import { COD_IVA, LINEA_VACIA, calcTotal, type DetalleItem } from "@/components/emitir/factura-calculos";
 import { cn } from "@/lib/utils";
 import type { CotizacionDetalle } from "@/services/sri-api/cotizaciones";
 import { Campo, MensajeError, enviar, hoyLocal, mensajeDe, numero, usd, useDatos } from "../../_components/operacion";
@@ -13,7 +13,7 @@ import { botonPrimario, botonSecundario, campoClase } from "../../inventario/_co
 type ProductoFila = { id: string; codigo: string; nombre: string; precio_unitario: string | number; iva_porcentaje: string | number };
 type Linea = { clave: number; codigo: string; descripcion: string; cantidad: string; precio: string; descuento: string; iva: string };
 
-const lineaVacia = (clave: number): Linea => ({ clave, codigo: "", descripcion: "", cantidad: "1", precio: "", descuento: "", iva: "2" });
+const lineaVacia = (clave: number): Linea => ({ clave, codigo: "", descripcion: "", cantidad: "1", precio: "", descuento: "", iva: LINEA_VACIA.iva });
 const detalleDe = (l: Linea): DetalleItem => ({ codigoPrincipal: l.codigo, descripcion: l.descripcion, cantidad: numero(l.cantidad), precioUnitario: numero(l.precio), descuento: l.descuento.trim() ? numero(l.descuento) : 0, iva: l.iva });
 const lineaValida = (l: Linea) => { const d = detalleDe(l); return Boolean(l.codigo) && d.cantidad > 0 && d.precioUnitario > 0 && d.descuento >= 0 && d.descuento <= d.cantidad * d.precioUnitario; };
 

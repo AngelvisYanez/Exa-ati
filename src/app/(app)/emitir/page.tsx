@@ -18,7 +18,7 @@ import FacturaEmitirForm from "@/components/emitir/FacturaEmitirForm";
 import type { ProductoInventario as ProductoCatalogo } from "@/components/comprobantes/types";
 import type { CotizacionDetalle } from "@/services/sri-api/cotizaciones";
 import PuntoEmisionSelect from "@/components/comprobantes/PuntoEmisionSelect";
-import { COD_IVA, FORMA_PAGO, LINEA_VACIA, buildFacturaDatos, calcTotal, conFilaSiguiente, detallesAdicionalesDe, lineaEnBlanco, type DetalleItem } from "@/components/emitir/factura-calculos";
+import { COD_IVA, FORMA_PAGO, LINEA_VACIA, buildFacturaDatos, calcTotal, codigoIvaDe, conFilaSiguiente, detallesAdicionalesDe, lineaEnBlanco, type DetalleItem } from "@/components/emitir/factura-calculos";
 
 const TIPOS: ({ cod: string; label: string; desc: string; icon: React.ReactNode })[] = [
   { cod: '01', label: 'Factura', desc: 'Comprobante de venta',
@@ -92,12 +92,6 @@ const COD_MOTIVO_ND = [
 interface Destinatario { identificacion: string; razonSocial: string; dirDestino: string; motivoTraslado: string; codDocSustento: string; numDocSustento: string; detalles: DetalleItem[]; }
 interface ProductoInventario { id: string; codigo: string; nombre: string; precio_unitario: string; iva_porcentaje: number; stock: string; activo: boolean; }
 interface ContactoResumen { id: string; tipoIdentificacion: string; identificacion: string; razonSocial: string; email?: string | null; telefono?: string | null; direccion?: string | null; }
-
-function ivaCodeFromPorcentaje(porcentaje: number): string {
-  if (porcentaje === 5) return '3';
-  if (porcentaje === 15) return '2';
-  return '0';
-}
 
 const L = (v: any) => v ?? 0;
 
@@ -402,9 +396,9 @@ function EmitirPageContent() {
     const n = [...detalles];
     const p = productos.find(pr => pr.codigo === codigo);
     if (p) {
-      n[i] = { ...n[i], codigoPrincipal: p.codigo, descripcion: p.nombre, precioUnitario: parseFloat(p.precio_unitario) || 0, iva: ivaCodeFromPorcentaje(p.iva_porcentaje) };
+      n[i] = { ...n[i], codigoPrincipal: p.codigo, descripcion: p.nombre, precioUnitario: parseFloat(p.precio_unitario) || 0, iva: codigoIvaDe(Number(p.iva_porcentaje)) };
     } else {
-      n[i] = { ...n[i], codigoPrincipal: '', descripcion: '', precioUnitario: 0, iva: '2' };
+      n[i] = { ...n[i], codigoPrincipal: '', descripcion: '', precioUnitario: 0, iva: LINEA_VACIA.iva };
     }
     setDetalles(n);
   }
@@ -421,7 +415,7 @@ function EmitirPageContent() {
             codigoPrincipal: producto.codigo,
             descripcion: producto.nombre,
             precioUnitario: parseFloat(producto.precio_unitario) || 0,
-            iva: ivaCodeFromPorcentaje(producto.iva_porcentaje),
+            iva: codigoIvaDe(Number(producto.iva_porcentaje)),
           }
         : linea
     ))));
@@ -435,7 +429,7 @@ function EmitirPageContent() {
       codigoPrincipal: p.codigo,
       descripcion: p.nombre,
       precioUnitario: parseFloat(p.precio_unitario) || 0,
-      iva: ivaCodeFromPorcentaje(p.iva_porcentaje),
+      iva: codigoIvaDe(Number(p.iva_porcentaje)),
     };
     setDetalles((prev) => {
       const existente = prev.findIndex((l) => l.codigoPrincipal === p.codigo);

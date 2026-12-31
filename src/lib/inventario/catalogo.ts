@@ -1,4 +1,4 @@
-import { calcTotal } from "@/components/emitir/factura-calculos";
+import { calcTotal, codigoIvaDe } from "@/components/emitir/factura-calculos";
 
 export type TipoProducto = "producto" | "servicio";
 export type EstadoStock = "disponible" | "bajo" | "agotado";
@@ -104,12 +104,6 @@ function redondear(valor: number, decimales: number): number {
   return Math.round((valor + Number.EPSILON) * f) / f;
 }
 
-function codigoIva(tarifa: number): string {
-  if (tarifa === 15) return "2";
-  if (tarifa === 5) return "3";
-  return "0";
-}
-
 export interface PrecioCalculado {
   /** Precio unitario sin IVA que se guarda (6 decimales, como el XML del SRI). */
   base: number;
@@ -128,7 +122,7 @@ export function calcularPrecio(precio: number, tarifa: number, incluyeIva: boole
   const valor = Number.isFinite(precio) && precio > 0 ? precio : 0;
   const base = redondear(incluyeIva ? valor / (1 + tarifa / 100) : valor, 6);
   const totales = calcTotal([
-    { codigoPrincipal: "", descripcion: "", cantidad: 1, precioUnitario: base, descuento: 0, iva: codigoIva(tarifa) },
+    { codigoPrincipal: "", descripcion: "", cantidad: 1, precioUnitario: base, descuento: 0, iva: codigoIvaDe(tarifa) },
   ]);
   return { base, subtotal: totales.sinImp, iva: totales.conIVA, pvp: totales.total };
 }

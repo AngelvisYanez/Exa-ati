@@ -48,6 +48,7 @@ export interface Comprobante {
   estadoSri?: string;
   importeTotal: number;
   subtotal?: number;
+  propina?: number;
   numeroAutorizacion?: string;
   fechaAutorizacion?: string;
   receptorRazonSocial: string;

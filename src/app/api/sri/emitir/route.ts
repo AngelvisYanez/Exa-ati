@@ -7,6 +7,7 @@ import { xmlBuilder } from '@/services/sri-api/xml-builder';
 import { xmlSigner } from '@/services/sri-api/xml-signer';
 import { xmlStorage } from '@/services/sri-api/xml-storage';
 import { sriSoapClient } from '@/services/sri-api/sri-soap-client';
+import { sumarIva } from '@/services/sri-api/totales-xml';
 import { classifySriError } from '@/services/sri-api/sri-error-handler';
 import { saveAutorizadoXml } from '@/services/sri-api/comprobante-importer';
 import {
@@ -201,6 +202,14 @@ export async function POST(req: Request) {
       estado_sri: 'FIRMADO',
       importe_total: datos.importeTotal || 0,
       total_sin_impuesto: datos.totalSinImpuestos || 0,
+      // Sin estos datos los informes deducen el IVA como total − subtotal y contarían la propina.
+      ...(tipo === '01'
+        ? {
+            subtotal_sin_impuesto: datos.totalSinImpuestos || 0,
+            total_iva: sumarIva({ totalConImpuestos: { totalImpuesto: datos.totalConImpuestos } }),
+            propina: datos.propina || 0,
+          }
+        : {}),
       receptor_identificacion: datos.identificacionComprador || datos.identificacionProveedor || '',
       receptor_razon_social: datos.razonSocialComprador || datos.razonSocialProveedor || '',
       emisor_ruc: emisor.ruc,

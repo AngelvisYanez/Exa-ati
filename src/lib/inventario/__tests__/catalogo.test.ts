@@ -46,7 +46,7 @@ describe("calcularPrecio", () => {
 
   it("reproduce al centavo cualquier precio con IVA incluido, con el redondeo de la factura", () => {
     for (const tarifa of [15, 5]) {
-      const codigo = tarifa === 15 ? "2" : "3";
+      const codigo = tarifa === 15 ? "4" : "5";
       for (let centavos = 1; centavos <= 10000; centavos++) {
         const pvp = centavos / 100;
         const { base } = calcularPrecio(pvp, tarifa, true);

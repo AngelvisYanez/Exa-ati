@@ -46,7 +46,7 @@ const vender = async (monto: number, formaPago = '01', estado = 'AUTORIZADO') =>
   const { id } = await comprobante({ estado, total: monto });
   return { id, ok: await anotarVenta({ tenantId: T1, usuarioId: ana.id, comprobanteId: id, formaPago, monto }) };
 };
-const linea = (extra = {}) => ({ codigoPrincipal: 'COLA', descripcion: 'Cola fría', cantidad: 3, precioUnitario: 1.333333, descuento: 0.1, iva: '2', ...extra });
+const linea = (extra = {}) => ({ codigoPrincipal: 'COLA', descripcion: 'Cola fría', cantidad: 3, precioUnitario: 1.333333, descuento: 0.1, iva: '4', ...extra });
 const cotizar = (body: Record<string, unknown> = {}, tenant = T1) => crearCotizacion(tenant, ana.id, { cliente: 'Juan', lineas: [linea()], ...body });
 const correr = async (archivos: string[]) => { for (const f of archivos) await (state.pg as unknown as PGlite).exec(readFileSync(`prisma/migrations/${f}.sql`, 'utf8').replace(/^\uFEFF/, '')); };
 
@@ -201,6 +201,14 @@ describe('operación diaria', () => {
     it('toma precio e IVA del catálogo cuando no se indican', async () => {
       const { id } = await cotizar({ lineas: [{ productoId: COLA, cantidad: 2 }] });
       expect(await obtenerCotizacion(T1, id)).toMatchObject({ subtotal: 4, iva: 0.6, total: 4.6, identificacion: null });
+    });
+    it('las cotizaciones guardadas con los códigos antiguos de IVA conservan su tarifa', async () => {
+      const { id } = await cotizar({ lineas: [linea(), linea({ iva: '5' })] });
+      const antes = await obtenerCotizacion(T1, id);
+      await state.pg.query("UPDATE cotizacion_lineas SET iva = CASE iva WHEN '4' THEN '2' ELSE '3' END WHERE cotizacion_id = $1", [id]);
+      const despues = await obtenerCotizacion(T1, id);
+      expect(despues.lineas.map((l) => l.iva)).toEqual(['4', '5']);
+      expect(despues).toEqual(antes);
     });
     it('no se factura dos veces, salvo que el SRI rechace la factura', async () => {
       const { id } = await cotizar();

@@ -18,6 +18,7 @@ function toTaxRows(docs: Comprobante[]) {
     receptor_identificacion: d.receptorIdentificacion,
     importe_total: d.importeTotal,
     subtotal_sin_impuesto: d.subtotal,
+    propina: d.propina,
     categoria: d.categoria,
     estado: d.estado,
     fecha_emision: d.fechaEmision,

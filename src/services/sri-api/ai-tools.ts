@@ -58,10 +58,10 @@ function fmtMonto(v: any): string {
   return '$' + num(v).toFixed(2);
 }
 
-function codigoPorcentajeIva(tarifa: number): string {
+export function codigoPorcentajeIva(tarifa: number): string {
   if (tarifa <= 0) return '0';
-  if (tarifa === 5) return '3';
-  return '2';
+  if (tarifa === 5) return '5';
+  return '4';
 }
 
 function tarifaNormalizada(tarifa: number): number {

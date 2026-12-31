@@ -82,13 +82,11 @@ export function calcularPosTotals(items: PosSaleItem[], descuentoGlobal = 0, pro
   };
 }
 
-function codigoPorcentajeIva(tarifa: number): string {
+export function codigoPorcentajeIva(tarifa: number): string {
   if (tarifa === 0) return '0';
-  if (tarifa === 5) return '3';
+  if (tarifa === 5) return '5';
   if (tarifa === 12) return '2';
-  if (tarifa === 14) return '2';
-  if (tarifa === 15) return '2';
-  return '2';
+  return '4';
 }
 
 function tarifaNormalizada(tarifa: number): number {

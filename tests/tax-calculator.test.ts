@@ -14,6 +14,13 @@ describe('calculateTaxSummary', () => {
     ...overrides,
   });
 
+  it('no cuenta la propina como IVA, ni al 15 % ni al 0 %', () => {
+    const conIva = defaultDoc({ total_iva: undefined, total_sin_impuesto: 44.59, importe_total: 55.74, propina: '4.46' });
+    const sinIva = defaultDoc({ total_iva: 0, total_sin_impuesto: 191.6, importe_total: 210.76, propina: '19.16' });
+    expect(calculateTaxSummary([conIva], userRuc).totalVentasIva).toBe(6.69);
+    expect(calculateTaxSummary([sinIva], userRuc).totalVentasIva).toBe(0);
+  });
+
   it('clasifica facturas como compras si emisor_ruc !== userRuc', () => {
     const result = calculateTaxSummary([defaultDoc({ emisor_ruc: '1790012344001' })], userRuc);
     expect(result.compras).toHaveLength(1);

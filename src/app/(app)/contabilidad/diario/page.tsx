@@ -158,6 +158,9 @@ export default function DiarioPage() {
       if (!res.ok) throw new Error(data.message);
 
       toast.success(`${data.data.generados} asiento(s) generado(s)`);
+      if (data.data.omitidos > 0) {
+        toast.warning(`${data.data.omitidos} factura(s) con propina sin asiento: falta definir la cuenta de propinas. Regístralas a mano.`);
+      }
       loadAsientos();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Error al generar");

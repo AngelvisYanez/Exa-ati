@@ -47,12 +47,13 @@ export async function POST(req: Request) {
       tipo: string;
       fecha_emision: string;
       importe_total: string;
+      propina: string | null;
       total_sin_impuesto: string;
       total_iva: string;
       emisor_ruc: string;
       receptor_identificacion: string;
     }>(
-      `SELECT c.id, c.clave_acceso, c.tipo, c.fecha_emision, c.importe_total,
+      `SELECT c.id, c.clave_acceso, c.tipo, c.fecha_emision, c.importe_total, c.propina,
               c.total_sin_impuesto, c.total_iva, c.emisor_ruc, c.receptor_identificacion
        FROM comprobantes c
        WHERE c.tenant_id = $1
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
     let numero = (maxRow?.max_num ?? 0) + 1;
 
     const generados: unknown[] = [];
+    let omitidosPorPropina = 0;
 
     for (const comp of comprobantes) {
       const total = Number(comp.importe_total || 0);
@@ -82,6 +84,13 @@ export async function POST(req: Request) {
       let iva = Number(comp.total_iva || 0);
 
       if (total <= 0) continue;
+
+      // El plan de cuentas no tiene una cuenta para la propina: sin ella se registraría como IVA.
+      if (Number(comp.propina || 0) > 0) {
+        console.warn('[Asientos generar] Saltando factura con propina: falta definir su cuenta', comp.id);
+        omitidosPorPropina += 1;
+        continue;
+      }
 
       // Cuadrar debe/haber: Debe = total; Haber = base + iva
       if (Math.abs(base + iva - total) > 0.01) {
@@ -175,6 +184,7 @@ export async function POST(req: Request) {
       data: {
         periodo: periodoStr,
         generados: generados.length,
+        omitidos: omitidosPorPropina,
         asientos: generados,
       },
     });

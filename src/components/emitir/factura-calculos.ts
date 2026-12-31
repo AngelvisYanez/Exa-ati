@@ -1,6 +1,7 @@
 /**
  * Cálculo y armado del payload de factura.
- * El importe total no suma la propina; la propina viaja en su propio campo.
+ * `calcTotal` no incluye la propina; el importe de la factura sí (ficha técnica SRI, «VALOR TOTAL»):
+ * usar `totalConPropina` para lo que se cobra y se envía.
  */
 
 import {
@@ -19,9 +20,10 @@ export const PROPINA_PORCENTAJE = 0.1;
 export const BORRADOR_DISPONIBLE = false;
 export const VISTA_PREVIA_RIDE_DISPONIBLE = false;
 
+/** Códigos de la tabla 17 de la ficha técnica del SRI. El 2 es 12 % y el 3 es 14 %: ya no se emiten. */
 export const COD_IVA = [
-  { value: "2", label: "IVA 15%", tarifa: 15 },
-  { value: "3", label: "IVA 5%", tarifa: 5 },
+  { value: "4", label: "IVA 15%", tarifa: 15 },
+  { value: "5", label: "IVA 5%", tarifa: 5 },
   { value: "0", label: "0%", tarifa: 0 },
   { value: "6", label: "No objeto IVA", tarifa: 0 },
   { value: "7", label: "Exento IVA", tarifa: 0 },
@@ -70,7 +72,7 @@ export const LINEA_VACIA: DetalleItem = {
   cantidad: 1,
   precioUnitario: 0,
   descuento: 0,
-  iva: "2",
+  iva: "4",
 };
 
 const MAX_CAMPO_ADICIONAL = 300;
@@ -114,6 +116,16 @@ export interface FacturaDatosInput {
   observaciones?: string;
 }
 
+/** Código del SRI para una tarifa; 0 % si no es una de las que se emiten. */
+export function codigoIvaDe(tarifa: number): string {
+  return COD_IVA.find((item) => item.tarifa === tarifa)?.value ?? "0";
+}
+
+/** Las cotizaciones guardadas antes de corregir los códigos usan 2 para el 15 % y 3 para el 5 %. */
+export function codigoIvaVigente(codigo: string): string {
+  return { "2": "4", "3": "5" }[codigo] ?? codigo;
+}
+
 export function tarifaIva(codigo: string): number {
   return COD_IVA.find((item) => item.value === codigo)?.tarifa || 0;
 }
@@ -136,6 +148,11 @@ export function calcTotal(detalles: DetalleItem[]): { sinImp: number; desc: numb
     conIVA: Number(iva.toFixed(2)),
     total: Number((sinImp + iva).toFixed(2)),
   };
+}
+
+/** Importe total del SRI: subtotal + IVA + propina, cada parte ya redondeada como va en el XML. */
+export function totalConPropina(total: number, propina = 0): number {
+  return Number((total + Number((propina || 0).toFixed(2))).toFixed(2));
 }
 
 export function totalConImpuestosDe(detalles: DetalleItem[]) {
@@ -164,6 +181,7 @@ export function buildFacturaDatos(input: FacturaDatosInput) {
   const totales = calcTotal(detalles);
   const totalConImpuestos = totalConImpuestosDe(detalles);
   const infoAdicional = infoAdicionalDe(input.observaciones);
+  const importeTotal = totalConPropina(totales.total, input.propina);
   return {
     fechaEmision: input.fechaEmision,
     secuencial: input.secuencial || undefined,
@@ -174,13 +192,13 @@ export function buildFacturaDatos(input: FacturaDatosInput) {
     emailComprador: input.email || undefined,
     totalSinImpuestos: totales.sinImp,
     totalDescuento: totales.desc,
-    importeTotal: totales.total,
+    importeTotal,
     propina: input.propina || undefined,
     totalConImpuestos,
     pagos: [
       {
         formaPago: input.formaPago,
-        total: totales.total,
+        total: importeTotal,
         ...(input.plazo > 0 ? { plazo: input.plazo, unidadTiempo: "dias" as const } : {}),
       },
     ],
@@ -236,16 +254,16 @@ export function desgloseFactura(detalles: DetalleItem[], propina: number): Desgl
   const base = (codigo: string) => impuestos.find((item) => item.codigoPorcentaje === codigo)?.baseImponible ?? 0;
   const valor = (codigo: string) => impuestos.find((item) => item.codigoPorcentaje === codigo)?.valor ?? 0;
   return {
-    subtotal15: base("2"),
-    subtotal5: base("3"),
+    subtotal15: base("4"),
+    subtotal5: base("5"),
     subtotal0: base("0"),
     noObjeto: base("6"),
     exento: base("7"),
     descuento: totales.desc,
-    iva15: valor("2"),
-    iva5: valor("3"),
+    iva15: valor("4"),
+    iva5: valor("5"),
     propina,
-    total: totales.total,
+    total: totalConPropina(totales.total, propina),
   };
 }
 
@@ -293,8 +311,9 @@ export function revisarFactura(input: {
   razonSocial: string;
   detalles: DetalleItem[];
   formaPago: string;
+  propina?: number;
 }): RevisionFactura {
-  const total = calcTotal(input.detalles).total;
+  const total = totalConPropina(calcTotal(input.detalles).total, input.propina);
   const id = validarIdentificacionFactura(input.tipoId, input.identificacion);
   const consumidorFinalExcedido = input.tipoId === "07" && total > TOPE_CONSUMIDOR_FINAL;
   const comprobante = Boolean(input.emisorRuc && input.fechaEmision && (input.ambiente === "1" || input.ambiente === "2"));
