@@ -202,6 +202,17 @@ export async function connectorHasXml(tenantId: string, jobId: number, clave: st
   return Boolean(xml && xml.trim().length > 50);
 }
 
+/**
+ * Persona natural: muchos proveedores facturan a la cédula (10 dígitos) en vez del
+ * RUC (cédula + "001"). Ambos identifican al mismo contribuyente.
+ */
+export function identificacionCorrespondeARuc(identificacion: string | null | undefined, ruc: string): boolean {
+  const id = String(identificacion || '').trim();
+  if (!id) return false;
+  if (id === ruc) return true;
+  return /^\d{10}001$/.test(ruc) && id === ruc.slice(0, 10);
+}
+
 export async function persistConnectorXml(tenantId: string, jobId: number, clave: string, xml: string) {
   const job = await getActiveConnectorJob(tenantId, jobId);
   if (!job || job.status !== 'PROCESSING') throw new Error('Trabajo no activo');
@@ -209,7 +220,7 @@ export async function persistConnectorXml(tenantId: string, jobId: number, clave
     throw new Error('XML o clave de acceso inválida');
   }
   const parsed = await parseXmlComprobante(xml);
-  if (parsed.claveAcceso !== clave || (parsed.rucEmisor !== job.ruc && parsed.receptorIdentificacion !== job.ruc)) {
+  if (parsed.claveAcceso !== clave || (parsed.rucEmisor !== job.ruc && !identificacionCorrespondeARuc(parsed.receptorIdentificacion, job.ruc))) {
     throw new Error('El XML no corresponde al trabajo y RUC autorizado');
   }
   const existing = await db.queryOne<{ id: string; tenant_id: string | null }>(

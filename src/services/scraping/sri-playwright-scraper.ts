@@ -86,6 +86,21 @@ export function parseJobCalendarDate(value: unknown): { year: number; month: num
   return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
 }
 
+/** Claves de acceso únicas del TXT "listado" del portal (columna CLAVE_ACCESO). */
+export function parseTxtListadoClaves(txt: string): string[] {
+  const lines = txt.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length === 0) return [];
+  const header = lines[0].split('\t').map((h) => h.trim().toUpperCase());
+  const col = header.indexOf('CLAVE_ACCESO');
+  const claves = new Set<string>();
+  for (const line of col >= 0 ? lines.slice(1) : lines) {
+    const cell = col >= 0 ? line.split('\t')[col] || '' : line;
+    const clave = cell.match(/\d{49}/)?.[0];
+    if (clave) claves.add(clave);
+  }
+  return [...claves];
+}
+
 export function lastDayOfMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
@@ -144,6 +159,10 @@ export class SriPlaywrightScraper {
   private storedClaves: Set<string> = new Set();
   /** Se apaga si el web service de autorización no responde desde esta IP. */
   private soapXmlDisabled = false;
+  /** Claves ya consultadas por web service en este trabajo (no repetir la consulta). */
+  private soapTried: Set<string> = new Set();
+  /** Claves vistas en la tabla del portal durante la consulta actual. */
+  private tableRowClaves: Set<string> = new Set();
 
   constructor(opts?: ScrapeOptions) {
     this.headless = opts?.headless ?? process.env.HEADLESS !== 'false';
@@ -565,6 +584,7 @@ export class SriPlaywrightScraper {
     this.seenTargetClaves = new Set();
     this.storedClaves = new Set();
     this.soapXmlDisabled = false;
+    this.soapTried = new Set();
     try {
       const rawOpts = job.options
         ? typeof job.options === 'string'
@@ -799,9 +819,7 @@ export class SriPlaywrightScraper {
 
             await log(`Resultado busqueda: ${checkResult}`);
             if (checkResult === 'table') {
-              const txtDownloaded = await this._downloadTxtListado(page, `${year}${month.toString().padStart(2,'0')}${day.toString().padStart(2,'0')}`, log);
-              await log(`TXT listado: ${txtDownloaded ? 'descargado' : 'no disponible'}`);
-              await this._processTableResults(page, xmlDir, pdfDir, counters, log, flow);
+              await this._processWithTxtListado(page, `${year}${month.toString().padStart(2,'0')}${day.toString().padStart(2,'0')}`, xmlDir, pdfDir, counters, log, flow);
               return true;
             }
             if (checkResult === 'no_results') {
@@ -836,9 +854,7 @@ export class SriPlaywrightScraper {
         await log(`Resultado busqueda: ${searchResult} (${elapsed}ms)`);
 
         if (searchResult === 'table') {
-          const txtDownloaded = await this._downloadTxtListado(page, `${year}${month.toString().padStart(2,'0')}${day.toString().padStart(2,'0')}`, log);
-          await log(`TXT listado: ${txtDownloaded ? 'descargado' : 'no disponible'}`);
-          await this._processTableResults(page, xmlDir, pdfDir, counters, log, flow);
+          await this._processWithTxtListado(page, `${year}${month.toString().padStart(2,'0')}${day.toString().padStart(2,'0')}`, xmlDir, pdfDir, counters, log, flow);
           return true;
         }
         if (searchResult === 'no_results') {
@@ -1005,21 +1021,62 @@ export class SriPlaywrightScraper {
     return 'timeout';
   }
 
-  private async _downloadTxtListado(page: Page, dateKey: string, log: (msg: string) => Promise<void>): Promise<boolean> {
+  /**
+   * El TXT del portal trae TODAS las claves del periodo; la tabla a veces solo deja
+   * leer la primera página (visto en producción: 84 en el TXT, 50 en la tabla).
+   * Las claves del TXT se piden por web service; la tabla queda para metadatos y
+   * para descargar por el portal lo que el web service no entregue.
+   */
+  private async _processWithTxtListado(
+    page: Page, dateKey: string, xmlDir: string, pdfDir: string, counters: ScrapeCounters,
+    log: (msg: string) => Promise<void>, flow: 'recibidos' | 'emitidos',
+  ): Promise<void> {
+    const txtPath = await this._downloadTxtListado(page, dateKey, log);
+    let txtClaves: string[] = [];
+    if (txtPath) {
+      try {
+        txtClaves = parseTxtListadoClaves(fs.readFileSync(txtPath, 'utf-8'));
+      } catch { /* sin TXT legible: seguir solo con la tabla */ }
+      if (this.targetClaves) txtClaves = txtClaves.filter((c) => this.targetClaves!.has(c));
+    }
+    await log(`TXT listado: ${txtPath ? `${txtClaves.length} clave(s)` : 'no disponible'}`);
+    await this._prefetchXmlsViaSoap(txtClaves, xmlDir, counters, log);
+
+    this.tableRowClaves = new Set();
+    await this._processTableResults(page, xmlDir, pdfDir, counters, log, flow);
+
+    const fueraDeTabla = txtClaves.filter((c) => !this.tableRowClaves.has(c));
+    if (fueraDeTabla.length === 0) return;
+    let guardadas = 0;
+    for (const clave of fueraDeTabla) {
+      counters.found++;
+      this.seenTargetClaves.add(clave);
+      if (await this._xmlAlreadyInSystem(clave)) {
+        counters.xmls_synced++;
+        guardadas++;
+      } else {
+        counters.xmls_failed++;
+        await log(`Comprobante ${clave} (solo en TXT) incompleto: el XML no quedó en sistema.`);
+      }
+    }
+    await log(`TXT: ${fueraDeTabla.length} comprobante(s) no visibles en la tabla; ${guardadas} con XML en sistema.`);
+  }
+
+  private async _downloadTxtListado(page: Page, dateKey: string, log: (msg: string) => Promise<void>): Promise<string | null> {
     try {
       const txtLink = page.locator('a[id*="lnkTxtlistado"], *[id*="lnkTxtlistado"]').first();
-      if (!(await txtLink.isVisible().catch(() => false))) return false;
+      if (!(await txtLink.isVisible().catch(() => false))) return null;
 
       const downloadPromise = (page.waitForEvent('download', { timeout: 15000 }) as Promise<Download | null>).catch(() => null);
       await txtLink.click();
       const download = await downloadPromise;
-      if (!download) return false;
+      if (!download) return null;
 
       const targetPath = path.join(this.downloadsDir, `listado-${dateKey}.txt`);
       await download.saveAs(targetPath);
-      return true;
+      return targetPath;
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -1122,6 +1179,8 @@ export class SriPlaywrightScraper {
         }
 
         this.seenTargetClaves.add(claveAcceso);
+        if (this.tableRowClaves.has(claveAcceso)) continue;
+        this.tableRowClaves.add(claveAcceso);
 
         const rucCol = (colIdx.rucEmisor !== -1 && colIdx.rucEmisor < textos.length) ? textos[colIdx.rucEmisor] : null;
         const nameCol = (colIdx.emisor !== -1 && colIdx.emisor < textos.length) ? textos[colIdx.emisor] : null;
@@ -1331,8 +1390,10 @@ export class SriPlaywrightScraper {
     if (!this._soapXmlEnabled() || claves.length === 0) return;
     const pending: string[] = [];
     for (const clave of new Set(claves)) {
+      if (this.soapTried.has(clave)) continue;
       if (!(await this._xmlAlreadyInSystem(clave))) pending.push(clave);
     }
+    for (const clave of pending) this.soapTried.add(clave);
     if (pending.length === 0) return;
 
     await log(`Web service SRI: solicitando ${pending.length} XML sin pasar por el portal...`);
@@ -1835,6 +1896,9 @@ export class SriPlaywrightScraper {
             }
           })();
         });
+        // Si clickFn() lanza, nadie espera winnerPromise y su timeout terminaba en
+        // unhandledRejection, que cerraba el proceso del conector.
+        winnerPromise.catch(() => {});
 
         await clickFn();
         // Dar tiempo al POST JSF tras el clic

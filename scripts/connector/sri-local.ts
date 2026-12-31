@@ -8,7 +8,8 @@ const server = (process.env.SRI_CONNECTOR_URL || '').replace(/\/$/, '');
 const key = process.env.SRI_CONNECTOR_KEY || '';
 const session = process.env.SRI_CONNECTOR_SESSION;
 const stopFile = process.env.SRI_CONNECTOR_STOP_FILE;
-import { existsSync } from 'node:fs';
+import { existsSync, appendFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 const stopping = () => Boolean(stopFile && existsSync(stopFile));
 const pollingMs = Math.max(5_000, Number(process.env.SRI_CONNECTOR_POLL_MS || 15_000));
 const localServer = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(server);
@@ -24,6 +25,17 @@ type ConnectorJob = {
   fecha_desde: string; fecha_hasta: string; tipo_comprobante: string;
   action_type: string; options: string | null; tenant_id: string;
 };
+
+// Registro local para diagnóstico (sin secretos: solo mensajes de progreso y errores).
+const logFile = join(process.cwd(), 'downloads', 'conector.log');
+function logLine(line: string): void {
+  try {
+    mkdirSync(join(process.cwd(), 'downloads'), { recursive: true });
+    appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`);
+  } catch { /* best-effort */ }
+}
+process.on('unhandledRejection', (reason: any) => logLine(`unhandledRejection: ${String(reason?.stack || reason).slice(0, 1500)}`));
+process.on('uncaughtException', (error: any) => { logLine(`uncaughtException: ${String(error?.stack || error).slice(0, 1500)}`); process.exit(1); });
 
 async function call(action: string, data: Record<string, unknown> = {}): Promise<any> {
   const response = await fetch(`${server}/api/sri/local-connector`, {
@@ -61,6 +73,7 @@ async function runJob(job: ConnectorJob): Promise<void> {
     if (cancelled) throw new Error('Trabajo cancelado');
     await call('progress', { jobId: job.id, message });
     console.log(`[${job.id}] ${message}`);
+    logLine(`[${job.id}] ${message}`);
   };
   try {
     await progress(String(job.id), 'Conector local: iniciando Playwright con IP del cliente');
@@ -89,6 +102,7 @@ async function runJob(job: ConnectorJob): Promise<void> {
     const message = `Error en conector local: ${String(error?.message || error).slice(0, 700)}`;
     if (!cancelled) await call('finish', { jobId: job.id, success: false, message }).catch(() => {});
     console.error(`[${job.id}] ${message}`);
+    logLine(`[${job.id}] ${message}`);
   } finally {
     clearInterval(heartbeat);
     await scraper.close().catch(() => {});

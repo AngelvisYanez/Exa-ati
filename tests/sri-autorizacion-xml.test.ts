@@ -90,3 +90,28 @@ describe('sri-autorizacion-xml', () => {
     expect(results.length).toBe(3);
   });
 });
+
+describe('identificacionCorrespondeARuc', async () => {
+  const { identificacionCorrespondeARuc } = await import('@/services/scraping/local-connector');
+  it('acepta RUC exacto y cédula de persona natural', () => {
+    expect(identificacionCorrespondeARuc('0704439892001', '0704439892001')).toBe(true);
+    expect(identificacionCorrespondeARuc('0704439892', '0704439892001')).toBe(true);
+  });
+  it('rechaza otra identificación o RUC de sociedad truncado', () => {
+    expect(identificacionCorrespondeARuc('0704439893', '0704439892001')).toBe(false);
+    expect(identificacionCorrespondeARuc('', '0704439892001')).toBe(false);
+    expect(identificacionCorrespondeARuc('1790012345', '1790012345002')).toBe(false);
+  });
+});
+
+describe('parseTxtListadoClaves', async () => {
+  const { parseTxtListadoClaves } = await import('@/services/scraping/sri-playwright-scraper');
+  it('lee la columna CLAVE_ACCESO del TXT del portal sin duplicados', () => {
+    const header = 'RUC_EMISOR\tRAZON_SOCIAL_EMISOR\tTIPO_COMPROBANTE\tSERIE_COMPROBANTE\tCLAVE_ACCESO\tFECHA_AUTORIZACION';
+    const fila = (c: string) => `1790012345001\tPROVEEDOR\tFactura\t001-001-000000001\t${c}\t01/11/2026`;
+    const otra = CLAVE.replace(/1$/, '2');
+    const txt = [header, fila(CLAVE), fila(otra), fila(CLAVE), ''].join('\r\n');
+    expect(parseTxtListadoClaves(txt)).toEqual([CLAVE, otra]);
+    expect(parseTxtListadoClaves('')).toEqual([]);
+  });
+});
